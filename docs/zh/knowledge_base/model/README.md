@@ -953,7 +953,7 @@ msmodelslim quant --model_path ${MODEL_PATH} --save_path ${SAVE_PATH} --device n
       <td>-</td>
     </tr>
     <tr>
-      <td rowspan="1"><strong><a href="https://gitcode.com/Ascend/msmodelslim/blob/master/example/Step3p5/README.md">stepfun系列</a></strong></td>
+      <td rowspan="1"><strong><a href="https://gitcode.com/Ascend/msmodelslim/blob/master/example/Step3p5/README.md">StepFun系列</a></strong></td>
       <td>Step-3.5-Flash</td>
       <td>-</td>
       <td>-</td>
@@ -1102,7 +1102,7 @@ msmodelslim quant --model_path ${MODEL_PATH} --save_path ${SAVE_PATH} --device n
 **注释说明：**
 
 - <sup>1</sup> 仅MindIE支持w8a16量化模式。
-- <sup>2</sup> kvcache量化和fa3量化都纳入c8，两者均量化LLM中的k和v缓存；仅MindIE支持c8量化模式，包括w8a8c8、w4a8c8和w4a4c8。
+- <sup>2</sup> KV Cache量化和FA3量化都纳入c8，两者均量化LLM中的k和v缓存；仅MindIE支持c8量化模式，包括w8a8c8、w4a8c8和w4a4c8。
 - <sup>3</sup> 压缩后配合Atlas 推理系列产品解压缩特性更佳；仅MindIE支持稀疏量化模式，包括w8a8s和w16a16s。
 - <sup>4</sup> 仅MindIE支持采用了PDMIX量化方案的最佳实践。
 - <sup>5</sup> DeepSeek-V4-Flash-0731、DeepSeek-V4-Pro-0813 的 w4a4c8 列为 W4A4C8 混合精度方案：路由专家 MXFP4、Attention/共享专家 MXFP8、KV 复用官方 FP8；量化时使用 `--quant_type w4a4c8`。已验证场景为 vLLM-Ascend + Ascend_950 与 vLLM-Ascend + Atlas_350，详见[DeepSeek量化说明](https://gitcode.com/Ascend/msmodelslim/blob/master/example/DeepSeek/README.md)。

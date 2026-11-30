@@ -64,7 +64,7 @@ python3 build.py test
 
 #### 2.3.4 安装
 
-将 `artifacts/` 目录下安装包复制到目标设备，并执行以下命令安装：
+将 `artifacts/` 目录下的安装包复制到目标设备，并执行以下命令安装：
 
 ```bash
 pip install artifacts/msmodelslim*.whl
@@ -80,7 +80,7 @@ Successfully installed msmodelslim-{version}
 
 若需进行稀疏量化和压缩，请安装CANN 8.2.RC1及以上版本，完成如上源码构建安装后，请继续以下操作：
 
-1. 进入python环境下的site-packages包管理路径，其中${python_envs}为Python环境路径。
+1. 进入Python环境下的site-packages包管理路径，其中${python_envs}为Python环境路径。
 
    ```shell
    cd ${python_envs}/site-packages/msmodelslim/pytorch/weight_compression/compress_graph/
@@ -132,7 +132,7 @@ msmodelslim --help
 
    > [!NOTE]
    >
-   > - 需要联网环境才能下载，若环境不允许联网或离线状态，请先在可联网的环境下载该脚本后拷贝到目标设备。
+   > - 需要联网环境才能下载，若环境不允许联网或处于离线状态，请先在可联网的环境下载该脚本后拷贝到目标设备。
    > - 若执行命令无响应或出现连接失败、SSL证书错误等问题，请参见[FAQ](https://www.hiascend.com/developer/blog/details/02176213671719317003)。
 
 2. 执行卸载。

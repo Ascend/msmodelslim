@@ -35,7 +35,7 @@
 | PyTorch | 2.10.0（随镜像预置） |
 | TorchNPU | 2.10.0（随镜像预置） |
 | vLLM Ascend | [0.22.1rc1](https://quay.io/repository/ascend/vllm-ascend?tab=tags&tag=v0.22.1rc1-a3)（随镜像预置） |
-| 评测工具 | [AISBench](https://github.com/AISBench/benchmark)（安装指南见[《官方文档》](https://github.com/AISBench/benchmark/blob/master/README.md)） |
+| 评测工具 | [AISBench](https://github.com/AISBench/benchmark)（安装指南见《[官方文档](https://github.com/AISBench/benchmark/blob/master/README.md)》） |
 | 其他依赖 | `transformers==4.48.2`（量化时需要降级，镜像内默认 5.5.4） |
 
 **本案例前置条件**：
@@ -188,7 +188,7 @@
 
 **操作**：
 
-1. 若尚未拉起环境，请参考 [《vLLM Ascend 官方指导》](https://docs.vllm.ai/projects/ascend/zh-cn/latest/tutorials/models/DeepSeek-V4-Pro.html) 拉取镜像并创建容器（需挂载 NPU 设备与模型权重目录），本案例使用的镜像为 `quay.io/ascend/vllm-ascend:v0.22.1rc1-a3`。
+1. 若尚未拉起环境，请参考 《[vLLM Ascend 官方指导](https://docs.vllm.ai/projects/ascend/zh-cn/latest/tutorials/models/DeepSeek-V4-Pro.html)》 拉取镜像并创建容器（需挂载 NPU 设备与模型权重目录），本案例使用的镜像为 `quay.io/ascend/vllm-ascend:v0.22.1rc1-a3`。
 
 2. 在容器内检查 NPU 状态与 CANN 环境：
 
@@ -389,7 +389,7 @@ DeepSeek-V4-Pro 已在 `model.py` 中设置 `USE_DP_MODE=True`，并在 `model_a
 
    > [!NOTE]
    >
-   > DeepSeek-V4-Pro 需要多节点部署，至少 2 个Atlas 800I A3产品节点（16 卡/节点）。节点 1 需额外添加 `--headless` 参数，并将 `--data-parallel-start-rank` 设为 1。详细配置请参考[《vLLM Ascend 官方文档》](https://docs.vllm.ai/projects/ascend/zh-cn/latest/tutorials/models/DeepSeek-V4-Pro.html)。
+   > DeepSeek-V4-Pro 需要多节点部署，至少 2 个Atlas 800I A3产品节点（16 卡/节点）。节点 1 需额外添加 `--headless` 参数，并将 `--data-parallel-start-rank` 设为 1。详细配置请参考《[vLLM Ascend 官方文档](https://docs.vllm.ai/projects/ascend/zh-cn/latest/tutorials/models/DeepSeek-V4-Pro.html)》。
 
 3. 服务启动后，对量化服务使用 curl 验证模型是否能正常回答：
 
@@ -408,7 +408,7 @@ DeepSeek-V4-Pro 已在 `model.py` 中设置 `USE_DP_MODE=True`，并在 `model_a
 
 | 项 | 内容 |
 | --- | --- |
-| 评测工具 | AISBench（安装指南见[《AISBench 代码仓安装指南》](https://github.com/AISBench/benchmark/blob/master/README.md)） |
+| 评测工具 | AISBench（安装指南见《[AISBench 代码仓安装指南](https://github.com/AISBench/benchmark/blob/master/README.md)》） |
 | 评测对象 | W4A8 量化权重 `${SAVE_PATH}` |
 | 对比基准 | 选定的精度基线，论文或模型卡片公开分数可作为基线，但需注明来源并确保评测条件一致 |
 | 数据集与任务 | [GPQA](https://github.com/AISBench/benchmark/tree/master/ais_bench/benchmark/configs/datasets/gpqa) |
@@ -499,7 +499,7 @@ ais_bench \
 
 **操作**：
 
-1. 使用[线性层敏感层分析工具](../user_guide/usage_sensitive_linear_analysis.md)分析原始浮点权重，定位量化敏感层。完整调优流程参见[《量化精度调优指南》](../user_guide/process_quantization_precision_tuning.md)：
+1. 使用[线性层敏感层分析工具](../user_guide/usage_sensitive_linear_analysis.md)分析原始浮点权重，定位量化敏感层。完整调优流程参见《[量化精度调优指南](../user_guide/process_quantization_precision_tuning.md)》：
 
    ```bash
    msmodelslim analyze linear \
@@ -568,6 +568,6 @@ ais_bench \
 - 模型适配器代码：[msmodelslim/model/deepseek_v4/](../../../msmodelslim/model/deepseek_v4/)（[model_adapter.py](../../../msmodelslim/model/deepseek_v4/model_adapter.py)、[model.py](../../../msmodelslim/model/deepseek_v4/model.py)、[loader.py](../../../msmodelslim/model/deepseek_v4/loader.py)）
 - 适配器注册配置：[config/config.ini](../../../config/config.ini)
 - 量化权重格式与交付检查：[AscendV1 使用指南](../knowledge_base/quantization_format/ascendv1/ascendv1_usage.md)
-- vLLM Ascend 官方部署文档：[《DeepSeek-V4-Pro 教程》](https://docs.vllm.ai/projects/ascend/zh-cn/latest/tutorials/models/DeepSeek-V4-Pro.html)
+- vLLM Ascend 官方部署文档：《[DeepSeek-V4-Pro 教程](https://docs.vllm.ai/projects/ascend/zh-cn/latest/tutorials/models/DeepSeek-V4-Pro.html)》
 - AISBench 评测工具及安装指南：[代码仓 README](https://github.com/AISBench/benchmark/blob/master/README.md)
-- GPQA 精度参考：论文或模型卡片公开分数 **89.1** 作为公开基线分数（参考[《ModelScope 模型卡片》](https://www.modelscope.cn/models/deepseek-ai/DeepSeek-V4-Pro)）。
+- GPQA 精度参考：论文或模型卡片公开分数 **89.1** 作为公开基线分数（参考《[ModelScope 模型卡片](https://www.modelscope.cn/models/deepseek-ai/DeepSeek-V4-Pro)》）。

@@ -7,7 +7,7 @@
 本指南说明串联顺序、阶段目标与约束。各算法的推荐起步配置与字段调参，请分别查阅《[OASQ 使用指南](../oasq/usage_oasq.md)》、《[TLQ 使用指南](../trainable_linear_quant/usage_trainable_linear_quant.md)》、《[FA3 Quant 使用指南](../fa3_quant/usage_fa3_quant.md)》，不在此重复展开。
 
 - **适用**：需要 OASQ + TLQ 联合恢复低比特精度；任务协议为 `multimodal_sd_modelslim_v1`（或对应多模态生成任务协议）。
-- **不适用**：一次标定已够用、无需 OASQ/TLQ；目标 dtype/scope/method 无对应 TLQ kernel；适配器无法提供 OASQ 可融合子图且默认探测也不适用；或设备显存/时长无法支撑块级训练。
+- **不适用**：一次标定已够用、无需 OASQ/TLQ；目标 dtype/scope/method 无对应 TLQ Kernel；适配器无法提供 OASQ 可融合子图且默认探测也不适用；或设备显存/时长无法支撑块级训练。
 
 > **资源提示**：DAOS 含 OASQ 平滑与 TLQ 块级训练，量化耗时与显存显著高于一次标定算法；显存是否够用通常要在启动量化后才能确认，见相关步骤。
 
@@ -112,17 +112,17 @@ flowchart LR
 
 | 术语 | 简述 | 链接 |
 | --- | --- | --- |
-| DAOS 低比特量化方案 | 方案定义、原理、性质与限制。 | [《DAOS 低比特量化方案 量化术语百科词条》](./term_daos.md) |
-| OASQ | DAOS 前置离群抑制。 | [《OASQ 词条》](../oasq/term_oasq.md) |
-| Trainable Linear Quant | DAOS 可训练线性量化阶段。 | [《TLQ 词条》](../trainable_linear_quant/term_trainable_linear_quant.md) |
-| FA3 Quant | 可选的 Attention FA 量化。 | [《FA3 Quant 词条》](../fa3_quant/term_fa3_quant.md) |
+| DAOS 低比特量化方案 | 方案定义、原理、性质与限制。 | 《[DAOS 低比特量化方案 量化术语百科词条](./term_daos.md)》 |
+| OASQ | DAOS 前置离群抑制。 | 《[OASQ 词条](../oasq/term_oasq.md)》 |
+| Trainable Linear Quant | DAOS 可训练线性量化阶段。 | 《[TLQ 词条](../trainable_linear_quant/term_trainable_linear_quant.md)》 |
+| FA3 Quant | 可选的 Attention FA 量化。 | 《[FA3 Quant 词条](../fa3_quant/term_fa3_quant.md)》 |
 
 ## 6. 相关文档
 
 | 接口或文档 | 简述 | 链接 |
 | --- | --- | --- |
-| oasq 配置说明 | 字段类型、默认值与约束。 | [《oasq 配置说明》](../../../api_reference/config/processor/oasq.md) |
-| trainable_linear_quant 配置说明 | 字段类型、默认值与约束。 | [《trainable_linear_quant 配置说明》](../../../api_reference/config/processor/trainable_linear_quant.md) |
-| fa3_quant 配置说明 | 字段类型、默认值与约束。 | [《fa3_quant 配置说明》](../../../api_reference/config/processor/fa3_quant.md) |
-| multimodal_sd_modelslim_v1 | 多模态生成任务级配置。 | [《multimodal_sd_modelslim_v1 配置说明》](../../../api_reference/config/quant/multimodal_sd_modelslim_v1.md) |
-| 权重量化使用指南 | 用户指南：量化命令参数与完整使用说明。 | [《权重量化使用指南》](https://gitcode.com/Ascend/msmodelslim/blob/master/docs/zh/user_guide/usage_weight_quantization.md) |
+| oasq 配置说明 | 字段类型、默认值与约束。 | 《[oasq 配置说明](../../../api_reference/config/processor/oasq.md)》 |
+| trainable_linear_quant 配置说明 | 字段类型、默认值与约束。 | 《[trainable_linear_quant 配置说明](../../../api_reference/config/processor/trainable_linear_quant.md)》 |
+| fa3_quant 配置说明 | 字段类型、默认值与约束。 | 《[fa3_quant 配置说明](../../../api_reference/config/processor/fa3_quant.md)》 |
+| multimodal_sd_modelslim_v1 | 多模态生成任务级配置。 | 《[multimodal_sd_modelslim_v1 配置说明](../../../api_reference/config/quant/multimodal_sd_modelslim_v1.md)》 |
+| 权重量化使用指南 | 用户指南：量化命令参数与完整使用说明。 | 《[权重量化使用指南](https://gitcode.com/Ascend/msmodelslim/blob/master/docs/zh/user_guide/usage_weight_quantization.md)》 |

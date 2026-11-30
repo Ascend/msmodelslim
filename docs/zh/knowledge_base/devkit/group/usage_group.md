@@ -19,7 +19,7 @@
 | 输入 | 目标模型与量化目标 | 待量化模型及部署/评测方案 | 明确混合量化或分层策略：哪些层族用何种处理器/位宽，以及精度与性能目标 | 能说明为什么使用 Group，以及它在整体量化方案中的位置 |
 | 输入 | 模型适配器 | 用户适配代码，通过 `--model_type` 调用 | 实现 `PipelineInterface`；`configs` 内子算法若有专用接口需一并实现 | 能被调度器（Runner）与处理器（Processor）正常驱动 |
 | 输入 | 配置约束与实践基线 | 《[group 配置说明](../../../api_reference/config/processor/group.md)》、目标模型已有 `lab_practice` 配方（如有）、各子处理器配置说明 | 字段名、`configs` 支持组合、作用范围与当前版本一致 | 推荐起点能够追溯到当前配置定义或已验证实践 |
-| 输入 | 校准数据（子处理器需要时） | 任务 `dataset`、校准集或模型实践配方 | 数据应能代表真实输入分布；挂入 Group 的多个需数据子处理器共享同一轮校准推理 | 能被当前量化流程正常读取，并覆盖主要输入形态 |
+| 输入 | 校准数据（子处理器需要时） | 任务 `dataset`、校准集或模型实践配方 | 数据应能代表真实输入分布；挂入 Group 的多个需数据的子处理器共享同一轮校准推理 | 能被当前量化流程正常读取，并覆盖主要输入形态 |
 | 交付件 | Group 参数配置方案 | 用户量化 YAML 或任务配置中的 `type: group` 段 | `configs` 取值合法、层族范围明确；关键子项说明选择依据 | 可作为后续量化流程的配置输入，并可复现本指南中的基线选择 |
 
 ## 3. 流程总览
@@ -150,8 +150,8 @@ msmodelslim quant \
 
 | 接口或文档 | 简述 | 链接 |
 | --- | --- | --- |
-| group 配置说明 | 字段类型、默认值与完整配置约束。 | [《group 配置说明》](../../../api_reference/config/processor/group.md) |
-| modelslim_v1 配置说明 | runner、process、save、dataset 等任务级配置。 | [《modelslim_v1 配置说明》](../../../api_reference/config/quant/modelslim_v1.md) |
-| DevKit 总览 | DevKit 索引与领域边界。 | [《DevKit》](../README.md) |
-| 量化算法总览 | 可作为 `configs` 子项的算法使用指南。 | [《量化算法》](../../quantization_algorithms/README.md) |
-| 一键量化使用指南 | CLI 参数与端到端流程。 | [《一键量化使用指南》](../../../user_guide/usage_one_click_quantization.md) |
+| group 配置说明 | 字段类型、默认值与完整配置约束。 | 《[group 配置说明](../../../api_reference/config/processor/group.md)》 |
+| modelslim_v1 配置说明 | runner、process、save、dataset 等任务级配置。 | 《[modelslim_v1 配置说明](../../../api_reference/config/quant/modelslim_v1.md)》 |
+| DevKit 总览 | DevKit 索引与领域边界。 | 《[DevKit](../README.md)》 |
+| 量化算法总览 | 可作为 `configs` 子项的算法使用指南。 | 《[量化算法](../../quantization_algorithms/README.md)》 |
+| 一键量化使用指南 | CLI 参数与端到端流程。 | 《[一键量化使用指南](../../../user_guide/usage_one_click_quantization.md)》 |

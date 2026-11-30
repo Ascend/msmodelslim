@@ -36,7 +36,7 @@ flowchart LR
 
 各阶段的关键细节如下：
 
-前置条件：模型适配：量化前需先完成模型适配，适配器实现 PipelineInterface（基础流水线接口）等接口，详见[《VLM 模型接入量化流程指南》](./integration_guide_vision_transformer_quantization.md)。若目标模型已在官方预验证列表中，无需编写适配代码，直接指定对应 `--model_type` 即可。模型适配必须先完成，才能执行量化流程。
+前置条件：模型适配：量化前需先完成模型适配，适配器实现 PipelineInterface（基础流水线接口）等接口，详见《[VLM 模型接入量化流程指南](./integration_guide_vision_transformer_quantization.md)》。若目标模型已在官方预验证列表中，无需编写适配代码，直接指定对应 `--model_type` 即可。模型适配必须先完成，才能执行量化流程。
 
 - **适配模型流水线接口**：确保待量化 VLM 模型具备符合 `multimodal_vlm_modelslim_v1` 规范的适配器接口，能够驱动视觉特征提取与文本解码的联合前向。
 - **配置多模态校准数据集**：通过 `spec.dataset` 与 `spec.default_text` 指定图文校准数据，推荐 50 条图像样本及配对 Prompt，稳定覆盖通用视觉特征分布。

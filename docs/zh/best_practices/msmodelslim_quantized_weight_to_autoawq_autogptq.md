@@ -2,7 +2,7 @@
 
 ## 概述
 
-msModelSlim权重格式与开源工具AutoAWQ、AutoGPTQ的格式存在差异，因此本文的目的是提供一份指南，用于将msModelSlim量化后的权重转换为与如上的开源工具格式一致的权重，以实现qwen2-7b W4A16转换后的权重能直接以huggingface形式加载。
+msModelSlim权重格式与开源工具AutoAWQ、AutoGPTQ的格式存在差异，因此本文的目的是提供一份指南，用于将msModelSlim量化后的权重转换为与如上的开源工具格式一致的权重，以实现qwen2-7b W4A16转换后的权重能直接以Hugging Face形式加载。
 本指南仅支持如下配置的权重转换：
 W4A16 + per_group + AWQ
 W4A16 + per_group + GPTQ
@@ -20,14 +20,14 @@ AutoGPTQ：GPU
 
 ### 前期准备
 
-安装 msModelSlim 工具，详情请参见[《msModelSlim工具安装指南》](../install_guide/install_guide.md)。
+安装 msModelSlim 工具，详情请参见《[msModelSlim工具安装指南](../install_guide/install_guide.md)》。
 
 参考大模型量化中的[使用前准备](../user_guide/traditional_quantization_v0/foundation_model_compression.md#11-使用前准备)，进行依赖安装。
 
 ### 量化使用说明
 
 量化脚本跟正常的量化脚本一样，可以参考：[w8a8精度调优策略](../user_guide/process_quantization_precision_tuning.md) 。
-本文以W4A16量化方式示例进行说明。需要注意的地方有三处:
+本文以W4A16量化方式为例进行说明。需要注意的地方有三处:
 a.在离群值抑制配置（AntiOutlierConfig）中，a_bit和w_bit应根据量化方式进行设置。当anti_method被设置为"m3"时，代表使用AWQ算法；而对于GPTQ算法，则不需要使用离群值抑制模块，此时可以将相关配置注释掉。
 
 ```python
@@ -196,7 +196,7 @@ for idx, item in enumerate(res):
 
 ### 前期准备
 
-开源工具相关的环境配置、量化和推理参考 github 上的 readme.md，链接如下：[AutoGPTQ README](https://github.com/AutoGPTQ/AutoGPTQ)。
+开源工具相关的环境配置、量化和推理参考 GitHub 上的 readme.md，链接如下：[AutoGPTQ README](https://github.com/AutoGPTQ/AutoGPTQ)。
 
 ### 量化使用说明
 
@@ -227,11 +227,11 @@ model = AutoGPTQForCausalLM.from_quantized(quant_path, device="cuda:0")
 print(tokenizer.decode(model.generate(**tokenizer("auto_gptq is", return_tensors="pt").to(model.device))[0]))
 ```
 
-如果没有使用autoGPTQ量化获取量化配置文件，直接使用msModelSlim转换的量化后模型进行推理，需要做以下步骤：
+如果没有使用AutoGPTQ量化获取量化配置文件，直接使用msModelSlim转换的量化后模型进行推理，需要做以下步骤：
 
 1.将浮点模型的原始配置文件 config.json，model.safetensors.index.json 复制到msModelSlim量化后转换生成的权重文件目录中。
 2.修改量化后权重路径的 model.safetensors.index.json 文件，请将文件中的 weight_map 中的权重文件名称修改为第1.2节中的转换脚本所生成的权重文件名。
-3.在量化后权重路径下新建 quantize_config.json 文件，bits为量化的权重位数，group_size 和msModelSlim量化的 group_size 对应，保持一致。可参考使用autoGPTQ量化后生成的 quantize_config.json 文件进行配置。
+3.在量化后权重路径下新建 quantize_config.json 文件，bits为量化的权重位数，group_size 和msModelSlim量化的 group_size 对应，保持一致。可参考使用AutoGPTQ量化后生成的 quantize_config.json 文件进行配置。
 此处以Qwen2-7B-Instruct，W4A16+GPTQ为例，新建 quantize_config.json 文件：
 
 ```json
@@ -245,4 +245,4 @@ print(tokenizer.decode(model.generate(**tokenizer("auto_gptq is", return_tensors
 
 ## 结论
 
-经过上述步骤，成功完成msModelSlim在NPU上的量化，并且量化权重经过转换脚本转换后能够在AutoAWQ和AutoGPTQ推理成功。
+经过上述步骤，成功完成msModelSlim在NPU上的量化，并且量化权重经过转换脚本转换后能够在AutoAWQ和AutoGPTQ上推理成功。

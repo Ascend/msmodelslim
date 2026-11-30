@@ -6,7 +6,7 @@
 
 ## 2. 流程关系与前置条件
 
-**上级流程**：模型适配器已完成逐层加载适配；量化算法已完成[数据并行使用指南](../data_parallelism/data_parallelism_guide.md)的支持（含 DistHelper 注入与跨卡同步）。
+**上级流程**：模型适配器已完成逐层加载适配；量化算法已完成对[数据并行使用指南](../data_parallelism/data_parallelism_guide.md)的支持（含 DistHelper 注入与跨卡同步）。
 
 **前置条件**：
 
@@ -129,7 +129,7 @@ for expert in range(expert_start, expert_end):
 
 **输出**：仅含本地专家的量化映射。
 
-**通过条件**：多卡量化跑通，无报错；各 rank 对同一层专家映射的数量等于本地专家数。
+**通过条件**：多卡量化跑通，无报错；各 rank 对同一层专家的映射数量等于本地专家数。
 
 **异常处置**：报模块不存在 / 子模块无法获取时，检查映射是否仍枚举了全量专家（按 `range(num_experts)` 而非本地范围）。
 

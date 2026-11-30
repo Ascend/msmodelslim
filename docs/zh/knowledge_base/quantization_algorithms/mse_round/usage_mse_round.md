@@ -34,7 +34,7 @@ flowchart LR
 
 各阶段的关键细节如下：
 
-- **前置条件：模型适配**：量化前需先完成模型适配，适配器实现 `PipelineInterface`（基础流水线接口）等接口，详见[《LLM 模型接入量化流程指南》](../../ptq/llm/integration_guide_large_language_model_quantization.md)。模型适配必须先完成，才能执行量化流程。
+- **前置条件：模型适配**：量化前需先完成模型适配，适配器实现 `PipelineInterface`（基础流水线接口）等接口，详见《[LLM 模型接入量化流程指南](../../ptq/llm/integration_guide_large_language_model_quantization.md)》。模型适配必须先完成，才能执行量化流程。
 - **确定 MXFP8 per-block 方案**：当前 MSE_Round 只注册 MXFP8 per-block 对称权重量化，用户侧主要工作是确认格式与 axes 布局。
 - **计算两种 shared exponent 候选**：算法对每个 block 的 shared exponent 计算向上/向下两个候选，无需用户干预。
 - **比较重构 MSE**：算法自动比较两个候选的重构 MSE，选择误差更小的舍入结果。
@@ -106,12 +106,12 @@ MSE_Round 的算法内部已经自动比较两种 exponent 舍入，因此用户
 
 | 术语 | 简述 | 链接 |
 | --- | --- | --- |
-| MSE_Round 权重量化算法 | 说明该算法的定义、核心原理、关键性质、适用场景与限制。 | [《MSE_Round 权重量化算法 量化术语百科词条》](./term_mse_round.md) |
+| MSE_Round 权重量化算法 | 说明该算法的定义、核心原理、关键性质、适用场景与限制。 | 《[MSE_Round 权重量化算法 量化术语百科词条](./term_mse_round.md)》 |
 
 ## 6. 相关文档
 
 | 接口或文档 | 简述 | 链接 |
 | --- | --- | --- |
-| linear_quant 配置说明 | 字段类型、默认值、合法取值与完整配置约束。 | [《linear_quant 配置说明》](../../../api_reference/config/processor/linear_quant.md) |
-| modelslim_v1 配置说明 | 需要继续探索 runner、prior、save、dataset 等任务级高级配置时查阅。 | [《modelslim_v1 配置说明》](../../../api_reference/config/quant/modelslim_v1.md) |
-| 权重量化使用指南 | 用户指南：量化命令参数与完整使用说明。 | [《权重量化使用指南》](https://gitcode.com/Ascend/msmodelslim/blob/master/docs/zh/user_guide/usage_weight_quantization.md) |
+| linear_quant 配置说明 | 字段类型、默认值、合法取值与完整配置约束。 | 《[linear_quant 配置说明](../../../api_reference/config/processor/linear_quant.md)》 |
+| modelslim_v1 配置说明 | 需要继续探索 runner、prior、save、dataset 等任务级高级配置时查阅。 | 《[modelslim_v1 配置说明](../../../api_reference/config/quant/modelslim_v1.md)》 |
+| 权重量化使用指南 | 用户指南：量化命令参数与完整使用说明。 | 《[权重量化使用指南](https://gitcode.com/Ascend/msmodelslim/blob/master/docs/zh/user_guide/usage_weight_quantization.md)》 |

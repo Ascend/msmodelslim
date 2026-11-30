@@ -51,7 +51,7 @@ $$
 
 整体上，PDMIX 等价于一种“Prefilling 动态、Decoding 静态”的分段量化方案，权重量化与 per-channel 结合。
 
-若动态尺度计算成本记为 $C_s$、主矩阵乘成本为 $C_g$，则额外相对开销可粗略看作 $C_s/C_g$。Prefill 随 token 数增加时 $C_g$ 很大，该比值通常较小；Decode 每步的 $C_g$ 下降，该比值可能显著增大。PDMIX 不改变 $q=\operatorname{round}(x/S)+Z$ 的基本形式，而是改变 $S,Z$ 在何时、以多细粒度估计。
+若动态尺度计算成本记为 $C_s$、主矩阵乘成本为 $C_g$，则额外相对开销可粗略看作 $C_s/C_g$。Prefill 随 token 数增加时 $C_g$ 很大，该比值通常较小；Decode 每步的 $C_g$ 下降，该比值可能显著增大。PDMIX 不改变 $q=\operatorname{round}(x/S)+Z$ 的基本形式，而是改变 $S,Z$ 在何时、以多细的粒度估计。
 
 ### 2.4 关键性质
 

@@ -31,7 +31,7 @@
 
 自动调优功能的工作流程如下：
 
-1. **创建模型适配器**：根据指定的模型类型创建模型适配器，确保指定的模型可支持。
+1. **创建模型适配器**：根据指定的模型类型创建模型适配器，确保指定的模型可被支持。
 
 2. **初始化调优服务**：根据指定的配置文件路径加载调优计划，创建量化配置生成器。
 
@@ -144,10 +144,10 @@ ${SAVE_PATH}/
 | --- | --- | --- |
 | 量化模型权重 | `${SAVE_PATH}/quant_model` | 保存最后一次迭代生成的量化模型权重文件。根据量化配置中 `save` 字段指定的保存器类型。 |
 | 调优历史记录 | `${SAVE_PATH}/history` | 保存所有迭代的调优历史记录，包括 `history.yaml`（调优历史索引）、`accuracy.yaml`（精度缓存）及各次迭代的 `<config_id>.yaml`（量化配置）。 |
-| vLLM 服务日志 | `${SAVE_PATH}/vllm_server.log` | 记录最近一次 vLLM-Ascend 服务启动和运行过程中的日志信息，包括模型加载、服务启动、推理请求处理等日志。 |
+| vLLM-Ascend 服务日志 | `${SAVE_PATH}/vllm_server.log` | 记录最近一次 vLLM-Ascend 服务启动和运行过程中的日志信息，包括模型加载、服务启动、推理请求处理等日志。 |
 | AISBench 评估日志 | `${SAVE_PATH}/aisbench_logs` | 保存每次迭代的 AISBench 评估日志文件，记录每次迭代的评估过程日志。 |
 | AISBench 详细输出 | `${SAVE_PATH}/aisbench_output` | 保存每次迭代的 AISBench 详细评估输出，包含评估任务配置、推理和评估日志、推理结果、精度评估结果及汇总报告等文件。 |
-| 最终量化配置 YAML | 精度达标且写入最佳实践库时：由 `MSMODELSLIM_CUSTOM_PRACTICE_REPO` 指定路径下按模型谱系生成（如 `qwen3/xxx.yaml`） | 未设置 `MSMODELSLIM_CUSTOM_PRACTICE_REPO` 时**不会**写入最佳实践库；可在 `${SAVE_PATH}/history` 中查看各次迭代配置与精度并选择 `<config_id>.yaml` 复现。写入最佳实践库的 YAML 可直接用于后续量化；若因达到最大迭代次数或超时而停止，则不会写入最终配置。 |
+| 最终量化配置 YAML | 精度达标且写入最佳实践库时：在 `MSMODELSLIM_CUSTOM_PRACTICE_REPO` 指定路径下按模型谱系生成（如 `qwen3/xxx.yaml`） | 未设置 `MSMODELSLIM_CUSTOM_PRACTICE_REPO` 时**不会**写入最佳实践库；可在 `${SAVE_PATH}/history` 中查看各次迭代配置与精度并选择 `<config_id>.yaml` 复现。写入最佳实践库的 YAML 可直接用于后续量化；若因达到最大迭代次数或超时而停止，则不会写入最终配置。 |
 
 ## 4. 附录
 

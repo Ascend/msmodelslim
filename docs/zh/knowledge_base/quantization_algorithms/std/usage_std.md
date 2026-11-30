@@ -34,7 +34,7 @@ flowchart LR
 
 各阶段的关键细节如下：
 
-- **前置条件：模型适配**：分析前需先完成模型适配，适配器实现 `PipelineInterface`（基础流水线接口）等接口，详见[《LLM 模型接入量化流程指南》](../../ptq/llm/integration_guide_large_language_model_quantization.md)。模型适配必须先完成，才能执行分析流程。
+- **前置条件：模型适配**：分析前需先完成模型适配，适配器实现 `PipelineInterface`（基础流水线接口）等接口，详见《[LLM 模型接入量化流程指南](../../ptq/llm/integration_guide_large_language_model_quantization.md)》。模型适配必须先完成，才能执行分析流程。
 - **确定线性层范围**：通过 `--patterns` 圈定待统计的线性模块名模式，第一次建议覆盖与实际量化计划一致的范围。
 - **固定 metrics=std**：`--metrics std` 选定本指南对应的分析指标，决定 score 的定义和排序含义。
 - **统计动态范围与标准差**：在线性/卷积类模块输入激活上计算 `abs_max / std`；score 高表示最大幅值相对典型离散程度更突出，常用于快速识别可能被少量极值拉宽量化范围的层。
@@ -96,12 +96,12 @@ Std 成本低、解释直接，适合作为第一轮粗筛；对非常重尾的�
 
 | 术语 | 简述 | 链接 |
 | --- | --- | --- |
-| Std 敏感层分析算法 | 说明该算法的定义、核心原理、关键性质、适用场景与限制。 | [《Std 敏感层分析算法 量化术语百科词条》](./term_std.md) |
+| Std 敏感层分析算法 | 说明该算法的定义、核心原理、关键性质、适用场景与限制。 | 《[Std 敏感层分析算法 量化术语百科词条](./term_std.md)》 |
 
 ## 6. 相关文档
 
 | 接口或文档 | 简述 | 链接 |
 | --- | --- | --- |
-| 敏感层分析使用指南 | 完整 CLI、输入输出和进阶流程。 | [《敏感层分析使用指南》](../../../user_guide/usage_sensitive_linear_analysis.md) |
-| modelslim_v1 配置说明 | 需要继续探索 runner、prior、save、dataset 等任务级高级配置时查阅。 | [《modelslim_v1 配置说明》](../../../api_reference/config/quant/modelslim_v1.md) |
-| 权重量化使用指南 | 用户指南：量化命令参数与完整使用说明。 | [《权重量化使用指南》](https://gitcode.com/Ascend/msmodelslim/blob/master/docs/zh/user_guide/usage_weight_quantization.md) |
+| 敏感层分析使用指南 | 完整 CLI、输入输出和进阶流程。 | 《[敏感层分析使用指南](../../../user_guide/usage_sensitive_linear_analysis.md)》 |
+| modelslim_v1 配置说明 | 需要继续探索 runner、prior、save、dataset 等任务级高级配置时查阅。 | 《[modelslim_v1 配置说明](../../../api_reference/config/quant/modelslim_v1.md)》 |
+| 权重量化使用指南 | 用户指南：量化命令参数与完整使用说明。 | 《[权重量化使用指南](https://gitcode.com/Ascend/msmodelslim/blob/master/docs/zh/user_guide/usage_weight_quantization.md)》 |

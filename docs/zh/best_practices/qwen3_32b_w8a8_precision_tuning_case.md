@@ -70,7 +70,7 @@ msmodelslim quant \
 
 **操作**：
 
-1. 将浮点模型部署到目标推理引擎，按命令约定使用 AISBench 完成 AIME25 基线测评（工作目录与后续实验区分），确认可复现原始精度。
+1. 将浮点模型部署到目标推理引擎，按命令约定使用 AISBench 完成 AIME25 基线测评（工作目录与后续实验区分开），确认可复现原始精度。
 2. 将初始量化模型（W8A8 + Smooth Quant 产物）部署后执行同样的 AIME25 测评，检查输出：确认乱码不是上下文截断、超时等非量化问题导致（必要时抽查推理日志中的生成内容）。
 3. 结合 AIME25 数据集精度波动范围，判断当前精度损失异常，确认为量化引入。
 
@@ -88,7 +88,7 @@ msmodelslim quant \
 
 **操作**：
 
-1. **按优先级顺序逐次调优**：遵循优先 Iterative Smooth、非对称 → 对称 → 调整 alpha → 其他算法的调优顺序，逐次执行以下循环：生成配置 → 量化 → 部署测评，每一步根据评测结果决定是否继续下一步（均搭配相同的 `linear_quant` 静态量化与 `save` 保存格式）。各组算法配置要点如下（完整参数见算法文档）：
+1. **按优先级顺序逐次调优**：遵循优先 Iterative Smooth、非对称 → 对称 → 调整 alpha → 其他算法的调优顺序，逐次执行以下循环：生成配置 → 量化 → 部署测评，每一步根据测评结果决定是否继续下一步（均搭配相同的 `linear_quant` 静态量化与 `save` 保存格式）。各组算法配置要点如下（完整参数见算法文档）：
 
    a. **Iterative Smooth（非对称/alpha:0.5）**：优先尝试非对称方案，非对称仅支持 `norm-linear` 子图。详见《[Iterative Smooth 算法](../knowledge_base/quantization_algorithms/iterative_smooth/usage_iterative_smooth.md)》。
 

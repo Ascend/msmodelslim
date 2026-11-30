@@ -34,7 +34,7 @@ flowchart LR
 
 各阶段的关键细节如下：
 
-- **前置条件：模型适配**：量化前需先完成模型适配，适配器实现 `PipelineInterface`（基础流水线接口）等接口，详见[《LLM 模型接入量化流程指南》](../../ptq/llm/integration_guide_large_language_model_quantization.md)。模型适配必须先完成，才能执行量化流程。
+- **前置条件：模型适配**：量化前需先完成模型适配，适配器实现 `PipelineInterface`（基础流水线接口）等接口，详见《[LLM 模型接入量化流程指南](../../ptq/llm/integration_guide_large_language_model_quantization.md)》。模型适配必须先完成，才能执行量化流程。
 - **收集激活直方图**：观察器通过校准数据（推荐 50 条）前向运行，为整个激活张量维护 2048-bin 直方图。
 - **搜索有效截断区间**：在直方图上搜索候选裁剪边界，允许舍弃少量尾部以减小主体区间的量化步长。
 - **确定量化范围**：根据是否对称生成最终裁剪区间与量化参数；对称与非对称下最优裁剪边界不同。
@@ -106,12 +106,12 @@ Histogram 的关键决策不是“bin 数调多少”，因为当前用户配置
 
 | 术语 | 简述 | 链接 |
 | --- | --- | --- |
-| Histogram 直方图激活值量化算法 | 说明该算法的定义、核心原理、关键性质、适用场景与限制。 | [《Histogram 直方图激活值量化算法 量化术语百科词条》](./term_histogram_activation_quantization.md) |
+| Histogram 直方图激活值量化算法 | 说明该算法的定义、核心原理、关键性质、适用场景与限制。 | 《[Histogram 直方图激活值量化算法 量化术语百科词条](./term_histogram_activation_quantization.md)》 |
 
 ## 6. 相关文档
 
 | 接口或文档 | 简述 | 链接 |
 | --- | --- | --- |
-| linear_quant 配置说明 | 字段类型、默认值、合法取值与完整配置约束。 | [《linear_quant 配置说明》](../../../api_reference/config/processor/linear_quant.md) |
-| modelslim_v1 配置说明 | 需要继续探索 runner、prior、save、dataset 等任务级高级配置时查阅。 | [《modelslim_v1 配置说明》](../../../api_reference/config/quant/modelslim_v1.md) |
-| 权重量化使用指南 | 用户指南：量化命令参数与完整使用说明。 | [《权重量化使用指南》](https://gitcode.com/Ascend/msmodelslim/blob/master/docs/zh/user_guide/usage_weight_quantization.md) |
+| linear_quant 配置说明 | 字段类型、默认值、合法取值与完整配置约束。 | 《[linear_quant 配置说明](../../../api_reference/config/processor/linear_quant.md)》 |
+| modelslim_v1 配置说明 | 需要继续探索 runner、prior、save、dataset 等任务级高级配置时查阅。 | 《[modelslim_v1 配置说明](../../../api_reference/config/quant/modelslim_v1.md)》 |
+| 权重量化使用指南 | 用户指南：量化命令参数与完整使用说明。 | 《[权重量化使用指南](https://gitcode.com/Ascend/msmodelslim/blob/master/docs/zh/user_guide/usage_weight_quantization.md)》 |

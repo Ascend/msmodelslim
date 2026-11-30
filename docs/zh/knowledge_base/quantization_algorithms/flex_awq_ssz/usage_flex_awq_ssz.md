@@ -2,7 +2,7 @@
 
 ## 1. 适用范围
 
-Flex AWQ SSZ 灵活激活感知权重量化平滑算法。Flex AWQ SSZ 作为离群值抑制算法，通常作为量化前的预处理步骤，通过真实量化器评估参数、自动搜索最优 `alpha` 抑制激活离群值，提升低比特量化的精度。
+Flex AWQ SSZ是灵活激活感知权重量化平滑算法。Flex AWQ SSZ作为离群值抑制算法，通常作为量化前的预处理步骤，通过真实量化器评估参数、自动搜索最优 `alpha` 抑制激活离群值，提升低比特量化的精度。
 
 ## 2. 输入和交付件
 
@@ -58,7 +58,7 @@ class MyModelAdapter(TransformersModel, ModelInfoInterface, PipelineInterface, F
 
 之后量化命令中通过 `--model_type MyModelAdapter` 引用该适配器。
 
-如需开发新模型适配代码，请参考[《LLM 模型接入量化流程指南》](../../ptq/llm/integration_guide_large_language_model_quantization.md)。请注意：模型适配必须先完成，才能执行后续量化流程。
+如需开发新模型适配代码，请参考《[LLM 模型接入量化流程指南](../../ptq/llm/integration_guide_large_language_model_quantization.md)》。请注意：模型适配必须先完成，才能执行后续量化流程。
 
 **输出**：已在框架中注册可用的模型适配器（通过 `--model_type` 调用）。
 
@@ -191,6 +191,6 @@ msmodelslim quant \
 | 接口或文档 | 简述 | 链接 |
 | --- | --- | --- |
 | `PipelineInterface` / `FlexSmoothQuantInterface` | 模型流水线与 Flex AWQ SSZ 算法适配接口，均由 `msmodelslim.model.interface_hub` 汇总导出。 | [接口汇总模块](../../../../../msmodelslim/model/interface_hub.py) |
-| flex_awq_ssz 配置说明 | 字段类型、默认值、合法取值与完整配置约束。 | [《flex_awq_ssz 配置说明》](../../../api_reference/config/processor/flex_awq_ssz.md) |
-| modelslim_v1 配置说明 | 需要继续探索 runner、prior、save、dataset 等任务级高级配置时查阅。 | [《modelslim_v1 配置说明》](../../../api_reference/config/quant/modelslim_v1.md) |
-| 权重量化使用指南 | 用户指南：量化命令参数与完整使用说明。 | [《权重量化使用指南》](https://gitcode.com/Ascend/msmodelslim/blob/master/docs/zh/user_guide/usage_weight_quantization.md) |
+| flex_awq_ssz 配置说明 | 字段类型、默认值、合法取值与完整配置约束。 | 《[flex_awq_ssz 配置说明](../../../api_reference/config/processor/flex_awq_ssz.md)》 |
+| modelslim_v1 配置说明 | 需要继续探索 runner、prior、save、dataset 等任务级高级配置时查阅。 | 《[modelslim_v1 配置说明](../../../api_reference/config/quant/modelslim_v1.md)》 |
+| 权重量化使用指南 | 用户指南：量化命令参数与完整使用说明。 | 《[权重量化使用指南](https://gitcode.com/Ascend/msmodelslim/blob/master/docs/zh/user_guide/usage_weight_quantization.md)》 |

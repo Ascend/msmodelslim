@@ -36,7 +36,7 @@ flowchart LR
 
 各阶段的关键细节如下：
 
-- **前置条件：模型适配**：分析前需先完成模型适配，适配器实现 `PipelineInterface`（基础流水线接口）等接口，详见[《LLM 模型接入量化流程指南》](../../ptq/llm/integration_guide_large_language_model_quantization.md)。模型适配必须先完成，才能执行分析流程。
+- **前置条件：模型适配**：分析前需先完成模型适配，适配器实现 `PipelineInterface`（基础流水线接口）等接口，详见《[LLM 模型接入量化流程指南](../../ptq/llm/integration_guide_large_language_model_quantization.md)》。模型适配必须先完成，才能执行分析流程。
 - **确定线性层范围**：分析范围与后续实际量化范围保持一致，避免候选集合与实际量化对象错位。
 - **固定 metrics=kurtosis**：指标决定 score 的定义和排序含义；`kurtosis` 衡量激活分布的尖峰/重尾程度。
 - **统计激活峰度**：对排序后的激活做间隔采样，计算标准化四阶矩减 3；高分通常表示更尖峰/重尾。
@@ -98,12 +98,12 @@ Kurtosis 适合做低成本候选筛选。若高峰度层最终量化后并不�
 
 | 术语 | 简述 | 链接 |
 | --- | --- | --- |
-| Kurtosis 敏感层分析算法 | 说明该算法的定义、核心原理、关键性质、适用场景与限制。 | [《Kurtosis 敏感层分析算法 量化术语百科词条》](./term_kurtosis.md) |
+| Kurtosis 敏感层分析算法 | 说明该算法的定义、核心原理、关键性质、适用场景与限制。 | 《[Kurtosis 敏感层分析算法 量化术语百科词条](./term_kurtosis.md)》 |
 
 ## 6. 相关文档
 
 | 接口或文档 | 简述 | 链接 |
 | --- | --- | --- |
-| 敏感层分析使用指南 | 完整 CLI、输入输出和进阶流程。 | [《敏感层分析使用指南》](../../../user_guide/usage_sensitive_linear_analysis.md) |
-| modelslim_v1 配置说明 | 需要继续探索 runner、prior、save、dataset 等任务级高级配置时查阅。 | [《modelslim_v1 配置说明》](../../../api_reference/config/quant/modelslim_v1.md) |
-| 权重量化使用指南 | 用户指南：量化命令参数与完整使用说明。 | [《权重量化使用指南》](https://gitcode.com/Ascend/msmodelslim/blob/master/docs/zh/user_guide/usage_weight_quantization.md) |
+| 敏感层分析使用指南 | 完整 CLI、输入输出和进阶流程。 | 《[敏感层分析使用指南](../../../user_guide/usage_sensitive_linear_analysis.md)》 |
+| modelslim_v1 配置说明 | 需要继续探索 runner、prior、save、dataset 等任务级高级配置时查阅。 | 《[modelslim_v1 配置说明](../../../api_reference/config/quant/modelslim_v1.md)》 |
+| 权重量化使用指南 | 用户指南：量化命令参数与完整使用说明。 | 《[权重量化使用指南](https://gitcode.com/Ascend/msmodelslim/blob/master/docs/zh/user_guide/usage_weight_quantization.md)》 |

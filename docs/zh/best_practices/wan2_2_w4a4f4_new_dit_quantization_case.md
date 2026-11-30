@@ -370,7 +370,7 @@ torchrun --nproc_per_node=4 --master_port=23459 vbench.py \
 | ---------- | ---------------------------- |
 | 评测工具       | AISBench |
 | 对比对象       | Wan2.2 FP16浮点推理生成结果 vs Wan2.2 W4A4F4量化推理生成结果 |
-| 数据集与任务     | Vbench-1.0-mini 1%子集 |
+| 数据集与任务     | VBench-1.0-mini 1%子集 |
 | 样本数 / 子集策略 | VBench-1.0-mini 1%子集共11条prompt，每条prompt生成1个视频，共11个视频样本 |
 | 指标与方向      | VBench Quality、VBench Semantic |
 | 验收阈值       | VBench Quality 与 Semantic 两项的绝对得分下降均 < 1pp（即 `\|FP 得分 − 量化得分\| < 1pp`）；逐项判定，任一项超阈值即不通过 |

@@ -58,7 +58,7 @@ flowchart LR
 
 **操作**：
 
-1. 确认模型类型：模型已接入 msmodelslim，`model_type` 已注册。
+1. 确认模型类型：模型已接入 msModelSlim，`model_type` 已注册。
 2. 确认量化格式：当前仅支持 **AscendV1** 量化格式（由 `ascendv1_saver` 导出）。
 3. 确认量化类型已支持：伪量化推理目前支持以下量化类型。
 

@@ -206,7 +206,7 @@ msModelSlim工具支持API方式的蒸馏调优。蒸馏调优时，用户只需
 ### 4.2 使用前准备
 
 目前支持MindSpore和PyTorch框架下Transformer类模型的蒸馏调优。
-安装 msModelSlim 工具，详情请参见[《msModelSlim工具安装指南》](../../install_guide/install_guide.md)。
+安装 msModelSlim 工具，详情请参见《[msModelSlim工具安装指南](../../install_guide/install_guide.md)》。
 
 ### 4.3 功能介绍
 
