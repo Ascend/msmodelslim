@@ -134,6 +134,39 @@ class AutoActQuantizer(nn.Module):
         """
         self.sync = True
 
+    def finalize_sync(self) -> None:
+        """
+        校准结束后统一跨 rank 合并统计量并重算量化参数（默认无操作）。
+
+        有校准依赖的激活量化器（如 Histogram）可重写本方法，
+        在量化框架的校准收尾阶段统一执行一次跨 rank 同步。
+
+        调用契约（重写方必须遵守，否则会造成集合通信参与不一致而挂死）：
+
+        调用方：
+            量化框架的处理器在所有模块的校准收尾路径中统一调用本方法。
+        调用时机：
+            该模块的校准 forward 全部结束之后、权重量化（quantize）与 deploy 之前；
+            每次校准只调用一次。
+        是否每个 rank 调用：
+            各 rank 均参与校准的模块都会被调用，且按相同的模块遍历顺序调用；
+            仅部分 rank 持有的模块（模型分片场景）只在持有它的 rank 上被调用
+            （此时 ``sync`` 为 False，实现不得发起集合通信，只做本地收尾计算）。
+        是否真正进入集合通信：
+            由 ``sync`` 标志决定。该标志只对多卡间共享的模块开启
+            （``enable_sync()`` 在判定模块为 shared 时被调用）。
+        使用前提：
+            各 rank 持有同构的完整模型（DP 语义），因而模块遍历顺序天然一致。
+            若将来引入模型分片导致各 rank 的 shared 名字集合不同，重写方必须改为
+            按 shared 模块的排序列表遍历，而不能依赖模型自身的遍历顺序。
+        幂等性：
+            实现方需保证重复调用安全，已合并的统计量不得再次合并。
+
+        违反上述契约的典型后果：部分 rank 进入集合通信、其他 rank 未进入，
+        集合通信侧表现为挂死而非报错。
+        """
+        pass
+
     def validate_ext_config(self):
         """
         扩展参数校验
@@ -231,6 +264,31 @@ class AutoWeightQuantizer(nn.Module, DTSMixin):
         子类可以重写此方法以实现更复杂的同步逻辑
         """
         self.sync = True
+
+    def finalize_calibration(self) -> bool:
+        """
+        校准 forward 结束后由 Processor 统一调用，执行跨 rank 统计量合并等收尾动作。
+
+        默认实现适用于 data-free 量化器（无校准阶段，直接返回 True）；
+        有校准依赖的量化器应重写本方法完成收尾。
+
+        调用契约：重写方在本方法内完成收尾后，Processor 会在 deploy 之前统一驱动一次
+        权重量化（``get_q_storage``）；该量化只需本地权重与本地已就绪的校准状态即可
+        完成，不得依赖其他 rank 的额外输入。
+
+        Returns:
+            bool: 是否已具备量化所需校准状态；False 表示应跳过该模块量化
+        """
+        return True
+
+    def is_calibration_ready(self) -> bool:
+        """
+        是否具备量化所需校准状态；data-free 量化器无需校准，默认视为就绪。
+
+        Returns:
+            bool: True 表示可正常生成量化参数，False 表示应回退 float 权重
+        """
+        return True
 
     def validate_ext_config(self):
         """

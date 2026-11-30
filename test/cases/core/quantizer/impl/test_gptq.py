@@ -28,6 +28,8 @@ from msmodelslim.core.quantizer.impl.gptq import (
     WeightPerChannelGPTQ,
     WeightPerGroupGPTQ,
     add_batch,
+    accumulate_gram,
+    finalize_hessian_from_gram,
     calculate_hessian_inv,
     get_ext_value,
 )
@@ -107,6 +109,62 @@ class TestAddBatch:
         assert hessian.shape == (8, 8)
         # 2 * 3 = 6
         assert nsamples == 6
+
+
+class TestAccumulateGram:
+    """测试 accumulate_gram / finalize_hessian_from_gram 与 add_batch 等价性"""
+
+    def test_accumulate_gram_matches_add_batch(self):
+        torch.manual_seed(0)
+        d = 8
+        batches = [torch.randn(10, d), torch.randn(5, d)]
+
+        hessian_online = None
+        nsamples_online = 0.0
+        for x in batches:
+            hessian_online, nsamples_online = add_batch(hessian_online, nsamples_online, x)
+
+        gram_sum = None
+        nsamples_gram = 0.0
+        for x in batches:
+            gram_sum, nsamples_gram = accumulate_gram(gram_sum, nsamples_gram, x)
+        hessian_gram, nsamples_final = finalize_hessian_from_gram(gram_sum, nsamples_gram, sync=False)
+
+        assert nsamples_final == nsamples_online
+        assert torch.allclose(hessian_online, hessian_gram, atol=1e-5, rtol=1e-5)
+
+    def test_finalize_returns_none_when_no_activation(self):
+        hessian, nsamples = finalize_hessian_from_gram(None, 0.0, sync=False)
+        assert hessian is None
+        assert nsamples == 0.0
+
+    def test_finalize_zero_gram_with_columns_when_sync(self):
+        # sync=True 但未初始化 dist：零 gram + nsamples=0 → 返回 None（无死锁路径）
+        hessian, nsamples = finalize_hessian_from_gram(
+            None,
+            0.0,
+            sync=True,
+            columns=4,
+            device=torch.device("cpu"),
+        )
+        assert hessian is None
+        assert nsamples == 0.0
+
+
+class TestUnactivatedLinearGPTQ:
+    """未激活 Linear 的 GPTQ 保护路径"""
+
+    def test_finalize_marks_skipped_without_activation(self):
+        config = QConfig(dtype="int8", scope="per_channel", method="gptq", symmetric=True)
+        quantizer = WeightPerChannelGPTQ(config)
+        weight = QStorage(QDType.FLOAT, torch.randn(4, 8))
+        quantizer.init_weight(weight)
+
+        ready = quantizer.finalize_hessian_for_quant()
+        assert ready is False
+        assert quantizer.is_calibration_ready() is False
+        assert quantizer.hessian is None
+        assert quantizer._skipped_no_activation is True
 
 
 class TestCalculateHessianInv:
@@ -196,9 +254,33 @@ class TestWeightPerChannelGPTQ:  # pylint: disable=attribute-defined-outside-ini
         x = torch.randn(2, 3, 8)
         out = quantizer(x)
 
+        # forward 仅累积 Gram 统计量，finalize 后才构建 Hessian
+        assert quantizer.gram_sum is not None
+        assert quantizer.nsamples == 6
+        # forward 返回原始权重
+        assert torch.allclose(out, weight.value)
+
+        quantizer.finalize_hessian_for_quant()
         assert isinstance(quantizer.hessian, torch.Tensor)
         assert quantizer.hessian.shape == (8, 8)
+        assert torch.allclose(quantizer.hessian, (2.0 / 6.0) * quantizer.gram_sum)
+
+    def test_forward_collects_gram(self):
+        quantizer = WeightPerChannelGPTQ(self.config)
+        weight = QStorage(QDType.FLOAT, torch.randn(4, 8))
+        bias = torch.randn(8)
+        quantizer.init_weight(weight, bias)
+
+        x = torch.randn(2, 3, 8)
+        out = quantizer(x)
+
+        assert quantizer.gram_sum is not None
+        assert quantizer.gram_sum.shape == (8, 8)
+        assert quantizer.hessian is None
         assert quantizer.nsamples == 6
+        quantizer.finalize_hessian_for_quant()
+        assert quantizer.hessian is not None
+        assert quantizer.hessian.shape == (8, 8)
         # forward 返回原始权重
         assert torch.allclose(out, weight.value)
 
@@ -207,7 +289,7 @@ class TestWeightPerChannelGPTQ:  # pylint: disable=attribute-defined-outside-ini
         weight = QStorage(QDType.FLOAT, torch.randn(4, 8))
         quantizer.init_weight(weight)
 
-        with pytest.raises(SpecError, match="No hessian was set"):
+        with pytest.raises(SpecError, match="No calibration activations collected for GPTQ"):
             _ = quantizer.get_q_storage()
 
     def test_get_q_param_without_hessian_raises(self):
@@ -215,7 +297,7 @@ class TestWeightPerChannelGPTQ:  # pylint: disable=attribute-defined-outside-ini
         weight = QStorage(QDType.FLOAT, torch.randn(4, 8))
         quantizer.init_weight(weight)
 
-        with pytest.raises(SpecError, match="No hessian was set"):
+        with pytest.raises(SpecError, match="No calibration activations collected for GPTQ"):
             _ = quantizer.get_q_param()
 
     def test_quantization_flow_can_get_q_storage_and_param(self):
@@ -236,6 +318,55 @@ class TestWeightPerChannelGPTQ:  # pylint: disable=attribute-defined-outside-ini
         assert q_param.scheme == self.config.to_scheme()
         assert "scale" in q_param.ext
         assert "offset" in q_param.ext
+
+    def test_finalize_calibration_protocol(self):
+        """finalize_calibration 协议：有激活返回 True，无激活返回 False（幂等）。"""
+        # 无激活：返回 False，且 is_calibration_ready 为 False
+        quantizer = WeightPerChannelGPTQ(self.config)
+        weight = QStorage(QDType.FLOAT, torch.randn(4, 8))
+        quantizer.init_weight(weight)
+        assert quantizer.finalize_calibration() is False
+        assert quantizer.is_calibration_ready() is False
+
+        # 有激活：返回 True（幂等，重复调用仍为 True）
+        quantizer = WeightPerChannelGPTQ(self.config)
+        weight = QStorage(QDType.FLOAT, torch.randn(4, 8))
+        quantizer.init_weight(weight)
+        _ = quantizer(torch.randn(3, 8))
+        assert quantizer.finalize_calibration() is True
+        assert quantizer.finalize_calibration() is True
+        assert quantizer.is_calibration_ready() is True
+
+        # 需要校准激活，属于非 data-free 量化器
+        assert quantizer.is_data_free() is False
+
+    def test_load_gptq_from_broadcast_tensors_skips_hessian(self):
+        """非 executor rank 重建状态后，get_q_storage 不再依赖本地 Hessian。"""
+        from msmodelslim.core.quantizer.impl.gptq import load_gptq_quantized_from_broadcast_tensors
+
+        src = WeightPerChannelGPTQ(self.config)
+        weight = QStorage(QDType.FLOAT, torch.randn(4, 8))
+        src.init_weight(weight)
+        _ = src(torch.randn(3, 8))
+        q_storage = src.get_q_storage()
+        q_param = src.get_q_param()
+
+        dst = WeightPerChannelGPTQ(self.config)
+        dst.init_weight(QStorage(QDType.FLOAT, torch.randn(4, 8)))
+        load_gptq_quantized_from_broadcast_tensors(
+            dst,
+            q_param.ext["scale"].clone(),
+            q_param.ext["offset"].clone(),
+            q_storage.value.clone(),
+            q_storage.dtype,
+            q_param.scheme.dtype,
+            q_param.scheme.scope,
+            q_param.scheme.symmetric,
+        )
+
+        assert dst.hessian is None
+        assert torch.equal(dst.get_q_storage().value, q_storage.value)
+        assert torch.equal(dst.get_q_param().ext["scale"], q_param.ext["scale"])
 
     @pytest.mark.parametrize(
         "qconfig",
@@ -287,9 +418,33 @@ class TestWeightPerGroupGPTQ:  # pylint: disable=attribute-defined-outside-init
         x = torch.randn(2, 3, 8)
         out = quantizer(x)
 
+        # forward 仅累积 Gram 统计量，finalize 后才构建 Hessian
+        assert quantizer.gram_sum is not None
+        assert quantizer.nsamples == 6
+        assert torch.allclose(out, weight.value)
+
+        quantizer.finalize_hessian_for_quant()
         assert isinstance(quantizer.hessian, torch.Tensor)
         assert quantizer.hessian.shape == (8, 8)
+        assert torch.allclose(quantizer.hessian, (2.0 / 6.0) * quantizer.gram_sum)
+
+    def test_forward_collects_gram(self):
+        quantizer = WeightPerGroupGPTQ(self.config)
+        # 列数需能被 group_size 整除
+        weight = QStorage(QDType.FLOAT, torch.randn(4, 8))
+        bias = torch.randn(8)
+        quantizer.init_weight(weight, bias)
+
+        x = torch.randn(2, 3, 8)
+        out = quantizer(x)
+
+        assert quantizer.gram_sum is not None
+        assert quantizer.gram_sum.shape == (8, 8)
+        assert quantizer.hessian is None
         assert quantizer.nsamples == 6
+        quantizer.finalize_hessian_for_quant()
+        assert quantizer.hessian is not None
+        assert quantizer.hessian.shape == (8, 8)
         assert torch.allclose(out, weight.value)
 
     def test_get_q_storage_without_hessian_raises(self):
@@ -297,7 +452,7 @@ class TestWeightPerGroupGPTQ:  # pylint: disable=attribute-defined-outside-init
         weight = QStorage(QDType.FLOAT, torch.randn(4, 8))
         quantizer.init_weight(weight)
 
-        with pytest.raises(SpecError, match="No hessian was set"):
+        with pytest.raises(SpecError, match="No calibration activations collected for GPTQ"):
             _ = quantizer.get_q_storage()
 
     def test_get_q_param_without_hessian_raises(self):
@@ -305,7 +460,7 @@ class TestWeightPerGroupGPTQ:  # pylint: disable=attribute-defined-outside-init
         weight = QStorage(QDType.FLOAT, torch.randn(4, 8))
         quantizer.init_weight(weight)
 
-        with pytest.raises(SpecError, match="No hessian was set"):
+        with pytest.raises(SpecError, match="No calibration activations collected for GPTQ"):
             _ = quantizer.get_q_param()
 
     def test_quantization_flow_can_get_q_storage_and_param_and_group_ext(self):
@@ -331,6 +486,27 @@ class TestWeightPerGroupGPTQ:  # pylint: disable=attribute-defined-outside-init
         num_groups = weight.value.shape[1] // self.config.ext["group_size"]
         assert q_param.ext["scale"].shape == (out_channels, num_groups)
         assert q_param.ext["offset"].shape == (out_channels, num_groups)
+
+    def test_finalize_calibration_protocol(self):
+        """finalize_calibration 协议：有激活返回 True，无激活返回 False（幂等）。"""
+        # 无激活：返回 False，且 is_calibration_ready 为 False
+        quantizer = WeightPerGroupGPTQ(self.config)
+        weight = QStorage(QDType.FLOAT, torch.randn(4, 8))
+        quantizer.init_weight(weight)
+        assert quantizer.finalize_calibration() is False
+        assert quantizer.is_calibration_ready() is False
+
+        # 有激活：返回 True（幂等，重复调用仍为 True）
+        quantizer = WeightPerGroupGPTQ(self.config)
+        weight = QStorage(QDType.FLOAT, torch.randn(4, 8))
+        quantizer.init_weight(weight)
+        _ = quantizer(torch.randn(3, 8))
+        assert quantizer.finalize_calibration() is True
+        assert quantizer.finalize_calibration() is True
+        assert quantizer.is_calibration_ready() is True
+
+        # 需要校准激活，属于非 data-free 量化器
+        assert quantizer.is_data_free() is False
 
     @pytest.mark.parametrize(
         "qconfig",

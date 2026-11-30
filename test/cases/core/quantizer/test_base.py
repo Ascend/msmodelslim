@@ -123,6 +123,22 @@ class TestAutoActQuantizer:
         quantizer = AutoActQuantizer.from_config(config)
         assert isinstance(quantizer, MyActQuantizer)
 
+    def test_finalize_sync_default_noop(self):
+        """AutoActQuantizer 默认 finalize_sync 应为无操作空实现（供 Processor 统一调用）。"""
+        from msmodelslim.core.quantization_schema.qal.qregistry import QABCRegistry
+
+        test_scheme = QConfig(dtype="int8", scope="per_channel", method="test", symmetric=True).to_scheme()
+
+        @QABCRegistry.register(dispatch_key=(test_scheme, "test"), abc_class=AutoActQuantizer)
+        class MyActQuantizer(AutoActQuantizer):  # pylint: disable=abstract-method
+            def __init__(self, config: QConfig):
+                super().__init__()
+
+        config = QConfig(dtype="int8", scope="per_channel", method="test", symmetric=True)
+        quantizer = AutoActQuantizer.from_config(config)
+        # 默认实现可被调用且无副作用
+        quantizer.finalize_sync()
+
 
 class TestAutoWeightQuantizer:
     """Tests for AutoWeightQuantizer factory."""
@@ -164,3 +180,38 @@ class TestAutoWeightQuantizer:
         config = QConfig(dtype="int8", scope="per_channel", method="test", symmetric=True)
         quantizer = AutoWeightQuantizer.from_config(config)
         assert isinstance(quantizer, MyWeightQuantizer)
+
+    def test_calibration_protocol_defaults(self):
+        """AutoWeightQuantizer 默认 finalize_calibration / is_calibration_ready 应视为就绪。"""
+        from msmodelslim.core.quantization_schema.qal.qregistry import QABCRegistry
+
+        test_scheme = QConfig(dtype="int8", scope="per_channel", method="test", symmetric=True).to_scheme()
+
+        @QABCRegistry.register(dispatch_key=(test_scheme, "test"), abc_class=AutoWeightQuantizer)
+        class MyWeightQuantizer(AutoWeightQuantizer):  # pylint: disable=abstract-method
+            def __init__(self, config: QConfig):
+                super().__init__()
+
+            def init_weight(self, weight, bias=None):
+                pass
+
+            def forward(self, x=None):
+                return x
+
+            def get_q_storage(self):
+                from msmodelslim.core.quantizer.base import QStorage
+
+                return QStorage()  # pylint: disable=no-value-for-parameter
+
+            def get_q_param(self):
+                from msmodelslim.core.quantizer.base import QParam
+
+                return QParam()  # pylint: disable=no-value-for-parameter
+
+        config = QConfig(dtype="int8", scope="per_channel", method="test", symmetric=True)
+        quantizer = AutoWeightQuantizer.from_config(config)
+        # data-free 量化器默认无需校准，一律视为就绪
+        assert quantizer.finalize_calibration() is True
+        assert quantizer.is_calibration_ready() is True
+        # 默认权重量化器按 data-free 场景处理，不需要校准数据
+        assert quantizer.is_data_free() is True

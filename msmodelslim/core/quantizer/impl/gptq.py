@@ -21,14 +21,18 @@ See the Mulan PSL v2 for more details.
 # pylint: disable=redefined-builtin
 
 import math
-from typing import Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import torch
+import torch.distributed as dist
 
 import msmodelslim.core.quantization_schema as qir
 from msmodelslim.core.observer import MsMinMaxObserver, MinMaxObserverConfig
 from msmodelslim.core.quantization_schema.api import quantize, fake_quantize, calculate_qparam
 from msmodelslim.core.quantization_schema.qal import QABCRegistry, QDType, QStorage, QParam, QScope, QScheme
+from msmodelslim.utils.distributed import sync_base_operation
+from msmodelslim.utils.distributed.task_scheduler.sync import broadcast_tensor_process_group_safe
+from msmodelslim.utils.distributed.task_scheduler.types import TaskExecutionRecord, TaskSyncContext
 from msmodelslim.utils.exception import SpecError
 from msmodelslim.utils.logging import logger_setter
 from msmodelslim.utils.validation.value import greater_than_zero, int_greater_than_zero
@@ -51,6 +55,108 @@ def get_ext_value(config: Optional[QConfig], attrName: str, default):
     return value
 
 
+def _torch_dtype_from_str(dtype_str: str) -> torch.dtype:
+    return getattr(torch, str(dtype_str).rsplit(".", maxsplit=1)[-1])
+
+
+def load_gptq_quantized_from_broadcast_tensors(
+    wq: AutoWeightQuantizer,
+    scale: torch.Tensor,
+    offset: torch.Tensor,
+    w_q_storage_value: torch.Tensor,
+    q_storage_dtype: QDType,
+    scheme_dtype: QDType,
+    scheme_scope: QScope,
+    scheme_symmetric: bool,
+    group_size: Optional[int] = None,
+) -> None:
+    """在非 executor rank 上重建 GPTQ 量化结果（与 get_q_storage 后状态一致）。"""
+    # 广播得到的张量在 CPU 上（HCCL staging 后拷回 CPU），需移动到与权重一致的设备，
+    # 否则 W8A8 保存路径 deq_scale = input_scale * weight_scale 会因设备不一致报错。
+    device = wq.weight.value.device if wq.weight is not None else scale.device
+    scale = scale.to(device)
+    offset = offset.to(device)
+    w_q_storage_value = w_q_storage_value.to(device)
+    ext = {"scale": scale, "offset": offset}
+    if group_size is not None:
+        ext["group_size"] = group_size
+    wq.w_q_param = QParam(
+        scheme=QScheme(scope=scheme_scope, dtype=scheme_dtype, symmetric=scheme_symmetric),
+        ext=ext,
+    )
+    wq.w_q_storage = QStorage(dtype=q_storage_dtype, value=w_q_storage_value)
+    # 标记 Hessian 已就绪，避免后续路径再次触发量化
+    wq._hessian_finalized = True
+    wq._skipped_no_activation = False
+
+
+def broadcast_gptq_quantizer_state(wq: AutoWeightQuantizer, owner_rank: int) -> None:
+    """
+    DTS 同步：executor rank broadcast GPTQ 的 scale/offset/量化权重到其他 rank。
+    Hessian 已在各 rank finalize；量化计算仅在 executor 执行一次。
+    """
+    rank = dist.get_rank()
+    meta: List[Dict[str, Any]] = [{}]
+    if rank == owner_rank:
+        if wq.w_q_storage is None or wq.w_q_param is None:
+            # 不能在这里直接 raise：其他 rank 已进入 collective，提前退出会使其阻塞到超时。
+            # 先把错误打进 meta 广播，所有 rank 在 broadcast 完成后统一抛错、快速失败。
+            meta[0] = {"error": "weight has not been quantized on executor rank"}
+        else:
+            scale = wq.w_q_param.ext["scale"]
+            offset = wq.w_q_param.ext["offset"]
+            storage = wq.w_q_storage.value
+            meta[0] = {
+                "scale_shape": list(scale.shape),
+                "scale_dtype": str(scale.dtype),
+                "offset_shape": list(offset.shape),
+                "offset_dtype": str(offset.dtype),
+                "storage_shape": list(storage.shape),
+                "storage_dtype": str(storage.dtype),
+                "storage_qdtype": wq.w_q_storage.dtype.name,
+                "scheme_dtype": wq.w_q_param.scheme.dtype.value,
+                "scheme_scope": wq.w_q_param.scheme.scope.value,
+                "scheme_symmetric": bool(wq.w_q_param.scheme.symmetric),
+                "group_size": wq.w_q_param.ext.get("group_size"),
+            }
+    dist.broadcast_object_list(meta, src=owner_rank)
+
+    if isinstance(meta[0], dict) and "error" in meta[0]:
+        raise SpecError(
+            f"Cannot broadcast GPTQ state: {meta[0]['error']}.",
+            action="Call get_q_storage() on the executor rank before distributed_sync.",
+        )
+
+    if rank == owner_rank:
+        scale = wq.w_q_param.ext["scale"].contiguous()
+        offset = wq.w_q_param.ext["offset"].contiguous()
+        storage = wq.w_q_storage.value.contiguous()
+    else:
+        m = meta[0]
+        scale = torch.empty(m["scale_shape"], dtype=_torch_dtype_from_str(m["scale_dtype"]))
+        offset = torch.empty(m["offset_shape"], dtype=_torch_dtype_from_str(m["offset_dtype"]))
+        storage = torch.empty(m["storage_shape"], dtype=_torch_dtype_from_str(m["storage_dtype"]))
+
+    broadcast_tensor_process_group_safe(scale, src=owner_rank)
+    broadcast_tensor_process_group_safe(offset, src=owner_rank)
+    broadcast_tensor_process_group_safe(storage, src=owner_rank)
+
+    if rank != owner_rank:
+        m = meta[0]
+        qdt = QDType[m["storage_qdtype"]]
+        load_gptq_quantized_from_broadcast_tensors(
+            wq,
+            scale,
+            offset,
+            storage,
+            qdt,
+            QDType(m["scheme_dtype"]),
+            QScope(m["scheme_scope"]),
+            m["scheme_symmetric"],
+            group_size=m["group_size"],
+        )
+
+
 def add_batch(hessian: torch.Tensor, nsamples: float, input: Optional[torch.Tensor]):
     tmp_hessian = hessian
     tmp_nsamples = nsamples
@@ -66,6 +172,61 @@ def add_batch(hessian: torch.Tensor, nsamples: float, input: Optional[torch.Tens
     input = math.sqrt(2 / tmp_nsamples) * input.float()
     tmp_hessian += input.t().matmul(input)
     return tmp_hessian, tmp_nsamples
+
+
+def accumulate_gram(
+    gram_sum: Optional[torch.Tensor],
+    nsamples: float,
+    input: torch.Tensor,
+) -> Tuple[torch.Tensor, float]:
+    """累积激活 Gram 矩阵 Σ x^T x 与 token 数（forward 阶段仅本地累加，不做跨 rank 通信）。"""
+    if len(input.shape) == 3:
+        input = input.reshape((-1, input.shape[-1]))
+    x = input.float()
+    n = x.shape[0]
+    if gram_sum is None:
+        d = x.shape[-1]
+        gram_sum = torch.zeros((d, d), device=x.device, dtype=torch.float32)
+    gram_sum = gram_sum + x.T.matmul(x)
+    return gram_sum, nsamples + n
+
+
+def finalize_hessian_from_gram(
+    gram_sum: Optional[torch.Tensor],
+    nsamples: float,
+    sync: bool,
+    *,
+    columns: Optional[int] = None,
+    device: Optional[torch.device] = None,
+) -> Tuple[Optional[torch.Tensor], float]:
+    """
+    由 Gram 统计量构造 GPTQ Hessian：H = (2/N) * Σ x^T x。
+
+    sync=True 时对 gram_sum 与 nsamples 做 all_reduce(SUM)，等价于单卡全量 calib；
+    各 rank 本地无 token 时用零张量仍参与 collective，适用于 MoE 稀疏激活。
+
+    若全局无任何激活（Linear 从未被命中），返回 (None, 0)，由调用方跳过 GPTQ。
+    """
+    if gram_sum is None:
+        if sync and columns is not None:
+            # 本地无激活仍须参与 all_reduce，否则其他 rank 会死锁
+            target_device = device if device is not None else torch.device("cpu")
+            gram_sum = torch.zeros((columns, columns), device=target_device, dtype=torch.float32)
+        else:
+            return None, 0.0
+
+    # HCCL / Ascend 不支持 float64 all_reduce，nsamples 用 float32 足够（token 计数量级）
+    nsamples_t = torch.tensor([nsamples], device=gram_sum.device, dtype=torch.float32)
+    if sync and dist.is_available() and dist.is_initialized() and dist.get_world_size() > 1:
+        sync_base_operation(gram_sum, op="sum")
+        sync_base_operation(nsamples_t, op="sum")
+
+    nsamples_final = float(nsamples_t.item())
+    if nsamples_final <= 0:
+        return None, 0.0
+
+    hessian = (2.0 / nsamples_final) * gram_sum
+    return hessian, nsamples_final
 
 
 def calculate_hessian_inv(hessian: torch.Tensor, percdamp: float, weight_tensor: torch.Tensor) -> torch.Tensor:
@@ -137,7 +298,10 @@ class WeightPerChannelGPTQ(AutoWeightQuantizer):
         self.w_q_param: Optional[QParam] = None
         self.w_q_storage: Optional[QStorage] = None
         self.hessian: torch.Tensor = None
+        self.gram_sum: Optional[torch.Tensor] = None
         self.nsamples: float = 0
+        self._hessian_finalized: bool = False
+        self._skipped_no_activation: bool = False
         self.percdamp = get_ext_value(self.config, PERCDAMP_KEY, PERCDAMP_DEFAULT)
         self.block_size = get_ext_value(self.config, BLOCK_SIZE_KEY, BLOCK_SIZE_DEFAULT)
 
@@ -151,10 +315,49 @@ class WeightPerChannelGPTQ(AutoWeightQuantizer):
         Returns:
             torch.Tensor: 反量化后的权重张量
         """
-        # 收集并合并激活值到hessian矩阵中
         if x is not None and x.numel() != 0:
-            self.hessian, self.nsamples = add_batch(self.hessian, self.nsamples, x.clone())
+            self.gram_sum, self.nsamples = accumulate_gram(self.gram_sum, self.nsamples, x)
         return self.weight.value
+
+    def is_calibration_ready(self) -> bool:
+        """是否已具备 GPTQ 所需的校准激活统计。"""
+        return self.hessian is not None and not self._skipped_no_activation
+
+    def finalize_calibration(self) -> bool:
+        """校准收尾：合并 Gram 统计量并构造 Hessian（幂等，供 Processor 协议调用）。"""
+        return self.finalize_hessian_for_quant()
+
+    def finalize_hessian_for_quant(self) -> bool:
+        """
+        校准结束后由 Processor 调用：跨 rank 合并 Gram 统计量并构造 Hessian。
+
+        Returns:
+            bool: True 表示 Hessian 已就绪；False 表示全局无激活，应跳过 GPTQ。
+        """
+        if self._hessian_finalized:
+            return self.is_calibration_ready()
+        columns = self.weight.value.shape[1] if self.weight is not None else None
+        device = self.weight.value.device if self.weight is not None else None
+        self.hessian, self.nsamples = finalize_hessian_from_gram(
+            self.gram_sum,
+            self.nsamples,
+            self.sync,
+            columns=columns,
+            device=device,
+        )
+        self._hessian_finalized = True
+        self._skipped_no_activation = self.hessian is None
+        return self.is_calibration_ready()
+
+    def _ensure_hessian_ready(self) -> None:
+        if not self._hessian_finalized:
+            self.finalize_hessian_for_quant()
+        if self.hessian is None:
+            raise SpecError(
+                "No calibration activations collected for GPTQ",
+                action="Please call forward with calibration activations first, "
+                "or skip deploy for unactivated Linear (e.g. unused MoE expert)",
+            )
 
     def is_data_free(self) -> bool:
         """
@@ -164,9 +367,15 @@ class WeightPerChannelGPTQ(AutoWeightQuantizer):
 
     def support_distributed(self) -> bool:
         """
-        GPTQ权重算法不支持DP分布式量化
+        GPTQ权重算法支持DP分布式量化（Gram 统计量跨 rank all_reduce 后构造 Hessian）
         """
-        return False
+        return True
+
+    def distributed_sync(self, record: TaskExecutionRecord, sync_ctx: TaskSyncContext) -> None:
+        """DTS 同步：executor rank broadcast GPTQ 量化结果到其他 rank。"""
+        if not dist.is_initialized() or sync_ctx.world_size <= 1:
+            return
+        broadcast_gptq_quantizer_state(self, record.executor_rank)
 
     def validate_ext_config(self):
         """
@@ -179,17 +388,17 @@ class WeightPerChannelGPTQ(AutoWeightQuantizer):
         self.bias = bias
 
     def get_q_storage(self) -> QStorage:
-        if self.hessian is None:
-            raise SpecError("No hessian was set", action="Please call forward first")
-        if self.w_q_storage is None:
-            self.w_q_storage, self.w_q_param = self.__gptq_per_channel_quantize()
+        if self.w_q_storage is not None:
+            return self.w_q_storage
+        self._ensure_hessian_ready()
+        self.w_q_storage, self.w_q_param = self.__gptq_per_channel_quantize()
         return self.w_q_storage
 
     def get_q_param(self) -> QParam:
-        if self.hessian is None:
-            raise SpecError("No hessian was set", action="Please call forward first")
-        if self.w_q_param is None:
-            self.w_q_storage, self.w_q_param = self.__gptq_per_channel_quantize()
+        if self.w_q_param is not None:
+            return self.w_q_param
+        self._ensure_hessian_ready()
+        self.w_q_storage, self.w_q_param = self.__gptq_per_channel_quantize()
         return self.w_q_param
 
     def __gptq_per_channel_quantize(self):
@@ -282,7 +491,10 @@ class WeightPerGroupGPTQ(AutoWeightQuantizer):
         self.w_q_param: Optional[QParam] = None
         self.w_q_storage: Optional[QStorage] = None
         self.hessian: torch.Tensor = None
+        self.gram_sum: Optional[torch.Tensor] = None
         self.nsamples: float = 0
+        self._hessian_finalized: bool = False
+        self._skipped_no_activation: bool = False
         self.percdamp = get_ext_value(self.config, PERCDAMP_KEY, PERCDAMP_DEFAULT)
         self.block_size = get_ext_value(self.config, BLOCK_SIZE_KEY, BLOCK_SIZE_DEFAULT)
         self.group_size = get_ext_value(self.config, GROUP_SIZE_KEY, GROUP_SIZE_DEFAULT)
@@ -297,10 +509,49 @@ class WeightPerGroupGPTQ(AutoWeightQuantizer):
         Returns:
             torch.Tensor: 反量化后的权重张量
         """
-        # 收集并合并激活值到hessian矩阵中
         if x is not None and x.numel() != 0:
-            self.hessian, self.nsamples = add_batch(self.hessian, self.nsamples, x.clone())
+            self.gram_sum, self.nsamples = accumulate_gram(self.gram_sum, self.nsamples, x)
         return self.weight.value
+
+    def is_calibration_ready(self) -> bool:
+        """是否已具备 GPTQ 所需的校准激活统计。"""
+        return self.hessian is not None and not self._skipped_no_activation
+
+    def finalize_calibration(self) -> bool:
+        """校准收尾：合并 Gram 统计量并构造 Hessian（幂等，供 Processor 协议调用）。"""
+        return self.finalize_hessian_for_quant()
+
+    def finalize_hessian_for_quant(self) -> bool:
+        """
+        校准结束后由 Processor 调用：跨 rank 合并 Gram 统计量并构造 Hessian。
+
+        Returns:
+            bool: True 表示 Hessian 已就绪；False 表示全局无激活，应跳过 GPTQ。
+        """
+        if self._hessian_finalized:
+            return self.is_calibration_ready()
+        columns = self.weight.value.shape[1] if self.weight is not None else None
+        device = self.weight.value.device if self.weight is not None else None
+        self.hessian, self.nsamples = finalize_hessian_from_gram(
+            self.gram_sum,
+            self.nsamples,
+            self.sync,
+            columns=columns,
+            device=device,
+        )
+        self._hessian_finalized = True
+        self._skipped_no_activation = self.hessian is None
+        return self.is_calibration_ready()
+
+    def _ensure_hessian_ready(self) -> None:
+        if not self._hessian_finalized:
+            self.finalize_hessian_for_quant()
+        if self.hessian is None:
+            raise SpecError(
+                "No calibration activations collected for GPTQ",
+                action="Please call forward with calibration activations first, "
+                "or skip deploy for unactivated Linear (e.g. unused MoE expert)",
+            )
 
     def is_data_free(self) -> bool:
         """
@@ -310,9 +561,15 @@ class WeightPerGroupGPTQ(AutoWeightQuantizer):
 
     def support_distributed(self) -> bool:
         """
-        GPTQ权重算法不支持DP分布式量化
+        GPTQ权重算法支持DP分布式量化（Gram 统计量跨 rank all_reduce 后构造 Hessian）
         """
-        return False
+        return True
+
+    def distributed_sync(self, record: TaskExecutionRecord, sync_ctx: TaskSyncContext) -> None:
+        """DTS 同步：executor rank broadcast GPTQ 量化结果到其他 rank。"""
+        if not dist.is_initialized() or sync_ctx.world_size <= 1:
+            return
+        broadcast_gptq_quantizer_state(self, record.executor_rank)
 
     def validate_ext_config(self):
         """
@@ -330,17 +587,17 @@ class WeightPerGroupGPTQ(AutoWeightQuantizer):
         self.bias = bias
 
     def get_q_storage(self) -> QStorage:
-        if self.hessian is None:
-            raise SpecError("No hessian was set", action="Please call forward first")
-        if self.w_q_storage is None:
-            self.w_q_storage, self.w_q_param = self.__gptq_per_group_quantize()
+        if self.w_q_storage is not None:
+            return self.w_q_storage
+        self._ensure_hessian_ready()
+        self.w_q_storage, self.w_q_param = self.__gptq_per_group_quantize()
         return self.w_q_storage
 
     def get_q_param(self) -> QParam:
-        if self.hessian is None:
-            raise SpecError("No hessian was set", action="Please call forward first")
-        if self.w_q_param is None:
-            self.w_q_storage, self.w_q_param = self.__gptq_per_group_quantize()
+        if self.w_q_param is not None:
+            return self.w_q_param
+        self._ensure_hessian_ready()
+        self.w_q_storage, self.w_q_param = self.__gptq_per_group_quantize()
         return self.w_q_param
 
     def __gptq_per_group_quantize(self):

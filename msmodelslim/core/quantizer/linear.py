@@ -29,7 +29,7 @@ from torch import nn
 
 import msmodelslim.core.quantization_schema as qir
 from msmodelslim.core.quantization_schema.qal import QDType, QStorage
-from msmodelslim.utils.logging import logger_setter
+from msmodelslim.utils.logging import get_logger, logger_setter
 from .base import AutoActQuantizer, AutoWeightQuantizer, QConfig, QScope
 
 
@@ -88,6 +88,14 @@ class LinearQuantizer(nn.Module):
         return F.linear(x, weight, self.bias)
 
     def deploy(self):
+        if not self.weight_quantizer.is_calibration_ready():
+            # 未收集到校准激活（如 MoE 稀疏激活下未被路由的专家），无法安全部署，
+            # 回退为 float Linear
+            get_logger().warning(
+                "No calibration activations collected; keeping float Linear (skip quantization deploy)."
+            )
+            return self._restore_float_linear()
+
         fake_quantizer = qir.AutoFakeQuantLinear.create(
             self.input_quantizer.get_q_param(),
             self.weight_quantizer.get_q_param(),
@@ -100,6 +108,23 @@ class LinearQuantizer(nn.Module):
                 fake_quantizer = hook.wrapper_module(fake_quantizer)
 
         return fake_quantizer
+
+    def _restore_float_linear(self) -> nn.Linear:
+        """用 setup 时保存的浮点权重/bias 还原 nn.Linear（setup 的逆操作）。"""
+        weight = self.weight_quantizer.weight.value
+        bias = self.bias
+        linear = nn.Linear(
+            weight.shape[1],
+            weight.shape[0],
+            bias=bias is not None,
+            device=weight.device,
+            dtype=weight.dtype,
+        )
+        with torch.no_grad():
+            linear.weight.copy_(weight)
+            if bias is not None:
+                linear.bias.copy_(bias)
+        return linear
 
     def support_distributed(self) -> bool:
         """
@@ -122,6 +147,17 @@ class LinearQuantizer(nn.Module):
             bool: 是否是data free场景
         """
         return self.input_quantizer.is_data_free() and self.weight_quantizer.is_data_free()
+
+    def finalize_calibration(self) -> bool:
+        """校准收尾聚合：权重侧执行校准收尾（如跨 rank 统计量合并，由各算法实现），
+        激活侧跨 rank 合并统计量并重算量化参数。
+
+        Returns:
+            bool: 权重侧是否已具备量化所需校准状态；False 表示应跳过该模块量化
+        """
+        ready = self.weight_quantizer.finalize_calibration()
+        self.input_quantizer.finalize_sync()
+        return ready
 
     def validate_config(self):
         self.input_quantizer.validate_ext_config()

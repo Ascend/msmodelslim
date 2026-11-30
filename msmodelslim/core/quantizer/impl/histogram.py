@@ -27,7 +27,7 @@ import msmodelslim.core.quantization_schema as qir
 from msmodelslim.core.quantization_schema.api import fake_quantize, calculate_qparam
 from msmodelslim.core.quantization_schema.qal import QABCRegistry, QDType, QStorage, QParam, QScope
 from msmodelslim.core.observer.histogram import HistogramObserver, HistogramObserverConfig
-from msmodelslim.utils.logging import logger_setter
+from msmodelslim.utils.logging import get_logger, logger_setter
 from msmodelslim.utils.exception import SpecError
 from ..base import AutoActQuantizer, QConfig
 
@@ -93,21 +93,13 @@ class ActPerTensorHistogram(AutoActQuantizer):
             torch.Tensor: 量化后的张量，保持与输入相同的形状和数据类型
         """
 
-        # 更新直方图观察器，统计输入张量的分布信息
+        # 更新直方图观察器：只累积统计，截断搜索与跨 rank 合并统一在 finalize_sync() 执行
         self.histogram_observer.update(x)
 
-        # 获取基于直方图统计的最佳截断值
+        # 获取基于直方图统计的截断值（校准期为首样本的占位值），并据此计算量化参数
         # clip_min: 最小截断值，clip_max: 最大截断值
         clip_min, clip_max = self.histogram_observer.get_clip_bounds()
-
-        # 根据截断值计算量化参数
-        self.q_param = calculate_qparam(
-            min_val=clip_min,  # 最小截断值
-            max_val=clip_max,  # 最大截断值
-            q_dtype=QDType(self.config.dtype),
-            q_scope=QScope(self.config.scope),
-            symmetric=self.config.symmetric,
-        )
+        self.q_param = self._calculate_qparam(clip_min, clip_max)
 
         # 执行伪量化操作
         # 将浮点输入包装为QStorage，然后使用计算得到的量化参数进行伪量化
@@ -131,3 +123,35 @@ class ActPerTensorHistogram(AutoActQuantizer):
         if self.q_param is None:
             raise SpecError("No q_param was set", action="Please call forward first")
         return self.q_param
+
+    def _calculate_qparam(self, clip_min: torch.Tensor, clip_max: torch.Tensor) -> QParam:
+        """按给定截断值计算量化参数。"""
+        return calculate_qparam(
+            min_val=clip_min,
+            max_val=clip_max,
+            q_dtype=QDType(self.config.dtype),
+            q_scope=QScope(self.config.scope),
+            symmetric=self.config.symmetric,
+        )
+
+    def finalize_sync(self) -> None:
+        """
+        校准结束后统一收尾：合并/搜索一次直方图，并用最终 clip 重算 q_param。
+
+        调用契约见 AutoActQuantizer.finalize_sync：由 Processor 在 postprocess 阶段调用，
+        各 rank 对同一模块按相同顺序各调用一次；是否真正进入集合通信只由 self.sync 决定
+        （仅 shared 模块为 True），本方法自身不判断分布式状态。
+        """
+        self.histogram_observer.finalize_sync(sync=self.sync)
+
+        # 无任何激活（如 MoE expert 全程未被路由）时直方图 total==0，搜索结果是垃圾值：
+        # 保持 q_param 为 None，交给 get_q_param/deploy 的既有错误路径报出。
+        if float(self.histogram_observer.histogram.sum()) == 0:
+            get_logger().warning(
+                "[ActPerTensorHistogram] Histogram is empty after calibration, "
+                "skipping q_param recalculation (no calibration activations collected)."
+            )
+            return
+
+        clip_min, clip_max = self.histogram_observer.get_clip_bounds()
+        self.q_param = self._calculate_qparam(clip_min, clip_max)

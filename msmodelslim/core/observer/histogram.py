@@ -117,7 +117,7 @@
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import List, Optional, Tuple
+from typing import List, Tuple
 
 import torch
 from pydantic import BaseModel
@@ -126,8 +126,22 @@ from torch.ao.quantization import HistogramObserver as TorchHistogramObserver
 
 from msmodelslim.core.quantization_schema.qal import QDType, QScope, QStorage
 from msmodelslim.core.quantization_schema.api import calculate_qparam, fake_quantize
+from msmodelslim.utils.distributed import sync_gather_tensors
 from msmodelslim.utils.exception import SpecError, UnexpectedError
 from msmodelslim.utils.logging import get_logger
+
+
+def _collective_device(fallback: torch.device) -> torch.device:
+    """集合通信使用的张量设备：HCCL 只支持 NPU 张量，其余后端沿用调用方设备。"""
+    if not dist.is_available() or not dist.is_initialized():
+        return fallback
+    try:
+        backend = str(dist.get_backend()).lower()
+    except (RuntimeError, ValueError):
+        return fallback
+    if backend == "hccl" and hasattr(torch, "npu") and torch.npu.is_available():
+        return torch.device(f"npu:{torch.npu.current_device()}")
+    return fallback
 
 
 @dataclass
@@ -172,7 +186,8 @@ def _upscale_histogram(params: HistogramUpscaleParams) -> torch.Tensor:
         params.update_min, params.update_max, params.bins + 1, device=params.update_min.device
     ).to(histogram.device)
     # this maps the mid-points of the histogram to the new histogram's space
-    bucket_assignments = torch.bucketize(mid_points_histogram, boundaries_new_histogram, right=True) - 1
+    # NPU 的 searchsorted 不支持 bf16，统一按 fp32 计算后再回原 dtype
+    bucket_assignments = torch.bucketize(mid_points_histogram.float(), boundaries_new_histogram.float(), right=True) - 1
     # this then maps the histogram mid-points in the new space, weighted by the original histogram's values
     # this is just the old histogram in the new histogram's space
 
@@ -180,13 +195,32 @@ def _upscale_histogram(params: HistogramUpscaleParams) -> torch.Tensor:
     bucket_assignments[bucket_assignments >= params.bins] = params.bins - 1
     bucket_assignments[bucket_assignments < 0] = 0
 
-    update_histogram = torch.bincount(bucket_assignments, weights=histogram, minlength=params.bins)
+    update_histogram = torch.bincount(bucket_assignments, weights=histogram.float(), minlength=params.bins).to(
+        histogram.dtype
+    )
     return update_histogram
 
 
 def _merge_histogram(
     histogram_list: List[torch.Tensor], min_val_list: List[torch.Tensor], max_val_list: List[torch.Tensor]
 ):
+    # 未收到任何激活的 rank（如 MoE unused expert）直方图全 0 且 min/max 为 +inf/-inf，
+    # 对其做 upscale 会产生 NaN（linspace(inf, -inf)），合并前直接剔除；
+    # 各 rank 权重全 0，剔除后与参与求和等价。
+    non_empty = [
+        (histogram, min_val, max_val)
+        for histogram, min_val, max_val in zip(histogram_list, min_val_list, max_val_list)
+        if float(histogram.sum()) > 0
+    ]
+    if non_empty:
+        histogram_list, min_val_list, max_val_list = (list(t) for t in zip(*non_empty))
+    else:
+        # 所有 rank 均为空直方图：跳过 upscale（其结果无意义），直接返回全 0 直方图
+        # 与全局极值；调用方（finalize_sync）据此检测 total==0 走相应兜底。
+        new_min_val = torch.min(torch.stack(min_val_list))
+        new_max_val = torch.max(torch.stack(max_val_list))
+        return torch.zeros_like(histogram_list[0]), new_min_val, new_max_val
+
     new_min_val = torch.min(torch.stack(min_val_list))
     new_max_val = torch.max(torch.stack(max_val_list))
     histogram_list = [
@@ -252,109 +286,154 @@ class HistogramObserver(TorchHistogramObserver):
         self.min_val: torch.Tensor
         self.max_val: torch.Tensor
         self.upsample_rate = 16
+        self._synced = False  # finalize_sync 幂等防护：合并后再次调用会导致直方图重复求和
 
-    def update(self, x: torch.Tensor, sync: bool = False, group: Optional[dist.ProcessGroup] = None):
+    def _upscale_histogram(self, histogram, orig_min, orig_max, update_min, update_max):
+        """覆盖父类实现：父类在 forward 内做直方图分桶合并时会直接调用本方法。
+
+        NPU 的 searchsorted/bucketize 不接受 bf16 作为 sortedSequence，而 min/max
+        缓冲可能在 torch.set_default_dtype(bfloat16) 期间被建成 bf16；这里统一按
+        fp32 计算（复用模块级实现），再回到 histogram 的 dtype。
         """
-        更新直方图，并进行截断值搜索，并保存最佳的量化截断值
+        return _upscale_histogram(
+            HistogramUpscaleParams(
+                histogram=histogram,
+                orig_min=torch.as_tensor(orig_min, dtype=torch.float32),
+                orig_max=torch.as_tensor(orig_max, dtype=torch.float32),
+                update_min=torch.as_tensor(update_min, dtype=torch.float32),
+                update_max=torch.as_tensor(update_max, dtype=torch.float32),
+                bins=self.bins,
+                upsample_rate=self.upsample_rate,
+            )
+        ).to(histogram.dtype)
+
+    def update(self, x: torch.Tensor) -> None:
+        """
+        累积本地直方图统计：过滤非法值 → 累加直方图 → 维护占位 clip。
+
+        本方法只做累积，不做截断搜索、也不做任何集合通信：
+        - 搜索延迟到 finalize_sync()：校准期每个样本都搜一次曾使校准段耗时膨胀 6 倍；
+        - 不做通信：MoE 稀疏激活下部分 rank 的专家未被路由，per-forward 的集合通信
+          会因各 rank 参与次数不一致而死锁。
 
         Args:
             x: 输入张量
-            sync: 是否同步
-            group: 进程组
-
-        Returns:
-            None
 
         Raises:
-            InvalidModelError: 当输入张量无效时抛出
+            SpecError: 输入不是合法张量，或过滤 NaN/Inf 后为空
         """
-
-        # 输入检测
         if (x is None) or (not isinstance(x, torch.Tensor)):
             raise SpecError(
                 "Input must be a valid torch.Tensor", action="Please ensure the input is a valid PyTorch tensor"
             )
 
         if x.numel() == 0:
-            raise SpecError("Input tensor is empty", action="Please check if the input tensor is empty")
-
-        if x.isnan().any():
+            # MoE expert 可能一条 token 都没收到：跳过本次累积，保留已有统计
             get_logger().warning(
-                "[HistogramObserver] NaN values detected in input tensor, these values have been filtered out."
+                "[HistogramObserver] Input tensor is empty (MoE expert may have received no tokens), "
+                "skipping update — keeping previous clip_min/clip_max."
             )
-            mask = ~x.isnan()
-            x = x[mask]
+            return
+
+        # NaN/Inf 检查合并为单次 isfinite：isnan().any() + isinf().any() 会各触发一次
+        # NPU→CPU 同步（388 hook × 100 样本 ≈ 3.9 万次），实测拖慢校准段 ~180s/层。
+        if not torch.isfinite(x).all().item():
+            if x.isnan().any():
+                get_logger().warning(
+                    "[HistogramObserver] NaN values detected in input tensor, these values have been filtered out."
+                )
+                x = x[~x.isnan()]
+            else:
+                get_logger().warning(
+                    "[HistogramObserver] Infinite values detected in input tensor, these values have been filtered out."
+                )
+                x = x[torch.isfinite(x)]
             if x.numel() == 0:
                 raise SpecError("Input tensor is empty", action="Please check if the input tensor is empty")
 
-        if x.isinf().any():
-            get_logger().warning(
-                "[HistogramObserver] Infinite values detected in input tensor, these values have been filtered out."
-            )
-            mask = ~x.isinf()
-            x = x[mask]
-            if x.numel() == 0:
-                raise SpecError("Input tensor is empty", action="Please check if the input tensor is empty")
-
-        # 更新直方图
         x_min, x_max = torch.aminmax(x)
         if x_min == x_max:
-            # torch.histc 不支持min = max的情况，且此时所有值都相同，不需要搜索参数
+            # torch.histc 不支持 min == max：退化为只记录 clip、不累加直方图
             get_logger().warning("[HistogramObserver] Input tensor is all the same value: %s, skip search.", x_min)
             self.clip_min, self.clip_max = x_min, x_max
             return
-        else:
-            # torch_npu.histc 不支持bfloat16
-            dtype_support_list = [
-                torch.float,
-                torch.float32,
-                torch.float16,
-                torch.int64,
-                torch.int32,
-                torch.int16,
-                torch.int8,
-                torch.uint8,
-            ]
-            device = x.device
-            if x.dtype not in dtype_support_list:
-                x = x.to(torch.float32)
-            self.histogram = self.histogram.to(device=device, dtype=x.dtype)
-            self.min_val = self.min_val.to(device=device)
-            self.max_val = self.max_val.to(device=device)
-            self.forward(x)
 
-            # 非线性参数搜索
-            self.clip_min, self.clip_max = self._non_linear_param_search()
-            # 在clip范围内，选择最佳的clip_min,clip_max。在bin_width较大时比较有用。
-            mask = (x >= self.clip_min) & (x <= self.clip_max)
-            x_clip = x[mask]
-            if x_clip.numel() > 0:
-                self.clip_min, self.clip_max = torch.aminmax(x_clip)
+        # torch_npu.histc 不支持bfloat16
+        dtype_support_list = [
+            torch.float,
+            torch.float32,
+            torch.float16,
+            torch.int64,
+            torch.int32,
+            torch.int16,
+            torch.int8,
+            torch.uint8,
+        ]
+        if x.dtype not in dtype_support_list:
+            x = x.to(torch.float32)
+        # 统计量缓冲一律用 fp32：观察器可能在 torch.set_default_dtype(bfloat16) 期间构造，
+        # 此时 min/max 缓冲是 bf16；而父类的 _upscale_histogram 会对 min/max 做
+        # linspace + bucketize，NPU 的 searchsorted 不支持 bf16。
+        self.histogram = self.histogram.to(device=x.device, dtype=torch.float32)
+        self.min_val = self.min_val.to(device=x.device, dtype=torch.float32)
+        self.max_val = self.max_val.to(device=x.device, dtype=torch.float32)
+        self.forward(x)
 
-        # 多卡量化 目前尚没有入口
-        if sync and group:
-            self.forward(x)
-            histogram_list = [torch.zeros(self.histogram.shape) for _ in range(dist.get_world_size(group))]
-            min_val_list = [torch.zeros(self.min_val.shape) for _ in range(dist.get_world_size(group))]
-            max_val_list = [torch.zeros(self.max_val.shape) for _ in range(dist.get_world_size(group))]
-            dist.all_gather(histogram_list, self.histogram, group=group)
-            dist.all_gather(min_val_list, self.min_val, group=group)
-            dist.all_gather(max_val_list, self.max_val, group=group)
-            new_histogram, new_min_val, new_max_val = _merge_histogram(histogram_list, min_val_list, max_val_list)
-            self.histogram = new_histogram
-            self.min_val = new_min_val
-            self.max_val = new_max_val
-            self.clip_min, self.clip_max = self._non_linear_param_search()
+        # 校准期只保证 clip 非 None，使 forward 内的 get_clip_bounds()/fake_quantize 可用；
+        # 最终 clip 由 finalize_sync() 依据全量直方图重新搜索。
+        if self.clip_min is None or self.clip_max is None:
+            self.clip_min, self.clip_max = x_min, x_max
+
+    def finalize_sync(self, sync: bool = True) -> None:
+        """
+        校准结束后统一收尾：跨 rank 合并直方图（可选）后搜索一次截断值。
+
+        由 Processor 在 postprocess 阶段对每个模块调用一次。update() 不再搜索，
+        因此单卡也必须调用本方法，否则 clip 会停留在校准首个样本的占位值。
+
+        Args:
+            sync: 是否参与跨 rank 合并。只有各 rank 都持有、且要求统计量一致的模块
+                才置 True；local_only 模块与单卡环境置 False，只做本地搜索。
+        """
+        if self._synced:
+            return
+        if sync and dist.is_available() and dist.is_initialized():
+            self._merge_histograms()
+        self._search_clip_bounds()
+        self._synced = True
+
+    def _merge_histograms(self) -> None:
+        """all_gather 各 rank 的直方图与极值并合并；HCCL 不支持 CPU 张量，先 staging 到卡上。"""
+        dev = _collective_device(self.histogram.device)
+        histogram_list = sync_gather_tensors(self.histogram.to(dev))
+        min_val_list = sync_gather_tensors(self.min_val.to(dev))
+        max_val_list = sync_gather_tensors(self.max_val.to(dev))
+        self.histogram, self.min_val, self.max_val = _merge_histogram(histogram_list, min_val_list, max_val_list)
 
     def reset(self):
         """
         重置直方图观察器
         """
+        self._synced = False
         self.clip_min = None
         self.clip_max = None
         self.min_val = torch.tensor(float("inf"), device=self.histogram.device)
         self.max_val = torch.tensor(float("-inf"), device=self.histogram.device)
         self.histogram = torch.zeros(self.bins, device=self.histogram.device)
+
+    def _search_clip_bounds(self) -> None:
+        """基于当前（可能已合并的）直方图搜索一次截断值并写入 clip_min/clip_max。
+
+        搜索结果是 bin 边界，可能比真实数据范围略宽（方向保守，不易饱和）。org 版本
+        还会在 update() 里用当批数据二次收缩 clip，延迟搜索后已无当批数据，故不再保留。
+        """
+        if self.histogram.sum() == 0:
+            get_logger().warning(
+                "[HistogramObserver] Histogram is empty at finalize, skip clip search "
+                "(MoE expert may have received no tokens)."
+            )
+            return
+        self.clip_min, self.clip_max = self._non_linear_param_search()
 
     def get_clip_bounds(self) -> Tuple[torch.Tensor, torch.Tensor]:
         """
