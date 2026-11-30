@@ -47,7 +47,7 @@ class TestLoggingInferenceResultDisplayer:
 
         mock_logger.return_value.info.assert_any_call("Fake-quant inference results (%d sample(s)%s):", 2, "")
         mock_logger.return_value.info.assert_any_call(
-            "Fake-quant sample[%d] token_ids=%s generated_text=%r", 1, [3, 4], "world"
+            "Fake-quant sample[%d] token_ids=%s generated_text=%r", 2, [3, 4], "world"
         )
 
     def test_display_logs_device_info_when_distributed(self):
@@ -63,10 +63,10 @@ class TestLoggingInferenceResultDisplayer:
         mock_logger.return_value.info.assert_any_call(
             "Fake-quant inference results (%d sample(s)%s):", 4, ", 2 device(s)"
         )
-        # sample 0 -> rank 0 -> device 2; sample 3 -> rank 1 -> device 3
+        # sample 1 -> rank 0 -> device 2; sample 4 -> rank 1 -> device 3
         mock_logger.return_value.info.assert_any_call(
             "Fake-quant sample[%d] (rank=%d, device=%d) token_ids=%s generated_text=%r",
-            0,
+            1,
             0,
             2,
             [1],
@@ -74,7 +74,7 @@ class TestLoggingInferenceResultDisplayer:
         )
         mock_logger.return_value.info.assert_any_call(
             "Fake-quant sample[%d] (rank=%d, device=%d) token_ids=%s generated_text=%r",
-            3,
+            4,
             1,
             3,
             [4],
@@ -101,7 +101,7 @@ class TestLoggingInferenceResultDisplayer:
             displayer.display_result(result)
 
         mock_logger.return_value.info.assert_any_call(
-            "Fake-quant sample[%d] token_ids=%s generated_text=%r", 0, [], "only-text"
+            "Fake-quant sample[%d] token_ids=%s generated_text=%r", 1, [], "only-text"
         )
 
     def test_display_treats_single_device_as_not_distributed(self):
@@ -113,5 +113,5 @@ class TestLoggingInferenceResultDisplayer:
         # device_indices 长度 1 -> world_size=1 -> 非分布式分支
         mock_logger.return_value.info.assert_any_call("Fake-quant inference results (%d sample(s)%s):", 1, "")
         mock_logger.return_value.info.assert_any_call(
-            "Fake-quant sample[%d] token_ids=%s generated_text=%r", 0, [7], "x"
+            "Fake-quant sample[%d] token_ids=%s generated_text=%r", 1, [7], "x"
         )

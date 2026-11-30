@@ -20,6 +20,7 @@ See the Mulan PSL v2 for more details.
 msmodelslim/core/infer_engine/fake_quant/prefill_loop.py 的单元测试。
 """
 
+import json
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -27,7 +28,11 @@ import pytest
 import torch
 from torch import nn
 
-from msmodelslim.core.infer_engine.fake_quant.prefill_loop import PrefillLoop, _LoggingTextStreamer
+from msmodelslim.core.infer_engine.fake_quant.logging_logits_processor import LoggingLogitsProcessor
+from msmodelslim.core.infer_engine.fake_quant.prefill_loop import (
+    PrefillLoop,
+    _LoggingTextStreamer,
+)
 from msmodelslim.utils.exception import InvalidModelError
 
 
@@ -48,16 +53,39 @@ class _GenModel(nn.Module):
         return _Out(self._seq)
 
 
+class _GenModelDrivingProcessors(_GenModel):
+    """Drives the registered logits processors the way HF ``generate`` would."""
+
+    def __init__(self, scores_steps, seq=None):
+        super().__init__(seq=seq)
+        self._scores_steps = scores_steps
+        self.processor_calls = 0
+
+    def generate(self, **kwargs):
+        self.last_kwargs = kwargs
+        for processor in kwargs.get("logits_processor", []):
+            for scores in self._scores_steps:
+                processor(None, scores)
+                self.processor_calls += 1
+        return _Out(self._seq)
+
+
 class _FakeTokenizer:
-    def __init__(self, pad_id=None, eos_id=None, decode=None):
+    def __init__(self, pad_id=None, eos_id=None, decode=None, convert=None):
         self.pad_token_id = pad_id
         self.eos_token_id = eos_id
         self._decode = decode
+        self._convert = convert
 
     def decode(self, ids, **kwargs):
         if self._decode is not None:
             return self._decode(ids)
         return "".join(str(i) for i in ids)
+
+    def convert_ids_to_tokens(self, ids):
+        if self._convert is not None:
+            return self._convert(ids)
+        return [str(i) for i in ids]
 
 
 def _adapter(tokenizer=None):
@@ -115,6 +143,51 @@ class TestPrefillLoop:
 
         assert result.generated_token_ids == [[10, 11]]
 
+    def test_run_flags_pad_slot_when_given(self):
+        loop = PrefillLoop(_adapter(), _GenModel(seq=_seq()))
+
+        with patch.object(loop, "_generate_one", return_value=[]) as gen:
+            loop.run([torch.tensor([[0, 0, 0]])], max_new_tokens=2, global_sample_indices=[])
+
+        assert gen.call_args.kwargs["is_pad"] is True
+
+    def test_run_keeps_global_index_when_slot_is_real(self):
+        loop = PrefillLoop(_adapter(), _GenModel(seq=_seq()))
+
+        with patch.object(loop, "_generate_one", return_value=[]) as gen:
+            loop.run([torch.tensor([[0, 0, 0]])], max_new_tokens=2, global_sample_indices=[5])
+
+        assert gen.call_args.kwargs["sample_idx"] == 5
+        assert gen.call_args.kwargs["is_pad"] is False
+
+    def test_generate_one_keeps_streamer_but_skips_logits_when_is_pad(self):
+        model = _GenModel(seq=_seq())
+        loop = PrefillLoop(_adapter(_FakeTokenizer()), model)
+
+        # DEBUG 打开时真样本会挂 logits processor；is_pad=True 必须把它关掉
+        with (
+            patch(
+                "msmodelslim.core.infer_engine.fake_quant.prefill_loop._LoggingTextStreamer",
+            ) as streamer_cls,
+            patch(
+                "msmodelslim.core.infer_engine.fake_quant.prefill_loop.get_logger",
+            ) as mock_log,
+        ):
+            mock_log.return_value.isEnabledFor.return_value = True
+            ids = loop._generate_one(torch.tensor([[0, 0, 0]]), max_new_tokens=2, sample_idx=0, is_pad=True)
+
+        streamer_cls.assert_called_once()  # pad：streamer 照挂
+        assert ids == [10, 11]
+        assert "streamer" in model.last_kwargs
+        assert "logits_processor" not in model.last_kwargs
+
+    def test_run_collects_generated_ids_when_generate_one_returns_them(self):
+        loop = PrefillLoop(_adapter(), _GenModel(seq=_seq()))
+        with patch.object(loop, "_generate_one", return_value=[10, 11]):
+            result = loop.run([torch.tensor([[0, 0, 0]])], max_new_tokens=2)
+
+        assert result.generated_token_ids == [[10, 11]]
+
     def test_generate_one_sets_streamer_when_tokenizer_present(self):
         model = _GenModel(seq=_seq())
         streamer = Mock()
@@ -137,6 +210,81 @@ class TestPrefillLoop:
 
         assert ids == [10, 11]
         assert "streamer" not in model.last_kwargs
+        assert "logits_processor" not in model.last_kwargs
+
+    def test_generate_one_registers_readonly_logits_processor_when_tokenizer_present(self):
+        model = _GenModel(seq=_seq())
+        tok = _FakeTokenizer()
+        loop = PrefillLoop(_adapter(tok), model)
+
+        with patch("msmodelslim.core.infer_engine.fake_quant.prefill_loop.get_logger") as mock_log:
+            mock_log.return_value.isEnabledFor.return_value = True
+            loop._generate_one(torch.tensor([[0, 0, 0]]), max_new_tokens=2, sample_idx=1)
+
+        processors = model.last_kwargs["logits_processor"]
+        assert len(processors) == 1
+        assert isinstance(processors[0], LoggingLogitsProcessor)
+        with patch("msmodelslim.core.infer_engine.fake_quant.logging_logits_processor.get_logger") as mock_log:
+            mock_log.return_value.isEnabledFor.return_value = True
+            processors[0](None, torch.tensor([[0.0, 1.0, 0.0]]))
+        logged = json.loads(mock_log.return_value.debug.call_args.args[4])
+        assert logged["logprobs"]["content"][0]["token"] == "1"  # decoded by the adapter tokenizer
+
+    def test_generate_one_omits_logits_processor_when_debug_disabled(self):
+        model = _GenModel(seq=_seq())
+        loop = PrefillLoop(_adapter(_FakeTokenizer()), model)
+
+        with patch("msmodelslim.core.infer_engine.fake_quant.prefill_loop.get_logger") as mock_log:
+            mock_log.return_value.isEnabledFor.return_value = False
+            loop._generate_one(torch.tensor([[0, 0, 0]]), max_new_tokens=2, sample_idx=0)
+
+        assert "logits_processor" not in model.last_kwargs
+
+    def test_generate_one_stops_logging_but_keeps_decoding_when_eos_selected(self):
+        steps = [
+            torch.tensor([[1.0, 0.0, 0.0]]),
+            torch.tensor([[0.0, 1.0, 0.0]]),  # selects EOS (id 1)
+            torch.tensor([[1.0, 0.0, 0.0]]),  # disable_eos: decoding still runs
+        ]
+        # new ids [0, 1, 2]; EOS at index 1 -> truncated to [0]
+        model = _GenModelDrivingProcessors(steps, seq=torch.tensor([[0, 0, 0, 0, 1, 2]]))
+        loop = PrefillLoop(_adapter(_FakeTokenizer(eos_id=1)), model)
+
+        with patch("msmodelslim.core.infer_engine.fake_quant.prefill_loop.get_logger") as mock_enabled:
+            mock_enabled.return_value.isEnabledFor.return_value = True
+            with patch("msmodelslim.core.infer_engine.fake_quant.logging_logits_processor.get_logger") as mock_log:
+                ids = loop._generate_one(torch.tensor([[0, 0, 0]]), max_new_tokens=3, sample_idx=0, disable_eos=True)
+
+        assert model.processor_calls == 3  # 锁步：所有步照常执行
+        assert ids == [0]  # 结果在 EOS 处截断
+        assert mock_log.return_value.debug.call_count == len(ids) + 1  # 日志止于 EOS 步（含）
+
+    def test_generate_one_truncates_ids_at_eos_when_disable_eos(self):
+        loop = PrefillLoop(_adapter(_FakeTokenizer(eos_id=11)), _GenModel(seq=torch.tensor([[0, 0, 0, 10, 11, 12]])))
+
+        ids = loop._generate_one(torch.tensor([[0, 0, 0]]), max_new_tokens=3, sample_idx=0, disable_eos=True)
+
+        assert ids == [10]
+
+    def test_generate_one_skips_logits_when_transformers_missing(self, monkeypatch):
+        import builtins
+
+        real_import = builtins.__import__
+
+        def fake_import(name, *args, **kwargs):
+            if name == "transformers.generation.logits_process":
+                raise ImportError("transformers not installed")
+            return real_import(name, *args, **kwargs)
+
+        monkeypatch.setattr(builtins, "__import__", fake_import)
+        model = _GenModel(seq=_seq())
+        loop = PrefillLoop(_adapter(_FakeTokenizer()), model)
+
+        with patch("msmodelslim.core.infer_engine.fake_quant.prefill_loop.get_logger"):
+            ids = loop._generate_one(torch.tensor([[0, 0, 0]]), max_new_tokens=2, sample_idx=0)
+
+        assert ids == [10, 11]
+        assert "logits_processor" not in model.last_kwargs
 
     # ---- _to_generate_kwargs ----
 
@@ -190,11 +338,71 @@ class TestPrefillLoop:
 
     def test_build_streamer_returns_none_when_text_streamer_unavailable(self):
         loop = PrefillLoop(_adapter(_FakeTokenizer()), _GenModel())
-        with patch(
-            "transformers.generation.streamers.TextStreamer",
-            side_effect=ImportError("no transformers"),
+        with (
+            patch(
+                "transformers.generation.streamers.TextStreamer",
+                side_effect=ImportError("no transformers"),
+            ),
+            patch("msmodelslim.core.infer_engine.fake_quant.prefill_loop.get_logger") as mock_log,
         ):
             assert loop._build_streamer(0) is None
+
+        assert mock_log.return_value.warning.call_args.args[2] == 1
+
+    def test_build_logits_processor_returns_none_when_no_tokenizer(self):
+        loop = PrefillLoop(_adapter(), _GenModel())
+
+        with patch("msmodelslim.core.infer_engine.fake_quant.prefill_loop.get_logger") as mock_log:
+            mock_log.return_value.isEnabledFor.return_value = True
+            assert loop._build_logits_processor(0) is None
+
+    def test_build_logits_processor_returns_none_when_debug_disabled(self):
+        loop = PrefillLoop(_adapter(_FakeTokenizer()), _GenModel())
+
+        with patch("msmodelslim.core.infer_engine.fake_quant.prefill_loop.get_logger") as mock_log:
+            mock_log.return_value.isEnabledFor.return_value = False
+            assert loop._build_logits_processor(0) is None
+
+        # Guarded before the tokenizer probe, so transformers is neither imported nor warned about.
+        mock_log.return_value.warning.assert_not_called()
+
+    def test_build_logits_processor_returns_processor_when_tokenizer_present(self):
+        loop = PrefillLoop(_adapter(_FakeTokenizer()), _GenModel())
+
+        with patch("msmodelslim.core.infer_engine.fake_quant.prefill_loop.get_logger") as mock_log:
+            mock_log.return_value.isEnabledFor.return_value = True
+            processors = loop._build_logits_processor(0)
+
+        assert len(processors) == 1
+        assert isinstance(processors[0], LoggingLogitsProcessor)
+
+    def test_build_logits_processor_passes_eos_ids_when_resolved(self):
+        loop = PrefillLoop(_adapter(_FakeTokenizer(eos_id=11)), _GenModel())
+
+        with patch("msmodelslim.core.infer_engine.fake_quant.prefill_loop.get_logger") as mock_log:
+            mock_log.return_value.isEnabledFor.return_value = True
+            processors = loop._build_logits_processor(0)
+
+        assert processors[0]._eos_ids == {11}
+
+    def test_build_logits_processor_returns_none_when_transformers_missing(self, monkeypatch):
+        import builtins
+
+        real_import = builtins.__import__
+
+        def fake_import(name, *args, **kwargs):
+            if name == "transformers.generation.logits_process":
+                raise ImportError("transformers not installed")
+            return real_import(name, *args, **kwargs)
+
+        monkeypatch.setattr(builtins, "__import__", fake_import)
+        loop = PrefillLoop(_adapter(_FakeTokenizer()), _GenModel())
+
+        with patch("msmodelslim.core.infer_engine.fake_quant.prefill_loop.get_logger") as mock_log:
+            processors = loop._build_logits_processor(0)
+
+        assert processors is None
+        assert mock_log.return_value.warning.call_count == 1
 
     def test_pad_token_id_prefers_tokenizer_when_present(self):
         tok = _FakeTokenizer(pad_id=9)

@@ -18,6 +18,7 @@ See the Mulan PSL v2 for more details.
 -------------------------------------------------------------------------
 """
 
+import logging
 import os
 import time
 from typing import Any, List, Optional
@@ -122,6 +123,11 @@ class DPFakeQuantInferenceEngine(FakeQuantInferenceEngine):
 
         backend = "hccl" if device == DeviceType.NPU else "nccl"
 
+        # Pass the parent's resolved level along so CLI switches (-v/-q/--log_level) also apply to workers.
+        log_level = logging.getLevelName(get_logger().getEffectiveLevel()).lower()
+        if log_level == 'notset':
+            log_level = msmodelslim_config.env_vars.log_level
+
         mp.set_start_method("spawn", force=True)
         get_logger().info(
             "Fake-quant DP inference start: world_size=%d, samples=%d, device_indices=%s, backend=%s",
@@ -144,6 +150,7 @@ class DPFakeQuantInferenceEngine(FakeQuantInferenceEngine):
                 backend,
                 master_port,
                 num_samples,
+                log_level,
             ),
             nprocs=world_size,
             join=True,
@@ -170,6 +177,7 @@ class DPFakeQuantInferenceEngine(FakeQuantInferenceEngine):
         backend: str,
         master_port: int,
         num_samples: int,
+        log_level: Optional[str] = None,
     ) -> None:
         """One DP worker process (spawned by ``mp.spawn``; ``rank`` is auto-prepended).
 
@@ -182,9 +190,8 @@ class DPFakeQuantInferenceEngine(FakeQuantInferenceEngine):
         from msmodelslim.core.quantization_format.format_handler import build_default_format_chain
 
         with ContextManager(ctx=shared_ctx):
-            # Spawned worker starts at the configured default level (CLI -v/-q are not
-            # propagated across processes); keep the previous behaviour.
-            set_logger_level(msmodelslim_config.env_vars.log_level)
+            # Mirror the parent's log level (CLI -v/-q/--log_level included) in this worker.
+            set_logger_level(log_level or msmodelslim_config.env_vars.log_level)
 
             # Init the process group BEFORE model build so ep_size / expert range see the rank.
             actual_device_idx = device_indices[rank]

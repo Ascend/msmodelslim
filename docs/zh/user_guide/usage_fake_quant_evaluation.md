@@ -195,7 +195,7 @@ msmodelslim eval \
 
    ```text
    Fake-quant inference results (1 sample(s), 8 device(s)):
-   Fake-quant sample[0] (rank=0, device=0) token_ids=[29660, 344, 270, 6102, 294] generated_text=' Beijing is the capital of'
+   Fake-quant sample[1] (rank=0, device=0) token_ids=[29660, 344, 270, 6102, 294] generated_text=' Beijing is the capital of'
    ```
 
 2. 判断结果是否符合预期：
@@ -203,7 +203,43 @@ msmodelslim eval \
    - **数量与顺序**：结果条数与 `${PROMPT_FILE}` 中的样本条数一致，`sample` 序号连续递增且内容与输入样本一一对应。
    - **语义**：生成文本应通顺且与输入语义相符。示例中问题为 `Where is the capital of China?`，输出 `' Beijing is the capital of'` 已答出 `Beijing`，句中被截断属预期行为，由 `--max_new_tokens` 控制；需要更完整的回答时调大该参数后重跑。
 
-**输出**：逐样本的 `token_ids` 与 `generated_text`。
+**输出**：逐样本的 `token_ids` 与 `generated_text`。此外，伪量化还支持输出格式化的 `logits` 日志，用于排障或逐步观察每一步的推理结果，可通过 `--log_level debug` 或 `export MSMODELSLIM_LOG_LEVEL=debug` 启用。生成过程中每个生成步输出一条格式化 JSON 日志（示例中 `top_logprobs` 仅展示前 2 项，实际固定为 top-5），`step[t]`（从 0 起）表示预测第 t+1 个新 token 时的 logit 及其相关内容：
+
+   ```text
+   Fake-quant logits sample[1] step[0]:
+   {
+     "logprobs": {
+       "content": [
+         {
+           "token": "The",
+           "logprob": -0.8312,
+           "bytes": [84, 104, 101],
+           "token_id": 760,
+           "logit": 17.25,
+           "prob": 0.4355,
+           "top_logprobs": [
+             {"token": "The", "logprob": -0.8312, "bytes": [84, 104, 101], "token_id": 760, "logit": 17.25, "prob": 0.4355},
+             {"token": "用户", "logprob": -1.3312, "bytes": [231, 148, 168, 230, 136, 183], "token_id": 97237, "logit": 16.75, "prob": 0.2642}
+           ]
+         }
+       ]
+     }
+   }
+   ```
+
+   该 JSON 外层 `{"logprobs": {"content": [...]}}` 与 vLLM OpenAI Chat API 的 `choices[].logprobs` 对齐，`content` 元素即本步选中 token。多卡时前缀会补充 `(rank=N,device=M)` 标明该步由哪张卡执行，如 `Fake-quant logits sample[2] step[0](rank=1,device=7):`；样本数不能被卡数整除时，为对齐各卡而重复执行的补齐（pad）槽位不输出逐步 logits 日志。
+
+   | 字段 | 含义 |
+   | --- | --- |
+   | `token` | 选中 token 解码后的文本 |
+   | `logprob` | float32 `log_softmax` 结果，即自然对数概率，与 vLLM 的 `logprob` 同口径 |
+   | `bytes` | 词表原始字节：`token` 可正常解码时为其 UTF-8 字节；byte-fallback 片段以 `<0xXX>` 展示时为其真实字节（如 `<0xE4>` 对应 `[228]`） |
+   | `token_id` | 选中 token 的 id；vLLM 响应默认不返回，日志中补充以方便对比 |
+   | `logit` | softmax 前的原始分数；vLLM 响应默认不返回，日志中补充以方便对比 |
+   | `prob` | softmax 后的概率，`prob = exp(logprob)` |
+   | `top_logprobs` | 按 logit 降序的 top-5 候选，每个候选字段与 `content` 元素一致（无嵌套 `top_logprobs`）；贪心解码下第一个候选即选中 token |
+
+   当某步 logits 出现 `inf`/`-inf`/`nan` 时，`logit` 与 `logprob` 输出对应的字符串标记（`"inf"`/`"-inf"`/`"nan"`），`prob` 输出 `null`，保留数值异常信号，避免被当成有限值。
 
 **通过条件**：结果条数与顺序同输入样本一致。
 

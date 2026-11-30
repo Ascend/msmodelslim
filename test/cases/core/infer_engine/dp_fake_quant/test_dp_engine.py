@@ -20,6 +20,7 @@ See the Mulan PSL v2 for more details.
 msmodelslim/core/infer_engine/dp_fake_quant/dp_engine.py 的单元测试。
 """
 
+import logging
 import os
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -31,6 +32,7 @@ from msmodelslim.core.context import ContextManager, LocalDictContext
 from msmodelslim.core.infer_engine.dp_fake_quant.dp_engine import DPFakeQuantInferenceEngine
 from msmodelslim.core.infer_engine.dp_fake_quant.dp_sharding import FAKE_QUANT_INFER_NAMESPACE, partial_key
 from msmodelslim.core.infer_engine.interface import InferenceConfig, InferenceResult
+from msmodelslim.utils.config import msmodelslim_config
 from msmodelslim.utils.exception import UnsupportedError
 
 
@@ -171,3 +173,44 @@ class TestDPFakeQuantInferenceEngine:
         args = worker_engine._run_single.call_args
         assert args.kwargs["inputs"] == [10, 30]
         assert args.kwargs["global_sample_indices"] == [0, 2]
+
+    @staticmethod
+    def _run_dp_and_get_worker_log_level(parent_level: int):
+        """Drive ``_run_dp`` and return the log level handed to ``mp.spawn``."""
+        parent_logger = Mock()
+        parent_logger.getEffectiveLevel.return_value = parent_level
+        os.environ["MASTER_PORT"] = "12345"
+        try:
+            with ContextManager(LocalDictContext()):
+                with (
+                    patch(
+                        "msmodelslim.core.infer_engine.dp_fake_quant.dp_engine.shard_samples_by_rank",
+                        side_effect=lambda s, r, w: s,
+                    ),
+                    patch(
+                        "msmodelslim.core.infer_engine.dp_fake_quant.dp_engine.merge_partials_into_context",
+                        return_value=TestDPFakeQuantInferenceEngine._result(),
+                    ),
+                    patch(
+                        "msmodelslim.core.infer_engine.dp_fake_quant.dp_engine.get_logger",
+                        return_value=parent_logger,
+                    ),
+                    patch("msmodelslim.core.infer_engine.dp_fake_quant.dp_engine.mp") as mock_mp,
+                ):
+                    DPFakeQuantInferenceEngine()._run_dp(
+                        Mock(),
+                        SimpleNamespace(model_path="/export"),
+                        [0],
+                        InferenceConfig(),
+                        DeviceType.NPU,
+                        [0, 1],
+                    )
+        finally:
+            os.environ.pop("MASTER_PORT", None)
+        return mock_mp.spawn.call_args.kwargs["args"][-1]
+
+    def test_run_dp_passes_parent_level_to_workers_when_debug_enabled(self):
+        assert self._run_dp_and_get_worker_log_level(logging.DEBUG) == "debug"
+
+    def test_run_dp_falls_back_to_env_level_when_parent_level_notset(self):
+        assert self._run_dp_and_get_worker_log_level(logging.NOTSET) == msmodelslim_config.env_vars.log_level

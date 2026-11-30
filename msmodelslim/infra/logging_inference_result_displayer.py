@@ -42,13 +42,14 @@ class LoggingInferenceResultDisplayer(InferenceResultDisplayerInfra):
             f", {world_size} device(s)" if distributed else "",
         )
         for global_i, text in enumerate(result.generated_texts):
+            sample_number = global_i + 1
             token_ids = result.generated_token_ids[global_i] if global_i < len(result.generated_token_ids) else []
             if distributed and device_indices is not None:
                 rank = global_i % world_size
                 device = device_indices[rank]
                 get_logger().info(
                     "Fake-quant sample[%d] (rank=%d, device=%d) token_ids=%s generated_text=%r",
-                    global_i,
+                    sample_number,
                     rank,
                     device,
                     token_ids,
@@ -57,7 +58,7 @@ class LoggingInferenceResultDisplayer(InferenceResultDisplayerInfra):
             else:
                 get_logger().info(
                     "Fake-quant sample[%d] token_ids=%s generated_text=%r",
-                    global_i,
+                    sample_number,
                     token_ids,
                     text,
                 )

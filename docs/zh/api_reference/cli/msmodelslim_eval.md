@@ -70,6 +70,15 @@ msmodelslim eval \
 
 正常运行则无异常，可在日志中查看 `token_ids` 与 `generated_text`。失败时抛出异常。常见原因：`--model_type`/`--model_path`/`--prompt_file` 缺失或路径不可读、样本文件为空或格式不符合对应模型的约定、`--device_id` 索引非法或超出可用设备。
 
+需要逐步观察推理过程时可调整日志级别：
+
+```bash
+--log_level debug 或 export MSMODELSLIM_LOG_LEVEL=debug
+
+```
+
+开启后，支持逐步输出格式化 JSON 的 `logits` 日志，用于排障。
+
 ## 7. 安全说明
 
 - `--prompt_file` 从本地读取，请确认目录访问权限与安全符合预期。

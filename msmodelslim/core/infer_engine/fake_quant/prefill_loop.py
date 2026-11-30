@@ -19,6 +19,7 @@ See the Mulan PSL v2 for more details.
 """
 # pylint: disable=no-name-in-module
 
+import logging
 import time
 from typing import Any, Dict, List, Optional
 
@@ -30,6 +31,7 @@ from msmodelslim.utils.exception import InvalidModelError
 from msmodelslim.utils.logging import get_logger
 
 from ..interface import FakeQuantInferenceInterface, InferenceResult
+from .logging_logits_processor import LoggingLogitsProcessor
 
 
 class _LoggingTextStreamer:
@@ -138,7 +140,7 @@ class PrefillLoop:
                     " [pad]" if is_pad else "",
                 )
             new_ids = self._generate_one(
-                sample, max_new_tokens=max_new_tokens, sample_idx=global_i, disable_eos=disable_eos
+                sample, max_new_tokens=max_new_tokens, sample_idx=global_i, disable_eos=disable_eos, is_pad=is_pad
             )
             generated_token_ids[local_i] = list(new_ids)
             get_logger().debug(
@@ -157,14 +159,24 @@ class PrefillLoop:
     # ------------------------------------------------------------------ private
 
     @torch.no_grad()
-    def _generate_one(self, sample: Any, max_new_tokens: int, sample_idx: int, disable_eos: bool = False) -> List[int]:
-        """Run ``model.generate`` for one sample and return the newly generated token ids.
+    def _generate_one(
+        self,
+        sample: Any,
+        max_new_tokens: int,
+        sample_idx: int,
+        disable_eos: bool = False,
+        is_pad: bool = False,
+    ) -> List[int]:
+        """Run ``model.generate`` for one sample and return the generated token ids.
 
         ``use_cache=False`` preserves multi-prefill semantics; greedy decoding
         (``do_sample=False``, ``num_beams=1``) matches the previous per-step ``argmax``.
         When the adapter exposes a ``tokenizer``, a ``_LoggingTextStreamer`` is attached to
-        stream text into the log as it is produced. When ``disable_eos`` is set, generation
-        never stops at EOS (all DP ranks stay aligned); the output is truncated afterwards.
+        stream text into the log as it is produced, and — only when DEBUG logging is enabled —
+        a read-only ``LoggingLogitsProcessor`` logs each step's top-k candidates as vLLM-shaped
+        JSON without altering decoding.
+        When ``disable_eos`` is set, generation never stops at EOS (all DP ranks stay
+        aligned); the output is truncated afterwards.
         """
         gen_kwargs = self._to_generate_kwargs(sample)
         input_ids = gen_kwargs["input_ids"]
@@ -185,6 +197,10 @@ class PrefillLoop:
         if streamer is not None:
             gen_kwargs["streamer"] = streamer
 
+        logits_processor = self._build_logits_processor(sample_idx) if not is_pad else None
+        if logits_processor is not None:
+            gen_kwargs["logits_processor"] = logits_processor
+
         outputs = self.model.generate(**gen_kwargs)
         sequences = getattr(outputs, "sequences", outputs)
         new_ids = sequences[0, input_len:]  # B=1: slice off the original prompt
@@ -204,9 +220,29 @@ class PrefillLoop:
             get_logger().warning(
                 "TextStreamer unavailable (%s); streaming disabled for sample[%d]",
                 exc,
-                sample_idx,
+                sample_idx + 1,
             )
             return None
+
+    def _build_logits_processor(self, sample_idx: int):
+        """Build the logits processor when DEBUG logging is on and a tokenizer is available."""
+        if not get_logger().isEnabledFor(logging.DEBUG):
+            return None
+        tokenizer = getattr(self.adapter, "tokenizer", None)
+        if tokenizer is None:
+            return None
+        try:
+            from transformers.generation.logits_process import LogitsProcessorList
+        except ImportError as exc:
+            get_logger().warning(
+                "LogitsProcessorList unavailable (%s); logits logging disabled for sample[%d]",
+                exc,
+                sample_idx + 1,
+            )
+            return None
+        return LogitsProcessorList(
+            [LoggingLogitsProcessor(sample_idx, tokenizer, eos_token_ids=self._resolve_eos_token_ids())]
+        )
 
     def _to_generate_kwargs(self, sample: Any) -> Dict[str, Any]:
         """Convert a ``handle_dataset`` sample into ``model.generate`` kwargs.
