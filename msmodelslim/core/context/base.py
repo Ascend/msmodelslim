@@ -40,32 +40,37 @@ def _validate_namespace_value(
     path: str = "value",
     depth: int = 1,
     max_depth: int = 10,
+    allow_npu_tensor: bool = False,
 ) -> None:
     if depth > max_depth:
         raise SchemaValidateError(
             f"Unsupported nesting depth at {path}: {depth}. Maximum allowed depth is {max_depth}."
         )
     if _is_torch_tensor(value):
-        if value.device.type != "cpu":
+        if not allow_npu_tensor and value.device.type != "cpu":
             raise SchemaValidateError(
                 f"Unsupported torch.Tensor device at {path}: {value.device.type}. Only cpu tensors are allowed."
+            )
+        if allow_npu_tensor and value.device.type not in ("cpu", "npu"):
+            raise SchemaValidateError(
+                f"Unsupported torch.Tensor device at {path}: {value.device.type}. Only cpu/npu tensors are allowed in adaptive context."
             )
         return
 
     if isinstance(value, list):
         for idx, item in enumerate(value):
-            _validate_namespace_value(item, whitelist, f"{path}[{idx}]", depth + 1, max_depth)
+            _validate_namespace_value(item, whitelist, f"{path}[{idx}]", depth + 1, max_depth, allow_npu_tensor)
         return
 
     if isinstance(value, tuple):
         for idx, item in enumerate(value):
-            _validate_namespace_value(item, whitelist, f"{path}[{idx}]", depth + 1, max_depth)
+            _validate_namespace_value(item, whitelist, f"{path}[{idx}]", depth + 1, max_depth, allow_npu_tensor)
         return
 
     if isinstance(value, dict):
         for key, item in value.items():
-            _validate_namespace_value(key, whitelist, f"{path}.key", depth + 1, max_depth)
-            _validate_namespace_value(item, whitelist, f"{path}[{repr(key)}]", depth + 1, max_depth)
+            _validate_namespace_value(key, whitelist, f"{path}.key", depth + 1, max_depth, allow_npu_tensor)
+            _validate_namespace_value(item, whitelist, f"{path}[{repr(key)}]", depth + 1, max_depth, allow_npu_tensor)
         return
 
     primitive_types = tuple(t for t in whitelist if t not in (list, tuple, dict))

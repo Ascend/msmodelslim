@@ -28,8 +28,10 @@ from msmodelslim.core.quantization_algorithm.analysis.distributed_utils import (
     dedupe_layer_scores_keep_max,
     merge_layer_scores_across_ranks,
     merge_packed_layer_stats_across_ranks,
+    merge_rank_payloads,
     publish_layer_analysis_result,
     read_layer_analysis_result,
+    try_read_layer_analysis_result,
     write_layer_analysis_result,
 )
 
@@ -443,3 +445,57 @@ class TestCheckDistributedAnalysisSupported:
 
         with pytest.raises(UnsupportedError, match="unsupported_dp"):
             check_distributed_analysis_supported(False, "unsupported_dp")
+
+
+def _sample_payload(num_layers: int = 3) -> dict:
+    return {
+        "layer_scores": [{"name": f"model.layers.{i}.mlp.down_proj", "score": 0.1 * i} for i in range(num_layers)],
+        "method": "kurtosis",
+        "patterns": ["*mlp*"],
+        "quant_modules": None,
+    }
+
+
+class TestTryReadLayerAnalysisResult:
+    def test_returns_none_without_namespace(self):
+        assert try_read_layer_analysis_result({}) is None
+
+    def test_returns_none_when_nothing_published(self):
+        ctx = {"layer_analysis": SimpleNamespace(state={}, debug={})}
+        assert try_read_layer_analysis_result(ctx) is None
+
+    def test_returns_published_payload(self):
+        ctx = {"layer_analysis": SimpleNamespace(state={"layer_scores": [{"name": "a", "score": 1.0}]}, debug={})}
+        payload = try_read_layer_analysis_result(ctx)
+        assert payload == {
+            "layer_scores": [{"name": "a", "score": 1.0}],
+            "method": None,
+            "patterns": None,
+            "quant_modules": None,
+        }
+
+
+class TestMergeRankPayloads:
+    """业务合并（D4）：传输/校验已下沉 ResultZone，本处只验业务合并语义。"""
+
+    def test_returns_none_when_no_payload(self):
+        assert merge_rank_payloads([]) is None
+
+    def test_returns_single_payload_as_is(self):
+        payload = _sample_payload()
+        assert merge_rank_payloads([payload]) == payload
+
+    def test_merges_multiple_payloads_by_averaging(self):
+        payload_a = _sample_payload()
+        payload_b = {
+            "layer_scores": [{"name": "model.layers.0.mlp.down_proj", "score": 0.3}],
+            "method": "kurtosis",
+            "patterns": None,
+            "quant_modules": None,
+        }
+        merged = merge_rank_payloads([payload_a, payload_b])
+
+        assert merged["method"] == "kurtosis"  # 元数据取最低 rank
+        assert merged["patterns"] == ["*mlp*"]
+        scores = {item["name"]: item["score"] for item in merged["layer_scores"]}
+        assert scores["model.layers.0.mlp.down_proj"] == pytest.approx((0.0 + 0.3) / 2)

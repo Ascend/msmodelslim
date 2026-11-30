@@ -31,7 +31,7 @@ from msmodelslim.app.analysis.application import (
     LinearArgs,
 )
 from msmodelslim.core.analysis_service import PipelineAnalysisService
-from msmodelslim.core.context import ContextFactory
+from msmodelslim.core.context import AdaptiveContextConfig, ContextConfig, ContextFactory
 from msmodelslim.infra.dataset_loader.vlm_dataset_loader import VLMDatasetLoader
 from msmodelslim.infra.file_dataset_loader import FileDatasetLoader
 from msmodelslim.infra.analysis_pipeline_loader import YamlAnalysisPipelineLoader
@@ -61,9 +61,25 @@ def main(args):
         pipeline_loader = YamlAnalysisPipelineLoader()
 
         # Create analysis service
+        # Context type: read from config.ini [Context] context_type
+        from msmodelslim.core.context.adaptive_context.config_loader import load_adaptive_config, load_context_type
+
+        context_type = load_context_type()
+        # 磁盘层按键持久化基础设施（组合根注入，review #41）
+        from msmodelslim.infra.file_keyed_persistence import create_run_scoped_persistence
+
+        disk_persistence = create_run_scoped_persistence(
+            load_adaptive_config().resolve_disk_dir(getattr(args, "save_path", None))
+        )
         analysis_service = PipelineAnalysisService(
             dataset_loader,
-            context_factory=ContextFactory(enable_debug=True),
+            context_factory=ContextFactory(
+                config=(
+                    AdaptiveContextConfig(enable_debug=True, disk_persistence=disk_persistence)
+                    if context_type == "adaptive"
+                    else ContextConfig(enable_debug=True)
+                )
+            ),
             pipeline_loader=pipeline_loader,
             vlm_dataset_loader=vlm_dataset_loader,
         )

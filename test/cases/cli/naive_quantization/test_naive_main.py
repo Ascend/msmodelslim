@@ -197,3 +197,65 @@ class TestMainDispatch:
         # device_index 应该是 [0, 1]
         assert call_kwargs["device_index"] == [0, 1]
         assert call_kwargs["device_type"].value == "npu"
+
+    @patch("msmodelslim.cli.naive_quantization.__main__.NaiveQuantizationApplication")
+    @patch("msmodelslim.cli.naive_quantization.__main__.QuantServiceProxy")
+    @patch("msmodelslim.cli.naive_quantization.__main__.YamlPracticeManager")
+    @patch("msmodelslim.cli.naive_quantization.__main__.discover_plugin_practice_dirs")
+    @patch("msmodelslim.core.context.adaptive_context.config_loader.load_context_type", return_value="adaptive")
+    def test_main_propagates_device_id_to_context_factory(
+        self, _mock_ctx_type, mock_discover, mock_pm_cls, mock_qs_cls, mock_app_cls
+    ):
+        """回归（review #45 单一解析来源）：--device_id 覆盖必须传导到 ContextFactory。
+
+        曾因嵌套 _parse_device_indices 只拆 args.device、绕过 --device_id 覆盖，
+        导致 --device npu --device_id 2,3 时量化跑 2/3 卡而 adaptive 上下文
+        绑 0/1 卡（device_indices=None 走 rank 连续假设）。
+        """
+        mock_discover.return_value = []
+        mock_pm_instance = MagicMock()
+        mock_pm_cls.return_value = mock_pm_instance
+        mock_qs_instance = MagicMock()
+        mock_qs_cls.return_value = mock_qs_instance
+        mock_app_instance = MagicMock()
+        mock_app_cls.return_value = mock_app_instance
+
+        with tempfile.TemporaryDirectory() as tmp:
+            args = self._make_args(
+                model_path=tmp,
+                save_path=tmp,
+                device="npu",
+                device_id=[2, 3],
+            )
+            main(args)
+
+        factory = mock_qs_cls.call_args.kwargs["context_factory"]
+        assert factory.config.device_indices == [2, 3]  # canonical --device_id 覆盖传导到上下文
+
+    @patch("msmodelslim.cli.naive_quantization.__main__.NaiveQuantizationApplication")
+    @patch("msmodelslim.cli.naive_quantization.__main__.QuantServiceProxy")
+    @patch("msmodelslim.cli.naive_quantization.__main__.YamlPracticeManager")
+    @patch("msmodelslim.cli.naive_quantization.__main__.discover_plugin_practice_dirs")
+    @patch("msmodelslim.core.context.adaptive_context.config_loader.load_context_type", return_value="adaptive")
+    def test_main_propagates_parsed_indices_to_context_factory(
+        self, _mock_ctx_type, mock_discover, mock_pm_cls, mock_qs_cls, mock_app_cls
+    ):
+        """回归（review #45）：--device npu:0,1,2,3 的解析结果透传到 ContextFactory。"""
+        mock_discover.return_value = []
+        mock_pm_instance = MagicMock()
+        mock_pm_cls.return_value = mock_pm_instance
+        mock_qs_instance = MagicMock()
+        mock_qs_cls.return_value = mock_qs_instance
+        mock_app_instance = MagicMock()
+        mock_app_cls.return_value = mock_app_instance
+
+        with tempfile.TemporaryDirectory() as tmp:
+            args = self._make_args(
+                model_path=tmp,
+                save_path=tmp,
+                device="npu:0,1,2,3",
+            )
+            main(args)
+
+        factory = mock_qs_cls.call_args.kwargs["context_factory"]
+        assert factory.config.device_indices == [0, 1, 2, 3]

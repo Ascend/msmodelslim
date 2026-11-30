@@ -24,7 +24,7 @@ from pathlib import Path
 
 from msmodelslim.app.eval import InferenceApplication
 from msmodelslim.cli.utils import parse_device_string
-from msmodelslim.core.context import ContextFactory
+from msmodelslim.core.context import ContextConfig, ContextFactory
 from msmodelslim.infra.dataset_loader.vlm_dataset_loader import VLMDatasetLoader
 from msmodelslim.infra.file_dataset_loader import FileDatasetLoader
 from msmodelslim.infra.logging_inference_result_displayer import LoggingInferenceResultDisplayer
@@ -49,7 +49,7 @@ def main(args):
         app = InferenceApplication(
             model_factory=PluginModelFactory(),
             dataset_loader=dataset_loader,
-            context_factory=ContextFactory(enable_debug=False),
+            context_factory=ContextFactory(config=ContextConfig(enable_debug=False)),
             result_displayer=LoggingInferenceResultDisplayer(),
             vlm_dataset_loader=vlm_dataset_loader,
         )

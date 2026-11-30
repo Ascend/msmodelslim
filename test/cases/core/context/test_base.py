@@ -66,3 +66,36 @@ class TestValidatedDict:
         d = ValidatedDict()
         with pytest.raises(SchemaValidateError, match="Only cpu tensors"):
             d["gpu"] = torch.tensor([1.0], device="cuda")
+
+
+class TestNamespaceValueNpuAllowance:
+    """review #59 同步扩展：_validate_namespace_value 的 allow_npu_tensor 参数
+    （本 PR 对 base.py 的修改——adaptive 上下文允许 NPU 张量进入白名单校验）。
+    """
+
+    @staticmethod
+    def _npu_available() -> bool:
+        """无 torch_npu 环境（纯 CPU CI）下 torch 无 npu 属性——统一按不可用处理。"""
+        try:
+            return bool(torch.npu.is_available())
+        except AttributeError:
+            return False
+
+    def test_validate_accepts_npu_tensor_when_allowed(self):
+        """场景：allow_npu_tensor=True 且为 NPU 张量。预期：通过校验。"""
+        if not self._npu_available():
+            pytest.skip("NPU not available")
+        from msmodelslim.core.context.base import _validate_namespace_value
+
+        t = torch.randn(2, 2, device="npu:0")
+        _validate_namespace_value(t, allow_npu_tensor=True)  # 不抛即通过
+
+    def test_validate_rejects_npu_tensor_when_not_allowed(self):
+        """场景：allow_npu_tensor=False（存量口径）且为 NPU 张量。预期：抛 SchemaValidateError。"""
+        if not self._npu_available():
+            pytest.skip("NPU not available")
+        from msmodelslim.core.context.base import _validate_namespace_value
+
+        t = torch.randn(2, 2, device="npu:0")
+        with pytest.raises(SchemaValidateError, match="Only cpu tensors"):
+            _validate_namespace_value(t)

@@ -34,7 +34,7 @@ from msmodelslim.infra.yaml_quant_config_exporter import YamlQuantConfigExporter
 from msmodelslim.model import PluginModelFactory
 from msmodelslim.utils.config import msmodelslim_config
 from msmodelslim.utils.security.path import get_valid_read_path
-from msmodelslim.core.context import ContextFactory
+from msmodelslim.core.context import AdaptiveContextConfig, ContextConfig, ContextFactory
 
 
 def get_practice_dir():
@@ -73,11 +73,36 @@ def main(args):
     if args.debug:
         debug_info_persistence = DebugInfoPersistence(save_dir=args.save_path)
 
+    # Context type: read from config.ini [Context] context_type
+    from msmodelslim.core.context.adaptive_context.config_loader import load_adaptive_config, load_context_type
+
+    context_type = load_context_type()
+    # 磁盘层按键持久化基础设施（组合根注入，review #41：领域层不直接 new 基础设施）
+    from msmodelslim.infra.file_keyed_persistence import create_run_scoped_persistence
+
+    disk_persistence = create_run_scoped_persistence(load_adaptive_config().resolve_disk_dir(args.save_path))
+
+    # adaptive 上下文的 device_indices 复用上方 parse_device_string 的解析结果
+    # （review #45 单一解析来源：--device_id 覆盖必须传导到链路上所有消费方，
+    # 禁止对 args.device 再拆一遍——否则量化与上下文绑卡各算一套）。
     quant_service = QuantServiceProxy(
         QuantServiceProxyConfig(apiversion="proxy"),
         dataset_loader,
         vlm_dataset_loader,
-        context_factory=ContextFactory(enable_debug=args.debug),
+        context_factory=ContextFactory(
+            config=(
+                # args → Config 的映射在组合根完成，core 层不感知 CLI 产物
+                AdaptiveContextConfig(
+                    enable_debug=args.debug,
+                    save_path=args.save_path,
+                    device=getattr(args, "device", None),
+                    device_indices=device_index,
+                    disk_persistence=disk_persistence,
+                )
+                if context_type == "adaptive"
+                else ContextConfig(enable_debug=args.debug)
+            )
+        ),
         debug_info_persistence=debug_info_persistence,
     )
 

@@ -20,7 +20,9 @@ See the Mulan PSL v2 for more details.
 """
 
 from argparse import Namespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
+
+import tempfile
 
 import pytest
 
@@ -67,7 +69,6 @@ class TestAnalysisMain:
     @patch("msmodelslim.cli.analysis.__main__.YamlAnalysisPipelineLoader")
     def test_main_dispatches_to_linear_scope_when_scope_is_linear(self, mock_pl_cls, mock_factory, mock_app_cls):
         """主路径：scope=linear 时应构造 LinearArgs 并调用 analyze。"""
-        from unittest.mock import MagicMock
 
         mock_pl_instance = MagicMock()
         mock_pl_cls.return_value = mock_pl_instance
@@ -90,7 +91,6 @@ class TestAnalysisMain:
     @patch("msmodelslim.cli.analysis.__main__.YamlAnalysisPipelineLoader")
     def test_main_dispatches_to_layer_scope_when_scope_is_layer(self, mock_pl_cls, mock_factory, mock_app_cls):
         """主路径：scope=layer 时应构造 LayerArgs。"""
-        from unittest.mock import MagicMock
 
         mock_pl_cls.return_value = MagicMock()
         mock_factory.create.return_value = MagicMock()
@@ -107,7 +107,6 @@ class TestAnalysisMain:
     @patch("msmodelslim.cli.analysis.__main__.YamlAnalysisPipelineLoader")
     def test_main_dispatches_to_attn_scope_when_scope_is_attn(self, mock_pl_cls, mock_factory, mock_app_cls):
         """主路径：scope=attn 时应构造 AttnArgs。"""
-        from unittest.mock import MagicMock
 
         mock_pl_cls.return_value = MagicMock()
         mock_factory.create.return_value = MagicMock()
@@ -126,8 +125,6 @@ class TestAnalysisMain:
         self, mock_pl_cls, mock_factory, mock_app_cls
     ):
         """主路径：scope=attn_head 时 argparse 不提供 topk/calib_dataset，应回落到默认值传给 analyze。"""
-        from unittest.mock import MagicMock
-
         mock_pl_cls.return_value = MagicMock()
         mock_factory.create.return_value = MagicMock()
         mock_app_instance = MagicMock()
@@ -149,3 +146,32 @@ class TestAnalysisMain:
 
         with pytest.raises(ValueError, match="Unsupported analyze scope"):
             main(args)
+
+    @patch("msmodelslim.core.context.adaptive_context.config_loader.load_context_type", return_value="adaptive")
+    @patch("msmodelslim.cli.analysis.__main__.PipelineAnalysisService")
+    @patch("msmodelslim.cli.analysis.__main__.ContextFactory")
+    @patch("msmodelslim.cli.analysis.__main__.LayerAnalysisApplication")
+    @patch("msmodelslim.cli.analysis.__main__.AnalysisResultDisplayerFactory")
+    @patch("msmodelslim.cli.analysis.__main__.YamlAnalysisPipelineLoader")
+    def test_main_creates_run_scoped_disk_persistence(
+        self, mock_pl_cls, mock_displayer_factory, mock_app_cls, mock_ctx_factory, mock_svc_cls, _mock_ctx_type
+    ):
+        """review #59 同步扩展：main 应经 create_run_scoped_persistence 构造磁盘持久化。
+
+        预期：ContextFactory 收到的 disk_persistence.root_dir 位于
+        <save_path>/.adaptive_context_cache/<run_id>/（#47 运行隔离生效）。
+        """
+        import os
+
+        mock_svc_cls.return_value = MagicMock()
+        mock_app_instance = MagicMock()
+        mock_app_cls.return_value = mock_app_instance
+
+        with tempfile.TemporaryDirectory() as tmp:
+            args = self._make_args(model_path=tmp, save_path=tmp)
+            main(args)
+
+        disk_persistence = mock_ctx_factory.call_args.kwargs["config"].disk_persistence
+        base = os.path.join(str(tmp), ".adaptive_context_cache")
+        assert os.path.dirname(disk_persistence.root_dir) == base
+        assert os.path.basename(disk_persistence.root_dir)  # run_id 子目录非空

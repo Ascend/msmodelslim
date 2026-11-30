@@ -79,6 +79,23 @@ def dedupe_layer_scores_keep_max(
     return [{"name": name, "score": best[name]} for name in order]
 
 
+def _average_layer_scores(gathered: List[Optional[List[Dict[str, Any]]]]) -> List[Dict[str, Any]]:
+    """Average scores by name across per-rank lists; missing layers are skipped."""
+    score_sums: Dict[str, float] = defaultdict(float)
+    score_counts: Dict[str, int] = defaultdict(int)
+    for rank_scores in gathered:
+        if not rank_scores:
+            continue
+        for item in rank_scores:
+            name = item.get("name")
+            score = item.get("score")
+            if name is None or score is None:
+                continue
+            score_sums[name] += float(score)
+            score_counts[name] += 1
+    return [{"name": name, "score": score_sums[name] / score_counts[name]} for name in sorted(score_sums.keys())]
+
+
 def merge_layer_scores_across_ranks(
     local_scores: List[Dict[str, Any]],
 ) -> List[Dict[str, Any]]:
@@ -98,20 +115,7 @@ def merge_layer_scores_across_ranks(
     gathered: List[Optional[List[Dict[str, Any]]]] = [None] * dist.get_world_size()
     dist.all_gather_object(gathered, local_scores)
 
-    score_sums: Dict[str, float] = defaultdict(float)
-    score_counts: Dict[str, int] = defaultdict(int)
-    for rank_scores in gathered:
-        if not rank_scores:
-            continue
-        for item in rank_scores:
-            name = item.get("name")
-            score = item.get("score")
-            if name is None or score is None:
-                continue
-            score_sums[name] += float(score)
-            score_counts[name] += 1
-
-    merged = [{"name": name, "score": score_sums[name] / score_counts[name]} for name in sorted(score_sums.keys())]
+    merged = _average_layer_scores(gathered)
     get_logger().info(
         "Merged analysis layer scores across %d ranks: local=%d, merged=%d",
         dist.get_world_size(),
@@ -217,8 +221,13 @@ def publish_layer_analysis_result(
     Only handles ``name`` / ``score``. Method-specific fields should be added
     via ``enrich_layer_scores`` after publish, then ``write_layer_analysis_result``.
 
-    Note: ``SharedNamespace.debug`` is process-local; parent after ``mp.spawn``
-    must read ``state``, not ``debug``.
+    Note: cross-process visibility of ``state`` depends on the context type:
+    - ``default`` (SharedDictContext): ``state`` lives in the manager's shared
+      dict, so the parent may ``read_layer_analysis_result(ctx)`` directly.
+    - ``adaptive`` (AdaptiveSharedContext): the data plane is process-local;
+      the worker publishes the result to the context result zone (#62,
+      ``ctx.result_zone``) and the parent fetches it back.
+    ``debug`` is process-local in both cases.
     """
     layer_scores = dedupe_layer_scores_keep_max(layer_scores)
 
@@ -243,9 +252,8 @@ def _store_get(store: Any, key: str, default: Any = None) -> Any:
         return default
 
 
-def read_layer_analysis_result(ctx) -> Dict[str, Any]:
-    """Read analysis results: prefer shared ``state``, fallback to ``debug``."""
-    layer_analysis = ctx["layer_analysis"]
+def _extract_published(layer_analysis: Any) -> Optional[Dict[str, Any]]:
+    """Extract the published payload from ``layer_analysis`` (state first, then debug)."""
     for store_name in ("state", "debug"):
         store = getattr(layer_analysis, store_name, None)
         if store is None:
@@ -264,6 +272,54 @@ def read_layer_analysis_result(ctx) -> Dict[str, Any]:
             "patterns": _store_get(store, "patterns"),
             "quant_modules": _store_get(store, "quant_modules"),
         }
-    raise KeyError(
-        "layer_scores not found in layer_analysis.state/debug. Analysis processors may have failed to publish results."
+    return None
+
+
+def read_layer_analysis_result(ctx) -> Dict[str, Any]:
+    """Read analysis results: prefer shared ``state``, fallback to ``debug``."""
+    published = _extract_published(ctx["layer_analysis"])
+    if published is None:
+        raise KeyError(
+            "layer_scores not found in layer_analysis.state/debug. Analysis processors may have failed to publish results."
+        )
+    return published
+
+
+def try_read_layer_analysis_result(ctx) -> Optional[Dict[str, Any]]:
+    """Non-raising read: ``None`` when the namespace is absent or nothing published."""
+    try:
+        layer_analysis = ctx["layer_analysis"]
+    except (KeyError, TypeError):
+        return None
+    return _extract_published(layer_analysis)
+
+
+def merge_rank_payloads(payloads: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """业务合并（消费方职责，拍板 D4）：多 rank 结果载荷合并为最终结果。
+
+    传输与完整性校验已下沉 context 结果区（``ResultZone``，#62），本函数
+    只含分析业务合并语义，不感知传输通道：
+
+    - 空/无载荷 → ``None``（调用方回退共享通道）；
+    - 单条载荷（正常路径：仅 rank0 发布，且已是 all_gather 合并后的成品）
+      → 原样返回；
+    - 多条载荷（防御场景：某 processor 全 rank 发布）→ ``layer_scores`` 按
+      层名取均值（与 DP 合并语义一致），``method``/``patterns``/
+      ``quant_modules`` 取最低 rank 的值。
+    """
+    if not payloads:
+        return None
+    if len(payloads) == 1:
+        return payloads[0]
+
+    get_logger().warning(
+        "Multiple ranks (%d) published analysis results; averaging scores across payloads.",
+        len(payloads),
     )
+    head = payloads[0]
+    return {
+        "layer_scores": _average_layer_scores([payload["layer_scores"] for payload in payloads]),
+        "method": head.get("method"),
+        "patterns": head.get("patterns"),
+        "quant_modules": head.get("quant_modules"),
+    }

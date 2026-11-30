@@ -25,7 +25,7 @@ from pydantic import Field, model_validator, AfterValidator
 
 from msmodelslim.core.analysis_service import AnalysisConfig, AnalysisScope, PipelineAnalysisService
 from msmodelslim.core.const import DeviceType
-from msmodelslim.core.context import ContextFactory
+from msmodelslim.core.context import ContextConfig, ContextFactory
 from msmodelslim.core.quant_service.modelslim_v1.quant_config import ModelslimV1ServiceConfig
 from msmodelslim.core.quant_service.modelslim_v1.save import AscendV1Config
 from msmodelslim.core.practice import PracticeConfig, Metadata
@@ -160,7 +160,7 @@ class StandingHighStrategy(BaseTuningStrategy, ITuningStrategy):
 
         analysis_service = PipelineAnalysisService(
             dataset_loader=self.dataset_loader,
-            context_factory=ContextFactory(enable_debug=True),
+            context_factory=ContextFactory(config=ContextConfig(enable_debug=True)),
             pipeline_loader=YamlAnalysisPipelineLoader(),
         )
         result = analysis_service.analyze(

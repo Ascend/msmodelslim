@@ -25,6 +25,7 @@ from collections.abc import MutableMapping
 
 from msmodelslim.core.context.context_factory import ContextFactory
 from msmodelslim.core.context import (
+    ContextConfig,
     ContextManager,
     get_current_context,
     LocalDictContext,
@@ -45,7 +46,7 @@ class TestContextFactory:
 
     def test_create_returns_context_with_mutable_namespace_when_is_distributed_false(self):
         """create 在单进程场景下返回的 context 可创建 namespace，且 state/debug 为 MutableMapping 并可读写."""
-        factory = ContextFactory(enable_debug=True)
+        factory = ContextFactory(config=ContextConfig(enable_debug=True))
         ctx = factory.create(is_distributed=False)
         with ContextManager(ctx=ctx):
             ctx_obj = get_current_context()
@@ -75,7 +76,7 @@ class TestBaseNamespaceDebug:
 
     def test_setitem_raises_schema_validate_error_when_value_is_non_whitelist_custom_type(self):
         """debug 赋值非白名单自定义类型时抛出 SchemaValidateError."""
-        factory = ContextFactory(enable_debug=True)
+        factory = ContextFactory(config=ContextConfig(enable_debug=True))
         ctx = factory.create(is_distributed=False)
         with ContextManager(ctx=ctx):
             ns = ctx["test"]

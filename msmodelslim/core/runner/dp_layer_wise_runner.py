@@ -25,8 +25,10 @@ import os
 from torch import nn
 import torch.distributed as dist
 import torch.multiprocessing as mp
+from torch.multiprocessing.spawn import ProcessRaisedException
 
 from msmodelslim.core.const import DeviceType
+from msmodelslim.core.context.adaptive_context.result_zone import try_publish_error
 from msmodelslim.core.runner.layer_wise_runner import LayerWiseRunner
 from msmodelslim.core.runner.pipeline_interface import PipelineInterface
 from msmodelslim.core.quantization_algorithm.base import AutoProcessorConfig
@@ -39,6 +41,9 @@ from msmodelslim.core.runner.generated_runner import get_input_datas
 from msmodelslim.utils.exception import UnsupportedError
 from msmodelslim.core.context import ContextManager, IContext, get_current_context
 from msmodelslim.core.context.summary import SummaryContext
+from msmodelslim.core.quantization_algorithm.analysis.distributed_utils import (
+    try_read_layer_analysis_result,
+)
 from msmodelslim.utils.distributed import (
     clear_distributed_task_work_queue,
     set_distributed_task_work_queue,
@@ -201,8 +206,25 @@ class DPLayerWiseRunner(LayerWiseRunner):
                 summary_context = SummaryContext.from_context(shared_ctx if summary_enabled else None)
                 self.generated_schedule(process_units, model, calib_data, summary_context=summary_context)
 
+                # adaptive 数据面为进程内，父进程无法经 ctx 回读本进程写入的结果；
+                # 已发布的分析结果经 context 原生结果区回传（#62，blake2b 完整性校验）。
+                # default（SharedDictContext）state 跨进程可见，无结果区，跳过发布；
+                # 量化等未发布场景不发布，不影响原语义。
+                payload = try_read_layer_analysis_result(shared_ctx)
+                if payload is not None:
+                    zone = getattr(shared_ctx, "result_zone", None)
+                    if zone is not None and zone.available:
+                        zone.publish(dist.get_rank(), payload)
+                return None
+
         except Exception as e:
             get_logger().error("Error in rank %s: %s", rank, e)
+            # #62 拍板：worker 异常经结果区错误槽回传原始异常对象（类型保真）——
+            # torch mp.spawn 的跨进程异常只带 traceback 字符串，原异常类型丢失，
+            # 父进程侧工程异常（如 Code 205）会被顶层兜底装饰器误包为 500。
+            # 尽力而为：发布失败（异常不可 pickle/通道断开）仅告警，父进程
+            # 拿不到错误槽则维持现状（ProcessRaisedException → 500）。
+            try_publish_error(shared_ctx, rank, e)
             raise
         finally:
             clear_distributed_task_work_queue()
@@ -273,7 +295,8 @@ class DPLayerWiseRunner(LayerWiseRunner):
             get_logger().debug("Parent created distributed task queue: type=%s", type(work_queue).__name__)
 
             try:
-                # Start distributed execution
+                # Start distributed execution; analysis results are published
+                # to the context result zone by each child process (#62).
                 mp.spawn(
                     self.distributed_worker,
                     args=(
@@ -290,10 +313,32 @@ class DPLayerWiseRunner(LayerWiseRunner):
                     nprocs=world_size,
                     join=True,
                 )
+            except ProcessRaisedException as spawn_exc:
+                # #62 拍板：torch spawn 跨进程异常只带 traceback 字符串（原异常
+                # 对象类型丢失）——先查结果区错误槽解包原始异常：工程异常
+                # （ModelslimError，如 Code 205）原样直达顶层，不被兜底装饰器
+                # 误包为 500；无错误槽（发布失败/非 adaptive/不可 pickle）则
+                # 维持现状（re-raise ProcessRaisedException → 500）。
+                zone = getattr(shared_ctx, "result_zone", None)
+                original = None
+                if zone is not None and zone.available:
+                    original = zone.fetch_errors(ranks=list(range(world_size)))
+                if original is not None:
+                    get_logger().error(
+                        "Rank failure propagated via result zone (original exception restored): %r",
+                        original,
+                    )
+                    raise original from spawn_exc
+                raise
             finally:
                 if _port_set_by_us:
                     os.environ.pop('MASTER_PORT', None)
-            return None
+            # join=True：所有 rank 已结束（发布已完成或 worker 已失败）。
+            # 拉取各 rank 原样载荷（验签/隔离在 ResultZone 内），业务合并由消费方处理。
+            zone = getattr(shared_ctx, "result_zone", None)
+            if zone is None or not zone.available:
+                return {}
+            return zone.fetch_all(ranks=list(range(world_size)))
         except Exception as e:
             get_logger().error("Failed to start distributed execution: %s", e)
             raise

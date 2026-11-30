@@ -101,8 +101,8 @@ def init_config():
     file_config = ConfigParser()
 
     config_path = get_valid_read_path(CONFIG_FILE_PATH)
-    file_config.read(config_path)
-
+    # 显式 encoding（review #34）：cp936 环境读含非 ASCII 注释的 config.ini 防 UnicodeDecodeError
+    file_config.read(config_path, encoding="utf-8")
     if not file_config.has_section(SECTION_URL):
         raise ConfigError(
             f"Invalid config section: {SECTION_URL}", action=f'Please check the config file {config_path}'

@@ -639,6 +639,35 @@ def _run_server_process(address: str, allowed_uids: Optional[Set]):
     server.serve_forever()
 
 
+def wait_for_server_socket(address: str, process, timeout: float, kind: str) -> None:
+    """等待 manager server 子进程的抽象 socket 就绪；超时则清理子进程并抛错。
+
+    :class:`PeercredManager.start` 与
+    :class:`msmodelslim.core.context.adaptive_context.manager.AdaptiveManager.start`
+    共用的启动等待逻辑（review #46：单一来源，消除轮询块复制与跨类私有成员 import）。
+
+    Args:
+        address: server 的 abstract socket 地址。
+        process: 已启动的 server 子进程（超时时经 ``_finalize_manager`` 终止）。
+        timeout: socket 就绪等待超时秒数。
+        kind: server 类别描述，用于错误信息（如 ``"manager"`` / ``"adaptive"``）。
+
+    Raises:
+        EnvError: 超时仍未就绪。
+    """
+    time.sleep(SERVER_STARTUP_DELAY)
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if _try_connect_unix(address, timeout=1.0):
+            return
+        time.sleep(0.05)
+    PeercredManager._finalize_manager(process)
+    raise EnvError(
+        f"{kind} server socket did not become ready at {format_address_for_log(address)} within {timeout}s",
+        action=f"Please ensure the {kind} server process can start and bind its abstract socket.",
+    )
+
+
 class PeercredManager:
     """High-level manager that spawns a server process and provides shared objects.
 
@@ -670,20 +699,9 @@ class PeercredManager:
             )
         self._process = Process(target=_run_server_process, args=(self.address, self.allowed_uids))
         self._process.start()
-        time.sleep(SERVER_STARTUP_DELAY)
-        # Wait for abstract socket to accept connections (may be slow with spawn child process or in CI)
-        deadline = time.monotonic() + SERVER_SOCKET_WAIT_TIMEOUT
-        while time.monotonic() < deadline:
-            if _try_connect_unix(self.address, timeout=1.0):
-                break
-            time.sleep(0.05)
-        else:
-            self._finalize_manager(self._process)
-            raise EnvError(
-                f"Server socket did not become ready at {format_address_for_log(self.address)} "
-                f"within {SERVER_SOCKET_WAIT_TIMEOUT}s",
-                action="Please ensure the manager server process can start and bind its abstract socket.",
-            )
+        # Wait for abstract socket to accept connections (may be slow with spawn child process or in CI);
+        # 轮询块抽公共函数，与 AdaptiveManager.start 单一来源（review #46）
+        wait_for_server_socket(self.address, self._process, SERVER_SOCKET_WAIT_TIMEOUT, "manager")
         get_logger().debug("PeercredManager started at %s", format_address_for_log(self.address))
 
         # 注册 GC/atexit 时清理；不覆盖 self.shutdown，保留显式 shutdown() 供 __exit__ 调用

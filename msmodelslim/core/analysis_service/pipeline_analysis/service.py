@@ -30,7 +30,10 @@ from msmodelslim.core.runner.pipeline_interface import PipelineInterface
 from msmodelslim.core.quant_service.dataset_loader_infra import DatasetLoaderInfra
 from msmodelslim.core.context import ContextManager
 from msmodelslim.core.context.interface import IContextFactory
-from msmodelslim.core.quantization_algorithm.analysis.distributed_utils import read_layer_analysis_result
+from msmodelslim.core.quantization_algorithm.analysis.distributed_utils import (
+    merge_rank_payloads,
+    read_layer_analysis_result,
+)
 from msmodelslim.core.quantization_algorithm.analysis.unary_operator.metrics.ra_compress import (
     build_random_token_calib,
     is_random_token_metric,
@@ -174,10 +177,18 @@ class PipelineAnalysisService(IAnalysisService):
             for cfg in processor_configs:
                 runner.add_processor(cfg)
 
-            runner.run(calib_data=calib_data, device=device, device_indices=device_indices)
+            returned_payload = runner.run(calib_data=calib_data, device=device, device_indices=device_indices)
 
-        # Prefer shared state (DP parent ↔ child); debug is process-local only.
-        published = read_layer_analysis_result(ctx)
+        # adaptive 数据面为进程内：DP 路径结果经 context 结果区回传（#62，runner 返回
+        # {rank: 原样载荷}，完整性校验在 ResultZone 内）；多 rank 业务合并在此消费方完成。
+        # 无结果区载荷时回退共享通道：default 上下文的 state 位于 manager
+        # 共享字典（跨进程可见），单进程场景结果本就在本进程 ctx 内。
+        merged = merge_rank_payloads(list(returned_payload.values())) if returned_payload else None
+        if merged is not None:
+            published = merged
+        else:
+            # Prefer shared state (DP parent ↔ child); debug is process-local only.
+            published = read_layer_analysis_result(ctx)
         layer_scores = published["layer_scores"]
         method = published["method"]
         if published.get("quant_modules") is not None:

@@ -95,6 +95,11 @@ SpecError: Type[ModelslimError] = TrivialError.create_exception("SpecError", 302
 ModelslimTimeoutError: Type[ModelslimError] = TrivialError.create_exception(
     "ModelslimTimeoutError", 303, "Timeout error."
 )
+# 容量耗尽为预期内业务分支（评审意见：异常类应为 trivialerror；开发无需跟进，
+# 用户按 TIP 调整容量/数据后重跑即可），非用户误用，归 TrivialError 段。
+ContextCapacityError: Type[ModelslimError] = TrivialError.create_exception(
+    "ContextCapacityError", 205, "Context capacity exhausted across all storage tiers."
+)
 
 # ToDoError
 ToDoError: Type[ModelslimError] = ModelslimError.create_exception("ToDoError", 400, "Bug to be fixed soon.")

@@ -180,5 +180,24 @@ class TestUnexpectedError(unittest.TestCase):
         self.assertTrue(isinstance(error, Exception))
 
 
+class TestContextCapacityError(unittest.TestCase):
+    """review #59 同步扩展：ContextCapacityError（205）定义。"""
+
+    def test_context_capacity_error_code_and_message(self):
+        """场景：构造 ContextCapacityError。预期：code=205，默认消息含容量耗尽语义。"""
+        from msmodelslim.utils.exception import ContextCapacityError
+
+        error = ContextCapacityError("tiers exhausted")
+        self.assertEqual(error.code, 205)
+        self.assertIn("tiers exhausted", str(error))
+
+    def test_context_capacity_error_is_trivial_subclass(self):
+        """场景：类型层级。预期：ContextCapacityError 是 ModelslimError 子类（TrivialError 段）。"""
+        from msmodelslim.utils.exception import ContextCapacityError, MisbehaviorError, TrivialError
+
+        self.assertTrue(issubclass(ContextCapacityError, TrivialError))
+        self.assertFalse(issubclass(ContextCapacityError, MisbehaviorError))
+
+
 if __name__ == "__main__":
     unittest.main()
