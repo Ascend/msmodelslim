@@ -267,7 +267,7 @@ msmodelslim quant \
 - `--model_path`：原始浮点模型权重目录路径。
 - `--save_path`：量化权重保存目录路径。
 - `--model_type`：模型类型，固定为 `DeepSeek-V4-Pro`。
-- `--quant_type`：量化策略类型，`w4a8` 表示权重 INT4 + 激活 INT8。
+- `--config`：量化策略配置文件。
 - `--device`：指定量化使用的 NPU 设备，W4A8 量化算法较复杂，单卡量化耗时较长，建议使用 8 卡（`npu --device_id 0 1 2 3 4 5 6 7`）进行多卡量化以缩短耗时。
 - `--trust_remote_code`：信任自定义模型代码（请确保代码来源可靠）。
 

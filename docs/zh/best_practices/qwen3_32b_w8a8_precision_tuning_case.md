@@ -92,7 +92,7 @@ msmodelslim quant \
 
    a. **Iterative Smooth（非对称/alpha:0.5）**：优先尝试非对称方案，非对称仅支持 `norm-linear` 子图。详见《[Iterative Smooth 算法](../knowledge_base/quantization_algorithms/iterative_smooth/usage_iterative_smooth.md)》。
 
-   b. **Iterative Smooth（对称/alpha:0.5）**：切换为对称方案，使用默认 alpha 值 0.5。详见《[Iterative Smooth 算法](../knowledge_base/quantization_algorithms/iterative_smooth/usage_iterative_smooth.md)》。——评测后若精度不达标，调整 alpha。
+   b. **Iterative Smooth（对称/alpha:0.5）**：切换为对称方案，使用 alpha 值 0.5。详见《[Iterative Smooth 算法](../knowledge_base/quantization_algorithms/iterative_smooth/usage_iterative_smooth.md)》。——评测后若精度不达标，调整 alpha。
 
    c. **Iterative Smooth（对称/alpha:0.9）**：保持对称方案，将 alpha 调大至 0.9。详见《[Iterative Smooth 算法](../knowledge_base/quantization_algorithms/iterative_smooth/usage_iterative_smooth.md)》。——评测后若精度仍不达标，换其他离群值抑制算法。
 
@@ -173,7 +173,7 @@ msmodelslim quant \
    - **JSONL格式**：参考校准集文件[`msmodelslim/lab_calib/mix_calib.jsonl`](../../../lab_calib/mix_calib.jsonl)，将文本放在`"inputs_pretokenized"`字段后，格式如下：
 
      ```json
-     {"inputs_pretokenized":"What is the correct answer to this question: Two quantum states with energies E1 and E2 have a lifetime of 10^-9 sec and 10^-8 sec, respectively. We want to clearly distinguish these two energy levels. Which one of the following options could be their energy difference so that they can be clearly resolved?\n\nChoices:\n(A)10^-11 eV\n(B)10^-8 eV\n\n(C)10^-9 eV\n(D)10^-4 eV\nFormat your response as follows: \"The correct answer is (insert answer here)\""}
+     {"inputs_pretokenized":"What is the correct answer to this question: Two quantum states with energies E1 and E2 have a lifetime of 10^-9 sec and 10^-8 sec, respectively. We want to clearly distinguish these two energy levels. Which one of the following options could be their energy difference so that they can be clearly resolved?\n\nChoices:\n(A)10^-11 eV\n(B)10^-8 eV\n(C)10^-9 eV\n(D)10^-4 eV\nFormat your response as follows: \"The correct answer is (insert answer here)\""}
      ```
 
    - **JSON格式**：参考[`msmodelslim/lab_calib/qwen3_cot_w4a4.json`](../../../lab_calib/qwen3_cot_w4a4.json)，直接将文本加入字符串列表中即可。
