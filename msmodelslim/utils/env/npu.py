@@ -21,28 +21,38 @@ NPU memory helpers. Detection failures are reported, never raised.
 
 from __future__ import annotations
 
-from numbers import Integral
+import subprocess  # nosec B404
+import sys
 from typing import Tuple
+
+# 查询在短命子进程内执行：torch_npu 的 mem_get_info 会初始化该卡 device context，
+# 直接在本进程调用会让父进程（如量化预检）占住目标卡；子进程查完即退出即可释放。
+# 结果以唯一前缀输出，父进程按前缀定位解析，避免被 torch_npu 初始化日志污染。
+_MEM_MARK = "NPU_MEM"
+_QUERY = "import sys,torch_npu;f,t=torch_npu.npu.mem_get_info(int(sys.argv[1]));print('NPU_MEM', int(f), int(t))"
 
 
 def get_npu_memory(index: int) -> Tuple[int, int]:
-    """Return ``(free, total)`` bytes through torch_npu, or ``(-1, -1)`` on failure."""
+    """Return ``(free, total)`` bytes via a short-lived subprocess, or ``(-1, -1)`` on failure."""
     if isinstance(index, bool) or not isinstance(index, int) or index < 0:
         return -1, -1
     try:
-        import torch_npu
-
-        free, total = torch_npu.npu.mem_get_info(index)
-        if (
-            isinstance(free, bool)
-            or isinstance(total, bool)
-            or not isinstance(free, Integral)
-            or not isinstance(total, Integral)
-        ):
+        proc = subprocess.run(  # nosec B603
+            [sys.executable, "-c", _QUERY, str(index)],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=60,
+        )
+        if proc.returncode != 0:
             return -1, -1
-        free_bytes, total_bytes = int(free), int(total)
-        if free_bytes < 0 or total_bytes <= 0 or free_bytes > total_bytes:
-            return -1, -1
-        return free_bytes, total_bytes
+        for line in proc.stdout.splitlines():
+            if line.startswith(_MEM_MARK):
+                _, free, total = line.split()
+                free, total = int(free), int(total)
+                if free < 0 or total <= 0 or free > total:
+                    return -1, -1
+                return free, total
+        return -1, -1
     except Exception:
         return -1, -1

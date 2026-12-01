@@ -17,134 +17,148 @@ See the Mulan PSL v2 for more details.
 -------------------------------------------------------------------------
 
 Tests for ``msmodelslim.utils.env.npu``: per-card free/total memory probing.
-"""
 
-import sys
-from types import SimpleNamespace
+The memory query runs in a short-lived subprocess so the parent process
+never initializes (and latches onto) any NPU device, therefore these
+tests mock ``subprocess.run`` rather than injecting a fake ``torch_npu``.
+"""
 
 import pytest
 
-from msmodelslim.utils.env import get_npu_memory
+import msmodelslim.utils.env.npu as env_npu
+
+
+class _FakeResult:
+    def __init__(self, stdout, returncode=0):
+        self.stdout = stdout
+        self.returncode = returncode
 
 
 def test_get_npu_memory_returns_integer_pair(monkeypatch):
-    class FakeNpu:
-        @staticmethod
-        def mem_get_info(index):
-            assert index == 2
-            return 100, 200
+    def fake_run(cmd, **kwargs):
+        assert cmd[1] == "-c"
+        assert cmd[2] == env_npu._QUERY
+        assert cmd[3] == "2"
+        return _FakeResult("NPU_MEM 100 200\n")
 
-    monkeypatch.setitem(sys.modules, "torch_npu", SimpleNamespace(npu=FakeNpu()))
+    monkeypatch.setattr(env_npu.subprocess, "run", fake_run)
 
-    free, total = get_npu_memory(2)
+    free, total = env_npu.get_npu_memory(2)
 
     assert (free, total) == (100, 200)
     assert isinstance(free, int)
     assert isinstance(total, int)
 
 
-@pytest.mark.parametrize("memory_info", [(0, 200), (200, 200)])
-def test_get_npu_memory_accepts_boundary_values(monkeypatch, memory_info):
-    class FakeNpu:
-        @staticmethod
-        def mem_get_info(index):
-            assert index == 0
-            return memory_info
+@pytest.mark.parametrize("stdout", ["NPU_MEM 0 200\n", "NPU_MEM 200 200\n"])
+def test_get_npu_memory_accepts_boundary_values(monkeypatch, stdout):
+    def fake_run(cmd, **kwargs):
+        assert cmd[3] == "0"
+        return _FakeResult(stdout)
 
-    monkeypatch.setitem(sys.modules, "torch_npu", SimpleNamespace(npu=FakeNpu()))
+    monkeypatch.setattr(env_npu.subprocess, "run", fake_run)
 
-    result = get_npu_memory(0)
+    result = env_npu.get_npu_memory(0)
 
-    assert result == memory_info
+    assert result == tuple(int(value) for value in stdout.split()[1:])
+    assert all(isinstance(value, int) for value in result)
+
+
+def test_get_npu_memory_is_robust_to_log_noise_on_stdout(monkeypatch):
+    def fake_run(cmd, **kwargs):
+        return _FakeResult("some torch_npu init log\nNPU_MEM 100 200\nmore noise\n")
+
+    monkeypatch.setattr(env_npu.subprocess, "run", fake_run)
+
+    result = env_npu.get_npu_memory(0)
+
+    assert result == (100, 200)
+
+
+def test_get_npu_memory_rejects_non_zero_returncode(monkeypatch):
+    def fake_run(cmd, **kwargs):
+        return _FakeResult("NPU_MEM 100 200\n", returncode=1)
+
+    monkeypatch.setattr(env_npu.subprocess, "run", fake_run)
+
+    result = env_npu.get_npu_memory(0)
+
+    assert result == (-1, -1)
     assert all(isinstance(value, int) for value in result)
 
 
 @pytest.mark.parametrize("invalid_index", [None, -1, True, False, "0", 1.5])
 def test_get_npu_memory_returns_minus_one_for_invalid_index(monkeypatch, invalid_index):
-    class UnexpectedNpu:
-        @staticmethod
-        def mem_get_info(_index):
-            pytest.fail("memory query should not run for an invalid index")
+    def unexpected_run(*args, **kwargs):
+        pytest.fail("subprocess should not run for an invalid index")
 
-    monkeypatch.setitem(sys.modules, "torch_npu", SimpleNamespace(npu=UnexpectedNpu()))
+    monkeypatch.setattr(env_npu.subprocess, "run", unexpected_run)
 
-    result = get_npu_memory(invalid_index)
+    result = env_npu.get_npu_memory(invalid_index)
 
     assert result == (-1, -1)
     assert all(isinstance(value, int) for value in result)
 
 
 def test_get_npu_memory_returns_minus_one_when_dependency_missing(monkeypatch):
-    monkeypatch.setitem(sys.modules, "torch_npu", None)
+    # The child process cannot import torch_npu, so it emits no result line.
+    def fake_run(cmd, **kwargs):
+        return _FakeResult("")
 
-    result = get_npu_memory(0)
+    monkeypatch.setattr(env_npu.subprocess, "run", fake_run)
+
+    result = env_npu.get_npu_memory(0)
 
     assert result == (-1, -1)
     assert all(isinstance(value, int) for value in result)
 
 
 def test_get_npu_memory_returns_minus_one_when_query_fails(monkeypatch):
-    class FakeNpu:
-        @staticmethod
-        def mem_get_info(_index):
-            raise RuntimeError("NPU query failed")
+    def fake_run(*args, **kwargs):
+        raise RuntimeError("NPU query failed")
 
-    monkeypatch.setitem(sys.modules, "torch_npu", SimpleNamespace(npu=FakeNpu()))
+    monkeypatch.setattr(env_npu.subprocess, "run", fake_run)
 
-    result = get_npu_memory(0)
+    result = env_npu.get_npu_memory(0)
 
     assert result == (-1, -1)
     assert all(isinstance(value, int) for value in result)
 
 
 def test_get_npu_memory_returns_minus_one_when_conversion_fails(monkeypatch):
-    class BadInteger:
-        def __int__(self):
-            raise ValueError("cannot convert to int")
+    def fake_run(*args, **kwargs):
+        return _FakeResult("NPU_MEM not-a-number not-a-number\n")
 
-    class FakeNpu:
-        @staticmethod
-        def mem_get_info(_index):
-            return BadInteger(), BadInteger()
+    monkeypatch.setattr(env_npu.subprocess, "run", fake_run)
 
-    monkeypatch.setitem(sys.modules, "torch_npu", SimpleNamespace(npu=FakeNpu()))
-
-    result = get_npu_memory(0)
+    result = env_npu.get_npu_memory(0)
 
     assert result == (-1, -1)
     assert all(isinstance(value, int) for value in result)
 
 
 @pytest.mark.parametrize(
-    "memory_info",
+    "stdout",
     [
-        None,
-        100,
-        (100,),
-        (100, 200, 300),
-        (-1, 200),
-        (100, 0),
-        (100, -1),
-        (201, 200),
-        (True, 200),
-        (100, True),
-        (float("nan"), 200),
-        (100, float("inf")),
-        (100.0, 200.0),
-        (None, 200),
-        (100, None),
-        [],
+        "NPU_MEM -1 200\n",
+        "NPU_MEM 100 0\n",
+        "NPU_MEM 100 -1\n",
+        "NPU_MEM 201 200\n",
+        "NPU_MEM 100\n",
+        "NPU_MEM 100 200 300\n",
+        "NPU_MEM 100.5 200\n",
+        "NPU_MEM True 200\n",
+        "no-result-line-at-all\n",
+        "",
     ],
 )
-def test_get_npu_memory_returns_integer_failure_pair_for_invalid_backend_result(monkeypatch, memory_info):
-    class FakeNpu:
-        @staticmethod
-        def mem_get_info(_index):
-            return memory_info
+def test_get_npu_memory_returns_minus_one_for_invalid_backend_output(monkeypatch, stdout):
+    def fake_run(*args, **kwargs):
+        return _FakeResult(stdout)
 
-    monkeypatch.setitem(sys.modules, "torch_npu", SimpleNamespace(npu=FakeNpu()))
+    monkeypatch.setattr(env_npu.subprocess, "run", fake_run)
 
-    result = get_npu_memory(0)
+    result = env_npu.get_npu_memory(0)
 
     assert result == (-1, -1)
     assert all(isinstance(value, int) for value in result)

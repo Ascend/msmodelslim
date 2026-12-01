@@ -176,7 +176,10 @@ class ModelslimV1QuantService(IQuantService):
 
         # torch_npu 首次运行期调用会 _lazy_init() 默认设备(NPU:0)，
         # seed_all 内部的 manual_seed_all 就是这条调用，先绑到目标卡。
-        if device == DeviceType.NPU and device_indices:
+        # 仅单设备时需要父进程绑定目标卡（避免惰性初始化落到默认 0 卡）；
+        # 多卡 DP 时父进程不碰卡（各 rank 自行绑定），若在此 set_device 会让
+        # 父进程额外占住 device_indices[0] 一张卡。
+        if device == DeviceType.NPU and device_indices and len(device_indices) == 1:
             torch.npu.set_device(f"npu:{device_indices[0]}")
 
         common_seed = 42
