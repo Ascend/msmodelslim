@@ -22,6 +22,7 @@ See the Mulan PSL v2 for more details.
 # pylint: disable=too-many-lines
 
 import argparse
+import os
 import datetime
 import shutil
 import subprocess  # nosec B404
@@ -1196,6 +1197,12 @@ def main():
 
     # Resolve the effective log level based on the unified log switches.
     _apply_log_level(args)
+
+    if getattr(args, "device", None) == DeviceType.CPU.value:
+        import torch
+
+        threads = int(os.environ.setdefault("OMP_NUM_THREADS", "32").split(",", 1)[0])
+        torch.set_num_threads(threads)
 
     if args.command == 'quant':
         from msmodelslim.cli.naive_quantization.__main__ import main as quant_main

@@ -46,3 +46,22 @@ pkill python
 ### 1.4 关联文档
 
 量化所需的硬件与资源要求请参见《[安装指南](../install_guide/install_guide.md)》。
+
+## 2. CPU 敏感层分析或量化为什么会卡住，并出现 OpenBLAS 线程告警？
+
+### 2.1 现象
+
+CPU 敏感层分析长时间停在 `model.layers.0` 附近，或 CPU 量化出现卡住、退出码 139、`Segmentation fault`，日志可能同时出现 OpenBLAS 的 `precompiled NUM_THREADS exceeded` 告警。
+
+### 2.2 原因
+
+PyTorch/OpenMP 的线程池会复用，默认可能按进程可见 CPU 数扩张。线程过多时会增加上下文切换和内存开销，并放大底层算子的并发风险。
+
+### 2.3 处理方法
+
+CLI 显式指定 `--device cpu` 时，msModelSlim 会在参数解析后、模型执行前设置 `OMP_NUM_THREADS`（未设置时默认为 32），并同步调用 `torch.set_num_threads()`：
+
+- 未设置时默认使用 32。
+- 已设置时完全保留用户值，例如 `OMP_NUM_THREADS=1024` 不会被改写。
+- NPU 命令和普通 `import msmodelslim` 不修改该变量。
+- 通过 Python API 调用时，请在启动解释器前自行设置 `OMP_NUM_THREADS`。
