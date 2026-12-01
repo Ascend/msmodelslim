@@ -20,12 +20,12 @@ set -euo pipefail
 
 ##############################################################################
 # @Description  一键执行测试用例（纯功能精简版）
-# @Core Logic   核心流程：必要环境检查 → 前置依赖安装 → 调用Python执行测试
+# @Core Logic   核心流程：必要环境检查 → 前置依赖安装 → 创建隔离输出目录 → 调用Python执行测试
 # @Usage        ./run_st.sh [Python脚本参数]
 #               示例：./run_st.sh -d ./cases -m module1 （指定用例目录和模块）
 # @Required Env 必须提前设置的环境变量（无默认值，缺失则报错）
 #               1. MODEL_RESOURCE_PATH：模型资源文件存放路径
-#               2. OUTPUT_RESOURCE_PATH：测试结果输出路径
+#               2. OUTPUT_RESOURCE_PATH：测试结果输出根路径（脚本会创建本次执行的独立子目录）
 # @Exit Codes   0：所有测试用例执行成功
 #               1：脚本初始化/依赖检查/安装失败，或Python测试执行失败
 ##############################################################################
@@ -41,6 +41,7 @@ declare -r NC='\033[0m'                                                         
 declare -r SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" &>/dev/null && pwd) # 当前脚本所在绝对路径
 declare -r CORE_PY_SCRIPT="${SCRIPT_DIR}/run_st.py"                             # 测试执行核心Python脚本
 declare -r PRE_INSTALL_SCRIPT="${SCRIPT_DIR}/../install.sh"                     # 前置依赖安装脚本
+declare -r STALE_OUTPUT_AGE_MINUTES=1440                                       # 残留输出目录保留时长（分钟）
 
 # ============================== 工具函数（模块化，便于复用和维护） ==============================
 ##############################################################################
@@ -110,6 +111,39 @@ check_file_exists() {
   fi
 }
 
+##############################################################################
+# @Function     cleanup_output
+# @Description  删除本次测试执行创建的独立输出子目录
+# @Exit         0：清理成功或路径不满足安全条件；非0：删除失败
+##############################################################################
+cleanup_output() {
+  if [[ -n "${OUTPUT_RESOURCE_ROOT:-}" && -n "${OUTPUT_RESOURCE_PATH:-}" && "${OUTPUT_RESOURCE_PATH}" == "${OUTPUT_RESOURCE_ROOT}/"* ]]; then
+    rm -rf -- "${OUTPUT_RESOURCE_PATH}"
+  else
+    echo "Refusing to remove unexpected output path: ${OUTPUT_RESOURCE_PATH:-}" >&2
+  fi
+}
+
+##############################################################################
+# @Function     cleanup_stale_outputs
+# @Description  清理异常终止遗留的超期输出子目录，避免持久化目录无限增长
+# @Parameters   $1: 输出根目录
+# @Exit         0：清理成功；非0：查找或删除失败
+##############################################################################
+cleanup_stale_outputs() {
+  local output_root="$1"
+
+  echo -e "${YELLOW}▶ 检查超过 ${STALE_OUTPUT_AGE_MINUTES} 分钟的残留输出目录...${NC}"
+  find "${output_root}" \
+    -mindepth 1 -maxdepth 1 \
+    -type d \
+    -regextype posix-extended \
+    -regex '.*/[0-9]{8}_[0-9]{6}_[0-9]{9}\.[A-Za-z0-9]{10}' \
+    -mmin "+${STALE_OUTPUT_AGE_MINUTES}" \
+    -print \
+    -exec rm -rf -- {} \;
+}
+
 # ============================== 核心执行流程 ==============================
 # ------------------------------------------------------------------------------
 # 步骤1：初始化检查（必要环境变量 + 核心命令）
@@ -118,7 +152,12 @@ check_file_exists() {
 echo -e "${YELLOW}\n================================ 步骤1/3：初始化环境检查 ================================${NC}"
 # 检查必须的环境变量（模型路径 + 输出路径）
 check_required_env "MODEL_RESOURCE_PATH" "模型资源文件存放路径"
-check_required_env "OUTPUT_RESOURCE_PATH" "测试结果输出路径"
+check_required_env "OUTPUT_RESOURCE_PATH" "测试结果输出根路径"
+
+# 初始化输出根目录，并清理异常终止遗留下来的超期子目录
+OUTPUT_RESOURCE_ROOT="${OUTPUT_RESOURCE_PATH}"
+mkdir -p -- "${OUTPUT_RESOURCE_ROOT}"
+cleanup_stale_outputs "${OUTPUT_RESOURCE_ROOT}"
 
 # 检查必须的执行工具（确保Shell、Python、权限工具可用）
 echo -e "\n${YELLOW}▶ 检查核心执行工具...${NC}"
@@ -189,6 +228,13 @@ fi
 echo -e "${YELLOW}\n================================ 步骤3/3：执行测试用例 ================================${NC}"
 # 检查Python核心脚本是否存在
 check_file_exists "${CORE_PY_SCRIPT}" "Python测试执行脚本"
+
+# 为本次执行创建独立输出目录，确保并发CI不会相互干扰
+RUN_TIMESTAMP=$(date +%Y%m%d_%H%M%S_%N)
+OUTPUT_RESOURCE_PATH=$(mktemp -d -- "${OUTPUT_RESOURCE_ROOT}/${RUN_TIMESTAMP}.XXXXXXXXXX")
+export OUTPUT_RESOURCE_PATH
+trap cleanup_output EXIT
+echo -e "${YELLOW}▶ 本次测试输出目录：${OUTPUT_RESOURCE_PATH}${NC}"
 
 # 打印执行命令（方便用户排查参数传递问题）
 echo -e "${YELLOW}▶ 执行命令：python3 ${CORE_PY_SCRIPT} $@${NC}\n"
