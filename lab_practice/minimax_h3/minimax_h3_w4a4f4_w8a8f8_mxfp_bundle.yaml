@@ -1,0 +1,273 @@
+apiversion: multimodal_sd_modelslim_v1
+metadata:
+  config_id: minimax_h3_w4a4f4_w8a8f8_mxfp_bundle
+  score: 90
+  label:
+    w_bit: 4
+    a_bit: 4
+    is_sparse: false
+    kv_cache: false
+    fa_quant: true
+    fa_bit: 8
+spec:
+  runner: layer_wise
+  prior: []
+  process: []
+  per_expert:
+    fl2va:
+    - type: linear_quant
+      include:
+      - transformer_blocks.0.*
+      - transformer_blocks.1.*
+      - transformer_blocks.2.*
+      - transformer_blocks.3.*
+      - transformer_blocks.4.*
+      - transformer_blocks.30.*
+      - transformer_blocks.33.*
+      - transformer_blocks.34.*
+      - transformer_blocks.35.*
+      - transformer_blocks.36.*
+      - transformer_blocks.43.*
+      - transformer_blocks.44.*
+      - transformer_blocks.45.*
+      - transformer_blocks.47.*
+      - transformer_blocks.48.*
+      - transformer_blocks.49.*
+      exclude:
+      - '*.adaln_proj.linear'
+      qconfig:
+        act:
+          dtype: mxfp8
+          method: minmax
+          scope: per_block
+          symmetric: true
+        weight:
+          dtype: mxfp8
+          method: minmax
+          scope: per_block
+          symmetric: true
+    - type: linear_quant
+      include:
+      - transformer_blocks.*
+      exclude:
+      - transformer_blocks.0.*
+      - transformer_blocks.1.*
+      - transformer_blocks.2.*
+      - transformer_blocks.3.*
+      - transformer_blocks.4.*
+      - transformer_blocks.30.*
+      - transformer_blocks.33.*
+      - transformer_blocks.34.*
+      - transformer_blocks.35.*
+      - transformer_blocks.36.*
+      - transformer_blocks.43.*
+      - transformer_blocks.44.*
+      - transformer_blocks.45.*
+      - transformer_blocks.47.*
+      - transformer_blocks.48.*
+      - transformer_blocks.49.*
+      - '*.adaln_proj.linear'
+      qconfig:
+        act:
+          dtype: mxfp4
+          method: minmax
+          scope: per_block
+          symmetric: true
+        weight:
+          dtype: mxfp4
+          method: ceil_x
+          scope: per_block
+          symmetric: true
+          ext:
+            enable_search: true
+    ref2va:
+    - type: linear_quant
+      include:
+      - transformer_blocks.0.*
+      - transformer_blocks.1.*
+      - transformer_blocks.2.*
+      - transformer_blocks.3.*
+      - transformer_blocks.4.*
+      - transformer_blocks.30.*
+      - transformer_blocks.33.*
+      - transformer_blocks.34.*
+      - transformer_blocks.35.*
+      - transformer_blocks.36.*
+      - transformer_blocks.43.*
+      - transformer_blocks.44.*
+      - transformer_blocks.45.*
+      - transformer_blocks.47.*
+      - transformer_blocks.48.*
+      - transformer_blocks.49.*
+      exclude:
+      - '*.adaln_proj.linear'
+      qconfig:
+        act:
+          dtype: mxfp8
+          method: minmax
+          scope: per_block
+          symmetric: true
+        weight:
+          dtype: mxfp8
+          method: minmax
+          scope: per_block
+          symmetric: true
+    - type: linear_quant
+      include:
+      - transformer_blocks.*
+      exclude:
+      - transformer_blocks.0.*
+      - transformer_blocks.1.*
+      - transformer_blocks.2.*
+      - transformer_blocks.3.*
+      - transformer_blocks.4.*
+      - transformer_blocks.30.*
+      - transformer_blocks.33.*
+      - transformer_blocks.34.*
+      - transformer_blocks.35.*
+      - transformer_blocks.36.*
+      - transformer_blocks.43.*
+      - transformer_blocks.44.*
+      - transformer_blocks.45.*
+      - transformer_blocks.47.*
+      - transformer_blocks.48.*
+      - transformer_blocks.49.*
+      - '*.adaln_proj.linear'
+      qconfig:
+        act:
+          dtype: mxfp4
+          method: minmax
+          scope: per_block
+          symmetric: true
+        weight:
+          dtype: mxfp4
+          method: ceil_x
+          scope: per_block
+          symmetric: true
+          ext:
+            enable_search: true
+    video_vae:
+    - type: quarot
+      online: false
+      block_size: 64
+      down_proj_online_layers: []
+      max_tp_size: 4
+      export_extra_info: true
+    - type: flex_smooth_quant
+      enable_subgraph_type:
+      - norm-linear
+      include:
+      - decoder.transformer_blocks.*
+      exclude: null
+    - type: linear_quant
+      include:
+      - decoder.transformer_blocks.0.*
+      - decoder.transformer_blocks.1.*
+      - decoder.transformer_blocks.2.*
+      - decoder.transformer_blocks.3.*
+      - decoder.transformer_blocks.4.*
+      - decoder.transformer_blocks.5.*
+      qconfig:
+        act:
+          dtype: mxfp8
+          method: minmax
+          scope: per_block
+          symmetric: true
+        weight:
+          dtype: mxfp8
+          method: mse_round
+          scope: per_block
+          symmetric: true
+    - type: linear_quant
+      include:
+      - decoder.transformer_blocks.6.*
+      - decoder.transformer_blocks.7.*
+      - decoder.transformer_blocks.8.*
+      - decoder.transformer_blocks.9.*
+      - decoder.transformer_blocks.10.*
+      - decoder.transformer_blocks.11.*
+      - decoder.transformer_blocks.12.*
+      - decoder.transformer_blocks.13.*
+      - decoder.transformer_blocks.14.*
+      - decoder.transformer_blocks.15.*
+      - decoder.transformer_blocks.16.*
+      - decoder.transformer_blocks.17.*
+      - decoder.transformer_blocks.18.*
+      - decoder.transformer_blocks.19.*
+      - decoder.transformer_blocks.20.*
+      - decoder.transformer_blocks.21.*
+      - decoder.transformer_blocks.22.*
+      - decoder.transformer_blocks.23.*
+      - decoder.transformer_blocks.24.*
+      - decoder.transformer_blocks.25.*
+      - decoder.transformer_blocks.26.*
+      - decoder.transformer_blocks.27.*
+      - decoder.transformer_blocks.28.*
+      - decoder.transformer_blocks.29.*
+      - decoder.transformer_blocks.30.*
+      - decoder.transformer_blocks.31.*
+      - decoder.transformer_blocks.32.*
+      - decoder.transformer_blocks.33.*
+      - decoder.transformer_blocks.34.*
+      - decoder.transformer_blocks.35.*
+      qconfig:
+        act:
+          dtype: mxfp4
+          method: minmax
+          scope: per_block
+          symmetric: true
+        weight:
+          dtype: mxfp4
+          method: ceil_x
+          scope: per_block
+          symmetric: true
+          ext:
+            enable_search: true
+    - type: fa3_quant
+      include:
+      - decoder.transformer_blocks.*.attn
+      qconfig:
+        dtype: fp8_e4m3
+        method: minmax
+        scope: per_token
+        symmetric: true
+    audio_vae:
+    - type: linear_quant
+      include:
+      - '*'
+      qconfig:
+        act:
+          dtype: mxfp4
+          method: minmax
+          scope: per_block
+          symmetric: true
+        weight:
+          dtype: mxfp4
+          method: ceil_x
+          scope: per_block
+          symmetric: true
+          ext:
+            enable_search: true
+    - type: fa3_quant
+      include:
+      - pre_block.attn
+      qconfig:
+        dtype: fp8_e4m3
+        method: minmax
+        scope: per_token
+        symmetric: true
+  save:
+  - type: ascendv1_saver
+    part_file_size: 4
+  dataset: minimax_h3/index.jsonl
+  model_adapter:
+    calibration:
+      height: 256
+      width: 256
+      num_frames: 22
+      max_prompt_chars: 256
+      vae_input_mode: reference
+  multimodal_sd_config:
+    dump_config:
+      enable_dump: false
+    inference_config: {}

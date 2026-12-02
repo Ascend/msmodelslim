@@ -159,6 +159,11 @@ class MultimodalSDServiceConfig(BaseModel):
         default='mix_calib.jsonl',
         description="校准数据集名称（`lab_calib` 下的文件名）或数据集路径。",
     )
+
+    model_adapter: Dict[str, Any] = Field(
+        default_factory=dict, description="由模型适配器的Loader校验并交给适配器的控制参数"
+    )
+
     # 支持直接传入字典作为配置，或使用 MultimodalSDConfig 实例
     multimodal_sd_config: Union[Dict[str, Any], MultimodalSDConfig] = Field(
         default_factory=lambda: MultimodalSDConfig().model_dump(),
