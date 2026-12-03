@@ -1,0 +1,89 @@
+apiversion: modelslim_v1
+metadata:
+  config_id: glm_5_next_w4a8
+  score: 90.0
+  verified_tags:
+    GLM-5.3-Flash:
+      - - vLLM-Ascend
+        - Atlas_A3_Inference
+  label:
+    w_bit: 4
+    a_bit: 8
+    is_sparse: False
+    kv_cache: False
+
+
+spec:
+  runner: auto
+  prior: []
+  process:
+
+  - type: quarot
+    online: false
+    block_size: -1
+    down_proj_online_layers: []
+    max_tp_size: 4
+    export_extra_info: True
+
+  - type: flex_smooth_quant
+    enable_subgraph_type:
+      - norm-linear
+    include:
+      - '*'
+
+  - type: linear_quant
+    qconfig:
+      act:
+        scope: per_token
+        dtype: int8
+        symmetric: True
+        method: minmax
+      weight:
+        scope: per_channel
+        dtype: int8
+        symmetric: True
+        method: minmax
+    include:
+      - '*mlp*'
+    exclude:
+      - '*mlp.gate'
+      - '*mlp.experts*'
+      - '*shared_experts*'
+
+  - type: linear_quant
+    qconfig:
+      act:
+        dtype: int8
+        scope: per_token
+        symmetric: true
+        method: minmax
+      weight:
+        dtype: int4
+        scope: per_channel
+        symmetric: true
+        method: ssz
+    include:
+      - '*language_model.layers*.mlp.experts*'
+    exclude:
+      - '*shared_experts*'
+
+  - type: linear_quant
+    qconfig:
+      act:
+        dtype: int8
+        scope: per_token
+        symmetric: true
+        method: minmax
+      weight:
+        dtype: int8
+        scope: per_channel
+        symmetric: true
+        method: minmax
+    include:
+      - '*language_model.layers*.mlp.shared_experts*'
+    exclude: []
+
+  save:
+  - type: ascendv1_saver
+    part_file_size: 4
+  dataset: mix_calib.jsonl
