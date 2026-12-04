@@ -202,6 +202,7 @@ export SAVE_PATH=/path/to/output/wan22_w4a4f4                # 量化权重导�
 export EVAL_DATA_PATH=/path/to/eval/final_mini_dataset_0_01  # 评测数据集路径，具体可见下方步骤 5
 export OUTPUT_DIR=/path/to/output/wan22_verification         # 推理结果输出目录
 export PYTHONPATH=/path/to/Wan2.2:$PYTHONPATH                # 推理仓库路径
+export YAML_PATH=/path/to/lab_practice/wan2_2/wan2_2_w4a4f4_mxfp_t2v.yaml   # 量化配置文件路径，具体可见步骤 2
 
 # 核对环境版本（必须在验证环境实际执行）
 npu-smi info

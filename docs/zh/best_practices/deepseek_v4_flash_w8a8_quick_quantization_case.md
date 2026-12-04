@@ -278,7 +278,7 @@ msmodelslim quant \
 
    评测量化模型时，应使用与论文或模型卡片基线一致的 AISBench 数据集、服务参数、生成参数和后处理流程，记录选定的精度基线分数，并使用 `${SAVE_PATH}` 量化模型获得量化结果分数。本案例不要求额外测试浮点模型。
 
-   创建模型配置文件 `vllm_api_general_chat.py`：
+   修改 AISBench 内置的模型配置文件 `ais_bench/benchmark/configs/models/vllm_api/vllm_api_general_chat.py`：
 
    ```python
    from ais_bench.benchmark.models import VLLMCustomAPIChat

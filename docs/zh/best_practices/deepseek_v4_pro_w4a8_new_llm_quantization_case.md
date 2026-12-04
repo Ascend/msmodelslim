@@ -336,6 +336,13 @@ DeepSeek-V4-Pro 已在 `model.py` 中设置 `USE_DP_MODE=True`，并在 `model_a
    DeepSeek-V4-Pro 模型较大，这里官方示例是多节点部署。以下为Atlas 800I A3产品节点 0 的拉起命令，具体命令可以参考对应的官方文档：
 
    ```bash
+   # 变量按实际环境替换
+   # nic_name 为当前节点上持有 local_ip 的网卡名
+   nic_name="xxx"
+   local_ip="xxx"
+
+   # node0_ip 在所有节点上都必须填写为节点 0 的 local_ip
+   node0_ip="xxxx"
    export QUANT_HOST=${QUANT_HOST:-localhost}
    export QUANT_PORT=${QUANT_PORT:-8900}
    export HCCL_OP_EXPANSION_MODE="AIV"
@@ -439,14 +446,14 @@ models = [
         type=VLLMCustomAPIChat,
         abbr="vllm-api-general-chat",
         path="",
-        model=os.environ["SERVE_MODEL"],
+        model="dsv4-pro",
         stream=False,
         request_rate=0,
         use_timestamp=False,
         retry=2,
         api_key="",
-        host_ip=os.environ.get("SERVE_HOST", "localhost"),
-        host_port=int(os.environ["SERVE_PORT"]),
+        host_ip=os.environ.get("QUANT_HOST", "localhost"),
+        host_port=int(os.environ.get("QUANT_PORT", "8900")),
         url="",
         max_out_len=65536,
         batch_size=16,
