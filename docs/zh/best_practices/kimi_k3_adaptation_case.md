@@ -96,7 +96,7 @@
 
 2. 局部调整量化策略。
 
-   共享专家（`shared_experts.{up,down,gate}_proj`）原生为 BF16，经验上对共享专家做 W8A8 动态量化精度可控，因而为提升量化后的性能，共享专家增加 W8A8 动态量化。
+   共享专家（`shared_experts.{up,down,gate}_proj`）原生为 BF16，经验上对共享专家做 W4A8 动态量化精度可控，因而为提升量化后的性能，共享专家增加 W4A8 动态量化。
 
    `routed_expert_up_proj` / `routed_expert_down_proj`原生也为 BF16，但由于这两层权重的 shape 较大，为取得显存收益，对这两层也增加 W8A8 动态量化。
 
