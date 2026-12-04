@@ -573,13 +573,16 @@ class AscendV1Saver(AutoSaverProcessor):
         for name, param in module.named_parameters(recurse=False, prefix=prefix):
             self.write_tensor(name, "W16A16S", param)
 
-    def _save_activation_per_head(self, prefix: str, module: qir.FakeQuantActivationPerHead, offset_dtype: torch.dtype):
+    def _save_activation_per_head(
+        self, prefix: str, module: qir.FakeQuantActivationPerHead, offset_dtype: Optional[torch.dtype]
+    ):
+        """保存 per-head 静态激活量化参数，offset_dtype 为 None 时跳过 offset。"""
         scale = module.input_scale.to(torch.float32).unsqueeze(-1)
         if scale.dim() == 1:
             scale = scale.unsqueeze(-1)
-        offset = torch.zeros_like(scale, dtype=offset_dtype)
         self.write_tensor(prefix + ".scale", "FAQuant", scale)
-        self.write_tensor(prefix + ".offset", "FAQuant", offset)
+        if offset_dtype is not None:
+            self.write_tensor(prefix + ".offset", "FAQuant", torch.zeros_like(scale, dtype=offset_dtype))
         self.update_fa_quant_type(prefix, module)
         self.update_global_fa_quant_type('FAKQuant')
 
@@ -592,12 +595,11 @@ class AscendV1Saver(AutoSaverProcessor):
         self._save_activation_per_head(prefix, module, torch.float32)
 
     def on_hif8_activation_per_head(self, prefix: str, module: qir.HIF8FakeQuantActivationPerHead):
-        self._save_activation_per_head(prefix, module, torch.float32)
+        self._save_activation_per_head(prefix, module, None)
 
     def on_hif8_activation_per_tensor(self, prefix: str, module: qir.HIF8FakeQuantActivationPerTensor):
         scale = module.input_scale.to(torch.float32).reshape(1)
         self.write_tensor(prefix + ".scale", "FAQuant", scale)
-        self.write_tensor(prefix + ".offset", "FAQuant", torch.zeros_like(scale))
         self.update_fa_quant_type(prefix, module, scope_tag="PER_TENSOR")
         self.update_global_fa_quant_type('FAKQuant')
 

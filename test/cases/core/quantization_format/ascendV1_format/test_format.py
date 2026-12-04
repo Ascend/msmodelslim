@@ -470,16 +470,17 @@ def test_hif8_export_roundtrip_preserves_scales_and_numerics_when_static(tmp_pat
         expected_type += "_K_INT8_DYNAMIC"
     assert description["attn.quant_type"] == expected_type
     assert description["fa_quant_type"] == "FAKQuant"
-    assert description["attn.fa_q.scale"] == description["attn.fa_q.offset"] == "FAQuant"
+    assert description["attn.fa_q.scale"] == "FAQuant"
+    # HiF8 为对称量化，zero-point 恒为 0，不保存 offset
+    assert "attn.fa_q.offset" not in description
     assert not any(key.startswith("fa3.") for key in description.get("optional", {}))
     scale_shape = (1,) if scheme == hif8_per_tensor_sym else (heads, 1)
     with safe_open(str(export / ASCENDV1_SAFETENSORS_NAME), framework="pt", device="cpu") as tensors:
+        assert "attn.fa_q.offset" not in tensors.keys()
         scale = tensors.get_tensor("attn.fa_q.scale")
-        offset = tensors.get_tensor("attn.fa_q.offset")
-        assert scale.dtype == offset.dtype == torch.float32
-        assert tuple(scale.shape) == tuple(offset.shape) == scale_shape
+        assert scale.dtype == torch.float32
+        assert tuple(scale.shape) == scale_shape
         torch.testing.assert_close(scale.reshape(-1), torch.tensor(scales))
-        assert not offset.any()
     restored = _HiF8ToyModel()
     loader = AscendV1Format(str(export))
     loader.bind_adapter(_FA3Adapter())

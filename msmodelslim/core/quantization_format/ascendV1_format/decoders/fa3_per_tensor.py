@@ -20,7 +20,7 @@ See the Mulan PSL v2 for more details.
 
 AscendV1 FA3 per-tensor static decoder. Inverse of the per-tensor saver handler.
 
-  static per-tensor : {prefix}.scale / .offset tagged FAQuant
+  static per-tensor : {prefix}.scale tagged FAQuant (HiF8 is symmetric; no .offset on disk)
 """
 
 from typing import Optional, Type

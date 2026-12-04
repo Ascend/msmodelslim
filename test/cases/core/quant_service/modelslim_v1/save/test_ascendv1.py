@@ -300,6 +300,53 @@ class TestOnFp8ActivationPerHead:
         assert saver.json_append.get('fa_quant_type') == "FAKQuant"
 
 
+class TestOnHif8ActivationStatic:
+    """HiF8 FA3 静态量化导出：per-head 与 per-tensor 均仅写 .scale、不写 .offset"""
+
+    def test_per_head_writes_only_scale_without_offset_when_called(self):
+        saver = _make_mock_saver()
+        prefix = "model.layers.0.self_attn.fa_k"
+        module = MagicMock(spec=qir.HIF8FakeQuantActivationPerHead)
+        module.input_scale = torch.tensor([8.0, 15.0], dtype=torch.float32)
+        module.x_q_scheme = MagicMock()
+        module.x_q_scheme.dtype = QDType.HiF8
+        module.x_q_scheme.scope = QScope.PER_HEAD
+
+        saver.on_hif8_activation_per_head(prefix, module)
+
+        assert saver.write_tensor.call_count == 1
+        args_scale = saver.write_tensor.call_args_list[0][0]
+        assert args_scale[0] == prefix + ".scale"
+        assert args_scale[1] == "FAQuant"
+        expected_scale = torch.tensor([8.0, 15.0], dtype=torch.float32).unsqueeze(-1)
+        assert args_scale[2].dtype == torch.float32
+        assert torch.equal(args_scale[2], expected_scale)
+        assert not any(c[0][0].endswith(".offset") for c in saver.write_tensor.call_args_list)
+        saver.json_writer.write.assert_called_once_with("model.layers.0.self_attn.quant_type", "K_HIF8")
+        assert saver.json_append.get("fa_quant_type") == "FAKQuant"
+
+    def test_per_tensor_writes_only_scale_without_offset_when_called(self):
+        saver = _make_mock_saver()
+        prefix = "model.layers.0.self_attn.fa_q"
+        module = MagicMock(spec=qir.HIF8FakeQuantActivationPerTensor)
+        module.input_scale = torch.tensor(8.0, dtype=torch.float32)
+        module.x_q_scheme = MagicMock()
+        module.x_q_scheme.dtype = QDType.HiF8
+        module.x_q_scheme.scope = QScope.PER_TENSOR
+
+        saver.on_hif8_activation_per_tensor(prefix, module)
+
+        assert saver.write_tensor.call_count == 1
+        args_scale = saver.write_tensor.call_args_list[0][0]
+        assert args_scale[0] == prefix + ".scale"
+        assert args_scale[1] == "FAQuant"
+        assert args_scale[2].dtype == torch.float32
+        assert torch.equal(args_scale[2], torch.tensor([8.0], dtype=torch.float32))
+        assert not any(c[0][0].endswith(".offset") for c in saver.write_tensor.call_args_list)
+        saver.json_writer.write.assert_called_once_with("model.layers.0.self_attn.quant_type", "Q_HIF8_PER_TENSOR")
+        assert saver.json_append.get("fa_quant_type") == "FAKQuant"
+
+
 class TestOnMxfp8ActivationPerChannel:
     """on_mxfp8_activation_per_channel：FA V 路 MXFP8 per-channel 静态导出"""
 

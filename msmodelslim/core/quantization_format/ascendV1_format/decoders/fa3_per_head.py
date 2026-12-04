@@ -20,9 +20,9 @@ See the Mulan PSL v2 for more details.
 
 AscendV1 FA3 per-head static decoder. Inverse of AscendV1Saver per-head handlers.
 
-  static per-head : {prefix}.scale / .offset tagged FAQuant
-  Handles both INT8 and FP8 static per-head; the scheme is provided by the caller.
-  HiF8 uses the same per-head contract.
+  static per-head : {prefix}.scale (and .offset for INT8/FP8) tagged FAQuant
+  Handles INT8, FP8, and HiF8 static per-head; the scheme is provided by the caller.
+  HiF8 is symmetric and writes no .offset, so only .scale is required here.
 """
 
 from typing import Optional, Type
@@ -49,7 +49,7 @@ _STATIC_ACTION = "Please ensure the export was produced by AscendV1Saver per-hea
 
 
 class Fa3PerHeadDecoder(Fa3IrDecoder):
-    """Decode AscendV1 FA3 per-head static tensors (INT8 + FP8)."""
+    """Decode AscendV1 FA3 per-head static tensors (INT8 / FP8 / HiF8; only .scale is required)."""
 
     _IR_CLS_MAP = {
         int8_per_head_sym: INT8FakeQuantActivationPerHead,
