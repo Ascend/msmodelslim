@@ -19,6 +19,8 @@ See the Mulan PSL v2 for more details.
 -------------------------------------------------------------------------
 """
 
+import json
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import ANY, MagicMock, Mock, patch
@@ -27,6 +29,8 @@ import torch
 from torch import nn
 
 from msmodelslim.core.const import DeviceType
+from msmodelslim.core.quantization_algorithm.quant.fa3 import FA3QuantPlaceHolder
+from msmodelslim.model.glm_5_next.model import DeepseekSparseAttention
 from msmodelslim.model.glm_5_next.model_adapter import (
     Glm5NextModelAdapter,
     _get_full_expert_range,
@@ -46,11 +50,18 @@ class DummyTextConfig:
         self.indexer_types = ["full", "shared"]
         self.num_nextn_predict_layers = 1
         self.n_routed_experts = 4
+        self.num_attention_heads = 4
         self.q_lora_rank = 64
         self.v_head_dim = 64
         self.kv_lora_rank = 64
         self.qk_nope_head_dim = 64
         self.qk_rope_head_dim = 32
+        self.rms_norm_eps = 1e-6
+        self.index_n_heads = 2
+        self.index_head_dim = 16
+        self.index_topk = 4
+        self.index_kpool = 2
+        self.index_kpool_always_select_tail = True
 
 
 class DummyMultimodalConfig:
@@ -118,7 +129,7 @@ class DummyModel(nn.Module):
     def forward(self, input_ids=None, **kwargs):
         hidden_states = self.model.language_model.embed_tokens(input_ids)
         for layer in self.model.language_model.layers:
-            hidden_states = layer(hidden_states)
+            hidden_states = layer(hidden_states, **kwargs)
         return self.lm_head(self.model.language_model.norm(hidden_states))
 
 
@@ -591,6 +602,99 @@ class TestGlm5NextModelAdapter(unittest.TestCase):
         self.assertEqual(list(pair.left_rot.keys()), ["model.language_model.layers.1.self_attn.o_proj"])
         self.assertEqual(list(pair.right_rot.keys()), ["model.language_model.layers.1.self_attn.q_proj"])
         self.assertEqual(list(pre_run.right_rot.keys()), ["model.language_model.embed_tokens"])
+
+    def test_generateModelForward_shouldPassAttentionMask_when_listInputProvided(self):
+        adapter = self.create_adapter()
+        adapter.generate_model_forward.__globals__["dist"] = Mock(is_initialized=lambda: False)
+        adapter.generate_decoder_layer = Mock(return_value=[('model.language_model.layers.0', Mock())])
+        dummy_model = DummyModel(self.dummy_config)
+        ids = torch.randint(0, 1000, (1, 8))
+        mask = torch.ones_like(ids)
+
+        for inputs, expected_mask in (([ids, mask], mask), ([ids], None)):
+            gen = adapter.generate_model_forward(model=dummy_model, inputs=inputs)
+            request = next(gen)
+            self.assertIs(request.kwargs["attention_mask"], expected_mask)
+            gen.close()
+
+    # ---- inject_fa3_placeholders & ascendv1_save_postprocess ----
+
+    def _make_dsa_layer(self, layer_idx=0):
+        layer = nn.Module()
+        layer.self_attn = DeepseekSparseAttention(self.dummy_config, layer_idx)
+        layer.mlp = nn.Linear(4, 4)
+        return layer
+
+    @staticmethod
+    def _placeholders(module, prefix=""):
+        return {
+            name: node.num_heads
+            for name, node in module.named_modules(prefix=prefix)
+            if isinstance(node, FA3QuantPlaceHolder)
+        }
+
+    def test_injectFa3Placeholders_shouldInjectDsaOrIndexer_when_filterMatches(self):
+        adapter = self.create_adapter()
+        dsa_layer = self._make_dsa_layer(0)
+        adapter.inject_fa3_placeholders("layers.0", dsa_layer, lambda name: name.endswith("self_attn"))
+        self.assertEqual(
+            self._placeholders(dsa_layer, "layers.0"),
+            {"layers.0.self_attn.fa_q": 4, "layers.0.self_attn.fa_k": 1},
+        )
+        self.assertFalse(hasattr(dsa_layer.self_attn, "fa_v"))
+        self.assertIn("forward", dsa_layer.self_attn.__dict__)
+        self.assertNotIn("forward", dsa_layer.self_attn.indexer.__dict__)
+
+        indexer_layer = self._make_dsa_layer(0)
+        adapter.inject_fa3_placeholders("layers.0", indexer_layer, lambda name: name.endswith("indexer"))
+        self.assertEqual(
+            self._placeholders(indexer_layer, "layers.0"),
+            {"layers.0.self_attn.indexer.fa_q": 2, "layers.0.self_attn.indexer.fa_k": 1},
+        )
+
+    def test_injectFa3Placeholders_shouldRespectBoundaryFilterAndKeepExisting_when_called(self):
+        adapter = self.create_adapter()
+        untouched = self._make_dsa_layer(0)
+        adapter.inject_fa3_placeholders("layers.0", untouched, lambda _name: False)
+        self.assertEqual(self._placeholders(untouched), {})
+
+        layer = self._make_dsa_layer(0)
+        adapter.inject_fa3_placeholders("layers.0", layer, lambda name: name == "layers.0.self_attn.fa_k")
+        self.assertEqual(self._placeholders(layer, "layers.0"), {"layers.0.self_attn.fa_k": 1})
+
+        existing = nn.Identity()
+        layer.self_attn.fa_q = existing
+        adapter.inject_fa3_placeholders("", layer, lambda _name: True)
+        self.assertIs(layer.self_attn.fa_q, existing)
+        self.assertEqual(
+            self._placeholders(layer),
+            {"self_attn.fa_k": 1, "self_attn.indexer.fa_q": 2, "self_attn.indexer.fa_k": 1},
+        )
+
+    def test_injectFa3Placeholders_shouldSkipIndexer_when_layerHasSharedIndexer(self):
+        adapter = self.create_adapter()
+        adapter.config.indexer_types = ["shared", "shared"]
+        layer = self._make_dsa_layer(0)
+
+        adapter.inject_fa3_placeholders("layers.0", layer, lambda _name: True)
+
+        self.assertEqual(
+            self._placeholders(layer, "layers.0"),
+            {"layers.0.self_attn.fa_q": 4, "layers.0.self_attn.fa_k": 1},
+        )
+
+    def test_ascendv1SavePostprocess_shouldKeepBranchPrefix_when_faQuantTypeIsWritten(self):
+        adapter = self.create_adapter()
+        with tempfile.TemporaryDirectory() as save_dir:
+            description = {
+                "model.language_model.layers.3.self_attn.quant_type": "QK_HIF8_PER_TENSOR",
+                "fa_quant_type": "FAKQuant",
+            }
+            path = Path(save_dir) / "quant_model_description.json"
+            path.write_text(json.dumps(description), encoding="utf-8")
+            with patch.object(Glm5NextModelAdapter, "_save_vlm_assets"):
+                adapter.ascendv1_save_postprocess(nn.Module(), save_dir)
+            self.assertEqual(json.loads(path.read_text(encoding="utf-8")), description)
 
 
 if __name__ == '__main__':

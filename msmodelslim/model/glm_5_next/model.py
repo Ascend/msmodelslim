@@ -19,11 +19,13 @@ See the Mulan PSL v2 for more details.
 -------------------------------------------------------------------------
 """
 
-from typing import Optional, Tuple
+from typing import Callable, Optional, Tuple
 
 import torch
 import torch.nn.functional as F
 from torch import nn
+
+from msmodelslim.utils.exception import UnsupportedError
 
 
 def _normalize_indexer_type(indexer_type) -> str:
@@ -233,14 +235,92 @@ class Indexer(nn.Module):
         self.index_kpool_compress_ape = nn.Parameter(torch.zeros(self.index_kpool, self.head_dim))
         self.index_kpool_compress_gate = nn.Parameter(torch.zeros(self.head_dim, self.hidden_size))
 
-    def forward(self, hidden_states, q_resid, attention_mask=None, **kwargs):
-        return torch.zeros(
-            hidden_states.shape[0],
-            hidden_states.shape[1],
-            self.index_topk,
-            dtype=torch.long,
-            device=hidden_states.device,
-        )
+    def _select_tokens(
+        self,
+        hidden: torch.Tensor,
+        residual: torch.Tensor,
+        transform_q: Optional[Callable[[torch.Tensor], torch.Tensor]] = None,
+        transform_k: Optional[Callable[[torch.Tensor], torch.Tensor]] = None,
+    ) -> torch.Tensor:
+        """Score completed K pools in a single unpadded calibration sequence."""
+        length = hidden.size(0)
+        pool = self.index_kpool
+        visible = torch.arange(1, length + 1, device=hidden.device)
+        complete = visible // pool
+        n_pools = length // pool
+        q = self.wq_b(residual).reshape(length, self.n_heads, self.head_dim)
+        if transform_q is not None:
+            q = transform_q(q)
+        selected = visible.new_empty((length, 0))
+        if n_pools:
+            history = hidden[: n_pools * pool]
+            gate = self.index_kpool_compress_gate
+            logits = gate(history) if isinstance(gate, nn.Module) else F.linear(history, gate)
+            logits = logits.reshape(n_pools, pool, self.head_dim).float() + self.index_kpool_compress_ape.float()
+            keys = self.k_norm(self.wk(history)).reshape_as(logits)
+            k = (logits.softmax(dim=1) * keys.float()).sum(dim=1).to(q.dtype)
+            if transform_k is not None:
+                k = transform_k(k)
+            k_t = k.float().T
+            weights = self.weights_proj(hidden).float() * (self.softmax_scale * self.n_heads**-0.5)
+            pool_ids = torch.arange(n_pools, device=hidden.device)
+            offsets = torch.arange(pool, device=hidden.device)
+            blocks = []
+            for start in range(0, length, 64):
+                rows = slice(start, start + 64)
+                dots = q[rows].float() @ k_t
+                scores = (dots.relu() * weights[rows, :, None]).sum(1)
+                scores.masked_fill_(pool_ids >= complete[rows, None], -torch.inf)
+                values, ids = scores.topk(min(n_pools, self.index_topk // pool))
+                tokens = ids.unsqueeze(-1) * pool + offsets
+                blocks.append(tokens.masked_fill(~values.isfinite().unsqueeze(-1), -1).flatten(1))
+            selected = torch.cat(blocks)
+        if self.index_kpool_always_select_tail:
+            tail = complete[:, None] * pool + torch.arange(pool - 1, device=hidden.device)
+            selected = torch.cat((selected, tail.masked_fill(tail >= visible[:, None], -1)), dim=1)
+        return selected
+
+    def forward(
+        self,
+        hidden_states: torch.Tensor,
+        q_resid: torch.Tensor,
+        attention_mask: Optional[torch.Tensor] = None,
+        **kwargs,
+    ) -> torch.Tensor:
+        del kwargs
+        return self.select_indices(hidden_states, q_resid, attention_mask)
+
+    def select_indices(
+        self,
+        hidden_states: torch.Tensor,
+        q_resid: torch.Tensor,
+        attention_mask: Optional[torch.Tensor] = None,
+        *,
+        transform_q: Optional[Callable[[torch.Tensor], torch.Tensor]] = None,
+        transform_k: Optional[Callable[[torch.Tensor], torch.Tensor]] = None,
+    ) -> torch.Tensor:
+        if self.qk_rope_head_dim:
+            raise ValueError("GLM-5.3-Flash Indexer expects qk_rope_head_dim=0")
+        batch, length = hidden_states.shape[:2]
+        if attention_mask is not None and attention_mask.shape != (batch, length):
+            raise ValueError("Indexer expects a [batch, sequence] token mask")
+        pool = self.index_kpool
+        if pool <= 0 or self.index_topk <= 0 or self.index_topk % pool:
+            raise ValueError("index_topk and index_kpool must be positive, and index_topk divisible by index_kpool")
+        width = min(length // pool * pool, self.index_topk)
+        if self.index_kpool_always_select_tail:
+            width += pool - 1
+        result = torch.full((batch, length, width), -1, device=hidden_states.device, dtype=torch.long)
+        for row in range(batch):
+            positions = torch.arange(length, device=result.device)
+            if attention_mask is not None:
+                positions = positions[attention_mask[row].bool()]
+            if positions.numel():
+                indices = self._select_tokens(
+                    hidden_states[row, positions], q_resid[row, positions], transform_q, transform_k
+                )
+                result[row, positions, : indices.size(1)] = positions[indices.clamp_min(0)].masked_fill(indices < 0, -1)
+        return result
 
 
 class DeepseekSparseAttention(nn.Module):
@@ -269,8 +349,21 @@ class DeepseekSparseAttention(nn.Module):
 
         self.indexer = Indexer(config, layer_idx)
 
-    def forward(self, hidden_states: torch.Tensor, **kwargs) -> Tuple[torch.Tensor, Optional[torch.Tensor]]:
+    def forward(self, hidden_states: torch.Tensor, **kwargs) -> torch.Tensor:
+        return self.forward_attention(hidden_states, **kwargs)
+
+    def forward_attention(
+        self,
+        hidden_states: torch.Tensor,
+        *,
+        transform_q: Optional[Callable[[torch.Tensor, Optional[torch.Tensor]], torch.Tensor]] = None,
+        transform_k: Optional[Callable[[torch.Tensor, Optional[torch.Tensor]], torch.Tensor]] = None,
+        **kwargs,
+    ) -> torch.Tensor:
         batch_size, seq_length = hidden_states.shape[:2]
+        token_mask = kwargs.get("attention_mask")
+        if token_mask is not None and token_mask.shape != (batch_size, seq_length):
+            raise ValueError("DeepseekSparseAttention expects a [batch, sequence] token mask")
         query_shape = (batch_size, seq_length, -1, self.qk_head_dim)
         key_shape = (batch_size, seq_length, -1, self.qk_nope_head_dim + self.v_head_dim)
 
@@ -279,7 +372,10 @@ class DeepseekSparseAttention(nn.Module):
 
         compressed_kv = self.kv_a_proj_with_mqa(hidden_states)
         k_pass, k_rot = torch.split(compressed_kv, [self.kv_lora_rank, self.qk_rope_head_dim], dim=-1)
-        k_pass = self.kv_b_proj(self.kv_a_layernorm(k_pass)).view(key_shape).transpose(1, 2)
+        latent = self.kv_a_layernorm(k_pass)
+        if transform_k is not None:
+            latent = transform_k(latent, token_mask)
+        k_pass = self.kv_b_proj(latent).view(key_shape).transpose(1, 2)
         key_states, value_states = torch.split(k_pass, [self.qk_nope_head_dim, self.v_head_dim], dim=-1)
 
         k_rot = k_rot.view(batch_size, 1, seq_length, self.qk_rope_head_dim)
@@ -287,8 +383,9 @@ class DeepseekSparseAttention(nn.Module):
         key_states = torch.cat([key_states, k_rot], dim=-1)
 
         topk_indices = kwargs.get('prev_topk_indices', None)
-        if topk_indices is None:
-            topk_indices = self.indexer(hidden_states, q_resid)
+        use_external_topk = topk_indices is not None
+        if not use_external_topk:
+            topk_indices = self.indexer(hidden_states, q_resid, token_mask)
 
         # 构建 topk 稀疏注意力掩码
         kv_length = key_states.shape[2]
@@ -303,6 +400,11 @@ class DeepseekSparseAttention(nn.Module):
         )
         selected_counts.scatter_add_(-1, safe_indices, topk_valid.to(torch.int32))
         mask = selected_counts.ne(0)
+        if use_external_topk and token_mask is not None:
+            valid_tokens = token_mask.bool()
+            if not bool(valid_tokens.all()):
+                mask &= valid_tokens.unsqueeze(2)
+                mask &= valid_tokens.unsqueeze(1)
         min_dtype = torch.finfo(query_states.dtype).min
         attention_mask = torch.where(
             mask.unsqueeze(1),
@@ -310,15 +412,44 @@ class DeepseekSparseAttention(nn.Module):
             min_dtype,
         )
 
-        attn_weights = torch.matmul(query_states.float(), key_states.transpose(-2, -1).float()) * self.scaling
+        if transform_q is None:
+            attn_weights = torch.matmul(query_states.float(), key_states.transpose(-2, -1).float())
+        else:
+            attn_weights = self._absorbed_query_scores(query_states, latent, key_states, transform_q, token_mask)
+        attn_weights = attn_weights * self.scaling
         if attention_mask is not None:
             attn_weights = attn_weights + attention_mask
-        attn_weights = F.softmax(attn_weights, dim=-1).to(query_states.dtype)
+        attn_weights = F.softmax(attn_weights, dim=-1).masked_fill(~mask.unsqueeze(1), 0).to(query_states.dtype)
         attn_output = torch.matmul(attn_weights, value_states)
         attn_output = attn_output.transpose(1, 2).contiguous().reshape(batch_size, seq_length, -1)
         attn_output = self.o_proj(attn_output)
 
         return attn_output
+
+    def _absorbed_query_scores(
+        self,
+        query_states: torch.Tensor,
+        latent: torch.Tensor,
+        key_states: torch.Tensor,
+        transform_q: Callable[[torch.Tensor, Optional[torch.Tensor]], torch.Tensor],
+        token_mask: Optional[torch.Tensor] = None,
+    ) -> torch.Tensor:
+        """将 kv_b_proj 的 K 权重 (W_UK) 吸收到 query 侧并施加 transform_q，再与 latent 计算注意力分数。"""
+        if not isinstance(self.kv_b_proj, nn.Linear):
+            raise UnsupportedError(
+                "DSA query quantization needs the floating-point kv_b_proj weight to absorb W_UK, "
+                f"but kv_b_proj is {type(self.kv_b_proj).__name__}",
+                action="Please keep kv_b_proj out of linear quantization when fa_q is enabled.",
+            )
+        nope = self.qk_nope_head_dim
+        # kv_b_proj.weight: (H * (nope + v), r) -> W_UK: (H, nope, r)
+        w_uk = self.kv_b_proj.weight.view(self.num_heads, nope + self.v_head_dim, self.kv_lora_rank)[:, :nope]
+        q_nope, q_rope = torch.split(query_states, [nope, self.qk_rope_head_dim], dim=-1)
+        q_abs = transform_q(torch.matmul(q_nope, w_uk.to(q_nope.dtype)), token_mask)
+        scores = torch.einsum("bhsr,btr->bhst", q_abs.float(), latent.float())
+        if self.qk_rope_head_dim:
+            scores = scores + torch.matmul(q_rope.float(), key_states[..., nope:].transpose(-2, -1).float())
+        return scores
 
 
 class MLP(nn.Module):

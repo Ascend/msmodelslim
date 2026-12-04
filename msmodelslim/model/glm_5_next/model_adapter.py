@@ -19,9 +19,12 @@ See the Mulan PSL v2 for more details.
 -------------------------------------------------------------------------
 """
 
+# pylint: disable=too-many-lines
+
 import os.path
 from collections import defaultdict
 from functools import lru_cache
+from types import MethodType
 from typing import List, Any, Generator, Optional, Tuple, Dict, Union, Callable
 from unittest.mock import patch
 
@@ -45,7 +48,7 @@ from msmodelslim.utils.security import (
     MAX_READ_FILE_SIZE_32G,
 )
 from msmodelslim.utils.security.model import SafeGenerator
-from .model import Transformer, NextPredDecoderLayer
+from .model import Transformer, NextPredDecoderLayer, DeepseekSparseAttention, Indexer
 from .quarot import _get_full_expert_range, get_ln_fuse_map, get_rotate_map
 from .mtp_quant_module import MTPExtraModule, wrap_mtp_decoder, remove_zero_and_shift
 from ..common.layer_wise_forward import TransformersForwardBreak
@@ -54,6 +57,8 @@ from ..glm_5.convert_fp8_to_bf16 import auto_convert_module_fp8_to_bf16
 from ..interface_hub import (
     ModelSlimPipelineInterfaceV1,
     FlexSmoothQuantInterface,
+    FA3QuantAdapterInterface,
+    FA3QuantPlaceHolder,
     AscendV1SaveInterface,
     QuaRotInterface,
 )
@@ -66,6 +71,7 @@ class Glm5NextModelAdapter(  # pylint: disable=too-many-ancestors
     ModelSlimPipelineInterfaceV1,
     FlexSmoothQuantInterface,
     QuaRotInterface,
+    FA3QuantAdapterInterface,
     AscendV1SaveInterface,
 ):
     def get_model_pedigree(self) -> str:
@@ -227,7 +233,7 @@ class Glm5NextModelAdapter(  # pylint: disable=too-many-ancestors
         # 执行一次前向传播以获取输入
         try:
             if isinstance(inputs, (list, tuple)):
-                model(inputs[0])
+                model(inputs[0], attention_mask=inputs[1] if len(inputs) > 1 else None)
             elif isinstance(inputs, dict):
                 model(**inputs)
             else:
@@ -864,6 +870,96 @@ class Glm5NextModelAdapter(  # pylint: disable=too-many-ancestors
                 new_right_rot[new_k] = v
             pre_run.right_rot = new_right_rot
 
+    # ===== FA3QuantAdapterInterface =====
+    @staticmethod
+    def _apply_fa_boundary(
+        fa_module: nn.Module, x: torch.Tensor, token_mask: Optional[torch.Tensor] = None
+    ) -> torch.Tensor:
+        """Apply an FA3 quantizer/observer to [B, H, S, D], excluding padded tokens when masked."""
+        if token_mask is None:
+            return fa_module(x)
+        valid = token_mask.bool()
+        if x.size(0) == 1 and bool(valid.all()):
+            return fa_module(x)
+        if not bool(valid.any()):
+            return x
+        x_bsd = x.transpose(1, 2)
+        packed = x_bsd[valid].transpose(0, 1).unsqueeze(0)
+        quantized = fa_module(packed)
+        out_bsd = x_bsd.to(quantized.dtype).clone()
+        out_bsd[valid] = quantized[0].transpose(0, 1)
+        return out_bsd.transpose(1, 2)
+
+    def inject_fa3_placeholders(
+        self, root_name: str, root_module: nn.Module, should_inject: Callable[[str], bool]
+    ) -> None:
+        """在注意力层与 Indexer 的 Q/K 位置注入 FA3 占位模块，并绑定前向回调包装。"""
+        apply_fa_boundary = self._apply_fa_boundary
+
+        def _wrap_attention_forward(attn_mod: DeepseekSparseAttention) -> None:
+            def new_attention_forward(
+                attn: DeepseekSparseAttention, hidden_states: torch.Tensor, **kwargs
+            ) -> torch.Tensor:
+                fa_k = getattr(attn, "fa_k", None)
+                fa_q = getattr(attn, "fa_q", None)
+                if isinstance(fa_q, FA3QuantPlaceHolder):
+                    fa_q = None
+                transform_k = (
+                    (lambda latent, token_mask: apply_fa_boundary(fa_k, latent.unsqueeze(1), token_mask).squeeze(1))
+                    if fa_k is not None
+                    else None
+                )
+                transform_q = (
+                    (lambda q_abs, token_mask: apply_fa_boundary(fa_q, q_abs, token_mask)) if fa_q is not None else None
+                )
+                return attn.forward_attention(hidden_states, transform_q=transform_q, transform_k=transform_k, **kwargs)
+
+            attn_mod.forward = MethodType(new_attention_forward, attn_mod)
+
+        def _wrap_indexer_forward(indexer_mod: Indexer) -> None:
+            def new_indexer_forward(
+                indexer: Indexer,
+                hidden_states: torch.Tensor,
+                q_resid: torch.Tensor,
+                attention_mask: Optional[torch.Tensor] = None,
+                **kwargs,
+            ) -> torch.Tensor:
+                del kwargs
+                fa_q = getattr(indexer, "fa_q", None)
+                fa_k = getattr(indexer, "fa_k", None)
+                transform_q = (
+                    (lambda q: fa_q(q.transpose(0, 1).unsqueeze(0))[0].transpose(0, 1)) if fa_q is not None else None
+                )
+                transform_k = (lambda k: fa_k(k[None, None])[0, 0]) if fa_k is not None else None
+                return indexer.select_indices(
+                    hidden_states, q_resid, attention_mask, transform_q=transform_q, transform_k=transform_k
+                )
+
+            indexer_mod.forward = MethodType(new_indexer_forward, indexer_mod)
+
+        for name, module in list(root_module.named_modules()):
+            if isinstance(module, DeepseekSparseAttention):
+                boundaries = (("fa_q", module.num_heads), ("fa_k", 1))
+                wrap_fn = _wrap_attention_forward
+            elif isinstance(module, Indexer):
+                if not self._layer_has_indexer(module.layer_idx):
+                    continue
+                boundaries = (("fa_q", module.n_heads), ("fa_k", 1))
+                wrap_fn = _wrap_indexer_forward
+            else:
+                continue
+            full_name = ".".join(part for part in (root_name, name) if part)
+            matched = False
+            for boundary, num_heads in boundaries:
+                target_name = f"{full_name}.{boundary}" if full_name else boundary
+                if not should_inject(full_name) and not should_inject(target_name):
+                    continue
+                matched = True
+                if not hasattr(module, boundary):
+                    module.add_module(boundary, FA3QuantPlaceHolder(ratio=1.0, num_heads=num_heads))
+            if matched:
+                wrap_fn(module)
+
     def get_attention_module_cls(self) -> str:
         return "Glm5NextTextAttention"
 
@@ -904,24 +1000,6 @@ class Glm5NextModelAdapter(  # pylint: disable=too-many-ancestors
 
     def ascendv1_save_postprocess(self, model: nn.Module, save_directory: str) -> None:
         self._save_vlm_assets(save_directory)
-        description_path = os.path.join(save_directory, "quant_model_description.json")
-        if os.path.exists(description_path):
-            description_data = json_safe_load(description_path, check_user_stat=False)
-            changed = False
-            for key in list(description_data.keys()):
-                if not key.endswith(".quant_type"):
-                    continue
-                value = description_data[key]
-                if not isinstance(value, str):
-                    continue
-                parts = value.split('_')
-                if parts and parts[0] and set(parts[0]) <= set('QKVP'):
-                    new_value = '_'.join(parts[1:])
-                    if new_value != value:
-                        description_data[key] = new_value
-                        changed = True
-            if changed:
-                json_safe_dump(description_data, description_path, indent=2, check_user_stat=False)
 
         global_rotation = None
         for _, module in model.named_modules():
