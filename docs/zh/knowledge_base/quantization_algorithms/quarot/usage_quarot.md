@@ -66,7 +66,7 @@ class MyModelAdapter(TransformersModel, ModelInfoInterface, PipelineInterface):
 
 `TransformersModel` 提供通用的 LLM 加载与 Tokenizer 逻辑，框架接口提供标准化驱动能力，拼在一起即构成完整适配器。之后量化命令中通过 `--model_type MyModelAdapter` 引用该适配器。
 
-如需开发新模型适配代码，请参考[《LLM 模型接入量化流程指南》](../../ptq/llm/integration_guide_large_language_model_quantization.md)。
+如需开发新模型适配代码，请参考《[LLM 模型接入量化流程指南](../../ptq/llm/integration_guide_large_language_model_quantization.md)》。
 
 **输出**：已在框架中注册可用的模型适配器（通过 `--model_type` 调用）。
 
@@ -281,4 +281,4 @@ msmodelslim quant \
 | `QuaRotInterface` / `OnlineQuaRotInterface` / `LAOSOnlineRotationInterface` / `AdaptRotationInterface` | QuaRot 算法模型适配接口，均由 `msmodelslim.model.interface_hub` 汇总导出。 | [接口汇总模块](../../../../../msmodelslim/model/interface_hub.py) |
 | quarot 配置说明 | 字段类型、默认值、合法取值与完整配置约束。 | 《[quarot 配置说明](../../../api_reference/config/processor/quarot.md)》 |
 | modelslim_v1 配置说明 | 需要继续探索 runner、prior、save、dataset 等任务级高级配置时查阅。 | 《[modelslim_v1 配置说明](../../../api_reference/config/quant/modelslim_v1.md)》 |
-| 权重量化使用指南 | 用户指南：量化命令参数与完整使用说明。 | 《[权重量化使用指南](https://gitcode.com/Ascend/msmodelslim/blob/master/docs/zh/user_guide/usage_weight_quantization.md)》 |
+| 权重量化使用指南 | 用户指南：量化命令参数与完整使用说明。 | 《[权重量化使用指南](../../../user_guide/usage_weight_quantization.md)》 |

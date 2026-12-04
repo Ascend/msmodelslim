@@ -1,8 +1,8 @@
----
-title: FAQ - 硬件兼容
-description: 硬件兼容 FAQ；昇腾硬件选型、驱动固件与算子编译类问题请查阅下方指引，并覆盖 A3 SoC、310P/300I 算子与 BF16 限制、aclnn/kernel 自检。
-keywords: [硬件, 兼容, Ascend, 昇腾, 300I, 300T, A2, A3, 310P, BF16, 算子编译, aclnn, kernel, 950]
----
+<!--Metadata
+title: "FAQ - 硬件兼容"
+description: "硬件兼容 FAQ；昇腾硬件选型、驱动固件与算子编译类问题请查阅下方指引，并覆盖 A3 SoC、310P/300I 算子与 BF16 限制、aclnn/kernel 自检。"
+keywords: "硬件, 兼容, Ascend, 昇腾, 300I, 300T, A2, A3, 310P, BF16, 算子编译, aclnn, kernel, 950"
+-->
 
 # 硬件兼容 FAQ
 

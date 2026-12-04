@@ -1,8 +1,8 @@
----
-title: FAQ - 运行与资源
-description: 运行与资源类问题的排查与解决；不覆盖安装、硬件、精度、部署问题。
-keywords: [Killed, OOM, NPU, 显存, 内存, 资源, 进程, dmesg]
----
+<!--Metadata
+title: "FAQ - 运行与资源"
+description: "运行与资源类问题的排查与解决；不覆盖安装、硬件、精度、部署问题。"
+keywords: "Killed, OOM, NPU, 显存, 内存, 资源, 进程, dmesg"
+-->
 
 # 运行与资源 FAQ
 

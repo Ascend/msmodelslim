@@ -331,7 +331,7 @@ DeepSeek-V4-Pro 已在 `model.py` 中设置 `USE_DP_MODE=True`，并在 `model_a
    pip install transformers==5.5.4
    ```
 
-2. 配置环境变量并拉起 vLLM Ascend 推理服务（参考[《vLLM Ascend 官方文档》](https://docs.vllm.ai/projects/ascend/zh-cn/latest/tutorials/models/DeepSeek-V4-Pro.html)）：
+2. 配置环境变量并拉起 vLLM Ascend 推理服务（参考《[vLLM Ascend 官方文档](https://docs.vllm.ai/projects/ascend/zh-cn/latest/tutorials/models/DeepSeek-V4-Pro.html)》）：
 
    DeepSeek-V4-Pro 模型较大，这里官方示例是多节点部署。以下为Atlas 800I A3产品节点 0 的拉起命令，具体命令可以参考对应的官方文档：
 

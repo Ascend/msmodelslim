@@ -1,8 +1,8 @@
----
-title: FAQ - 精度与调优
-description: 精度与调优 FAQ；覆盖量化精度异常定位、自动调优、敏感层分析等问题。
-keywords: [精度, 调优, 敏感层, 自动调优, 回退, badcase, 精度异常, VLM, 多模态, lm_head, visual, resampler]
----
+<!--Metadata
+title: "FAQ - 精度与调优"
+description: "精度与调优 FAQ；覆盖量化精度异常定位、自动调优、敏感层分析等问题。"
+keywords: "精度, 调优, 敏感层, 自动调优, 回退, badcase, 精度异常, VLM, 多模态, lm_head, visual, resampler"
+-->
 
 # 精度与调优 FAQ
 
