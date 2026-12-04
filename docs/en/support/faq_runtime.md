@@ -1,10 +1,10 @@
----
-title: FAQ - Runtime and Resources
-description: Troubleshooting and solutions for runtime and resource problems; does not cover installation, hardware, accuracy, or deployment problems.
-keywords: [Killed, OOM, NPU, NPU memory, system memory, resources, process, dmesg]
----
-
 # Runtime and Resources FAQ
+
+<!--Metadata
+title: "FAQ - Runtime and Resources"
+description: "Troubleshooting and solutions for runtime and resource problems; does not cover installation, hardware, accuracy, or deployment problems."
+keywords: "Killed, OOM, NPU, NPU memory, system memory, resources, process, dmesg"
+-->
 
 > This section covers common problems related to msModelSlim runtime and resources. To add a new entry, append it at the end of the document in the order `1.`, `2.`, and keep the four-section structure "Symptom / Cause / Solution / Related Documents" (the subsection numbers within a section run from `x.1` to `x.4`).
 

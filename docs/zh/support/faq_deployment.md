@@ -1,10 +1,10 @@
----
-title: FAQ - 部署与推理（预留）
-description: 部署与推理 FAQ（暂无条目）；MindIE / vLLM-Ascend 部署问题请查阅《主流模型量化部署》。
-keywords: [部署, 推理, MindIE, vLLM-Ascend, 上线]
----
-
 # 部署与推理 FAQ
+
+<!--Metadata
+title: "FAQ - 部署与推理（预留）"
+description: "部署与推理 FAQ（暂无条目）；MindIE / vLLM-Ascend 部署问题请查阅《主流模型量化部署》。"
+keywords: "部署, 推理, MindIE, vLLM-Ascend, 上线"
+-->
 
 > 本节为预留分类，暂无 FAQ 条目。用于沉淀量化模型在 MindIE、vLLM-Ascend 等推理引擎部署与推理阶段的常见问题。
 

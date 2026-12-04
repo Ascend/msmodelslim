@@ -1,10 +1,10 @@
----
-title: FAQ - Installation and Dependencies
-description: Causes and solutions for installation and dependency problems; does not cover runtime, hardware, accuracy, or deployment problems.
-keywords: [installation, pip, dependencies, pydantic, accelerate, version conflict, huggingface_hub]
----
-
 # Installation and Dependencies FAQ
+
+<!--Metadata
+title: "FAQ - Installation and Dependencies"
+description: "Causes and solutions for installation and dependency problems; does not cover runtime, hardware, accuracy, or deployment problems."
+keywords: "installation, pip, dependencies, pydantic, accelerate, version conflict, huggingface_hub"
+-->
 
 > This section covers common problems related to msModelSlim installation and dependencies. To add a new entry, append it at the end of the document in the order `1.`, `2.`, and keep the four-section structure "Symptom / Cause / Solution / Related Documents" (the subsection numbers within a section run from `x.1` to `x.4`).
 

@@ -1,10 +1,10 @@
----
-title: FAQ - 安装与依赖
-description: 安装与依赖类问题的原因与解决；不覆盖运行、硬件、精度、部署问题。
-keywords: [安装, pip, 依赖, pydantic, accelerate, 版本冲突, huggingface_hub]
----
-
 # 安装与依赖 FAQ
+
+<!--Metadata
+title: "FAQ - 安装与依赖"
+description: "安装与依赖类问题的原因与解决；不覆盖运行、硬件、精度、部署问题。"
+keywords: "安装, pip, 依赖, pydantic, accelerate, 版本冲突, huggingface_hub"
+-->
 
 > 本节覆盖 msModelSlim 安装与依赖相关的常见问题。新增条目按 `1.`、`2.` 顺序在文末追加，并保持“问题现象 / 问题原因 / 解决方法 / 关联文档”的四段结构（段内小节编号依次为 `x.1`~`x.4`）。
 

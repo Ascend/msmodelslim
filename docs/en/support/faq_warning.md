@@ -1,10 +1,10 @@
----
-title: FAQ - Warnings and Notices
-description: Handling instructions for warning and notice problems; does not cover installation, runtime, hardware, accuracy, or deployment problems.
-keywords: [warning, notice, DeprecationWarning, swigvarlink, SWIG, sentencepiece]
----
-
 # Warnings and Notices FAQ
+
+<!--Metadata
+title: "FAQ - Warnings and Notices"
+description: "Handling instructions for warning and notice problems; does not cover installation, runtime, hardware, accuracy, or deployment problems."
+keywords: "warning, notice, DeprecationWarning, swigvarlink, SWIG, sentencepiece"
+-->
 
 > This section covers common warning and notice problems that occur while msModelSlim is running. To add a new entry, append it at the end of the document in the order `1.`, `2.`, and keep the three-section structure "Symptom / Cause / Solution / Related Documents (Optional)" (the subsection numbers within a section run from `x.1` to `x.3`).
 

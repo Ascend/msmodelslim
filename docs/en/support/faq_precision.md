@@ -1,10 +1,10 @@
----
-title: FAQ - Accuracy and Tuning (Reserved)
-description: Accuracy and tuning FAQ (no entries yet).
-keywords: [accuracy, tuning, sensitive layer, auto tuning, fallback, badcase, accuracy anomaly]
----
-
 # Accuracy and Tuning FAQ
+
+<!--Metadata
+title: "FAQ - Accuracy and Tuning (Reserved)"
+description: "Accuracy and tuning FAQ (no entries yet)."
+keywords: "accuracy, tuning, sensitive layer, auto tuning, fallback, badcase, accuracy anomaly"
+-->
 
 > This section is a reserved category and has no FAQ entries yet. It is used to collect common problems on topics such as quantization accuracy anomaly locating, auto tuning, and sensitive layer analysis.
 

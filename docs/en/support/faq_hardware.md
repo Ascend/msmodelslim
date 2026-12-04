@@ -1,10 +1,10 @@
----
-title: FAQ - Hardware Compatibility (Reserved)
-description: Hardware compatibility FAQ (no entries yet); for problems with Ascend hardware selection, driver and firmware matching, and operator compilation, see the guidance below.
-keywords: [hardware, compatibility, Ascend, 300I, 300T, A2, A3, operator compilation]
----
-
 # Hardware Compatibility FAQ
+
+<!--Metadata
+title: "FAQ - Hardware Compatibility (Reserved)"
+description: "Hardware compatibility FAQ (no entries yet); for problems with Ascend hardware selection, driver and firmware matching, and operator compilation, see the guidance below."
+keywords: "hardware, compatibility, Ascend, 300I, 300T, A2, A3, operator compilation"
+-->
 
 > This section is a reserved category and has no FAQ entries yet. It is used to collect common problems on topics such as Ascend hardware selection, driver and firmware matching, operator compilation, and hardware operators that are not supported.
 

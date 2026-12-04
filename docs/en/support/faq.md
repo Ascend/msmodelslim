@@ -1,10 +1,10 @@
----
-title: FAQ Overview (Index)
-description: A unified index of msModelSlim frequently asked questions (FAQ), navigating to the corresponding FAQ sub-document by six categories (installation, runtime, hardware, accuracy, deployment, and warnings); this page contains no specific questions or answers.
-keywords: [FAQ, frequently asked questions, troubleshooting, index, Killed, pydantic, DeprecationWarning]
----
-
 # FAQ
+
+<!--Metadata
+title: "FAQ Overview (Index)"
+description: "A unified index of msModelSlim frequently asked questions (FAQ), navigating to the corresponding FAQ sub-document by six categories (installation, runtime, hardware, accuracy, deployment, and warnings); this page contains no specific questions or answers."
+keywords: "FAQ, frequently asked questions, troubleshooting, index, Killed, pydantic, DeprecationWarning"
+-->
 
 > This document is the unified index of msModelSlim frequently asked questions (FAQ). The FAQ is split into multiple sub-documents by topic to facilitate AI retrieval and quick access; see the corresponding category document for specific questions and answers.
 
