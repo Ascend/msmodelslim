@@ -11,7 +11,7 @@
     - Atlas 训练系列产品。
     - Atlas A2 系列产品。
 
-- 安装 msModelSlim 工具，详情请参见[《msModelSlim工具安装指南》](../../install_guide/install_guide.md)。
+- 安装 msModelSlim 工具，详情请参见《[msModelSlim工具安装指南](../../install_guide/install_guide.md)》。
 - 大模型量化工具须执行命令安装如下依赖。
   以下命令如果使用非root用户安装，需要在安装命令后加上--user，例如：pip3 install onnx --user。针对某些开发环境可能存在依赖不完全匹配的情况，请根据界面报错提示自行修改依赖版本。
 
@@ -358,7 +358,7 @@ Atlas A2 系列产品。
 
 权重压缩工具仅支持在Atlas 推理系列产品上使用。
 
-安装 msModelSlim 工具，详情请参见[《msModelSlim工具安装指南》](../../install_guide/install_guide.md)。
+安装 msModelSlim 工具，详情请参见《[msModelSlim工具安装指南](../../install_guide/install_guide.md)》。
 
 大模型稀疏和压缩前须执行命令安装如下依赖。
 
@@ -1133,7 +1133,7 @@ compressor.export(compress_info, info_root, dtype=np.int64) # info数据为int64
 ### 6.2 使用前准备
 
 当前支持在训练服务器上对MindSpore和PyTorch框架下的模型进行低秩分解。
-安装 msModelSlim 工具，详情请参见[《msModelSlim工具安装指南》](../../install_guide/install_guide.md)。
+安装 msModelSlim 工具，详情请参见《[msModelSlim工具安装指南](../../install_guide/install_guide.md)》。
 
 ### 6.3 功能介绍
 

@@ -1,8 +1,8 @@
----
-title: FAQ - 告警与提示
-description: 告警与提示类问题的处理说明；不覆盖安装、运行、硬件、精度、部署问题。
-keywords: [告警, 提示, DeprecationWarning, swigvarlink, SWIG, sentencepiece]
----
+<!--Metadata
+title: "FAQ - 告警与提示"
+description: "告警与提示类问题的处理说明；不覆盖安装、运行、硬件、精度、部署问题。"
+keywords: "告警, 提示, DeprecationWarning, swigvarlink, SWIG, sentencepiece"
+-->
 
 # 告警与提示FAQ
 

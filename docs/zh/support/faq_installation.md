@@ -1,8 +1,8 @@
----
-title: FAQ - 安装与依赖
-description: 安装与依赖类问题的原因与解决；不覆盖运行、硬件、精度、部署问题。
-keywords: [安装, pip, 依赖, pydantic, accelerate, 版本冲突, huggingface_hub]
----
+<!--Metadata
+title: "FAQ - 安装与依赖"
+description: "安装与依赖类问题的原因与解决；不覆盖运行、硬件、精度、部署问题。"
+keywords: "安装, pip, 依赖, pydantic, accelerate, 版本冲突, huggingface_hub"
+-->
 
 # 安装与依赖FAQ
 

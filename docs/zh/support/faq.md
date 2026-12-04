@@ -1,8 +1,8 @@
----
-title: FAQ 总览（索引）
-description: msModelSlim 常见问题统一索引，按安装/运行/硬件/精度/部署/告警六类导航至对应 FAQ子文档；本页不含具体问答。
-keywords: [FAQ, 常见问题, 故障排查, 索引, Killed, pydantic, DeprecationWarning, 权重转换, MXFP8, VLM, 硬件兼容]
----
+<!--Metadata
+title: "FAQ 总览（索引）"
+description: "msModelSlim 常见问题统一索引，按安装/运行/硬件/精度/部署/告警六类导航至对应 FAQ 子文档；本页不含具体问答。"
+keywords: "FAQ, 常见问题, 故障排查, 索引, Killed, pydantic, DeprecationWarning, 权重转换, MXFP8, VLM, 硬件兼容"
+-->
 
 # FAQ
 

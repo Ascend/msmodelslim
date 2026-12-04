@@ -1,8 +1,8 @@
----
-title: FAQ - 部署与推理
-description: 部署与推理 FAQ；MindIE / vLLM-Ascend 部署问题请查阅《主流模型量化部署》，并覆盖 FP8/INT4→BF16、BF16→MXFP8 权重转换。
-keywords: [部署, 推理, MindIE, vLLM-Ascend, 上线, 权重转换, FP8, INT4, BF16, MXFP8, AscendV1, convert]
----
+<!--Metadata
+title: "FAQ - 部署与推理"
+description: "部署与推理 FAQ；MindIE / vLLM-Ascend 部署问题请查阅《主流模型量化部署》，并覆盖 FP8/INT4→BF16、BF16→MXFP8 权重转换。"
+keywords: "部署, 推理, MindIE, vLLM-Ascend, 上线, 权重转换, FP8, INT4, BF16, MXFP8, AscendV1, convert"
+-->
 
 # 部署与推理 FAQ
 

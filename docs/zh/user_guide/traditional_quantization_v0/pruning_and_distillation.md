@@ -9,7 +9,7 @@ msModelSlim工具提供了基于重要性评估的模型剪枝调优API，用户
 ### 1.2 使用前准备
 
 目前支持PyTorch框架下的模型剪枝调优。
-安装 msModelSlim 工具，详情请参见[《msModelSlim工具安装指南》](../../install_guide/install_guide.md)。
+安装 msModelSlim 工具，详情请参见《[msModelSlim工具安装指南](../../install_guide/install_guide.md)》。
 
 - 注意：该功能仅支持 PyTorch 2.0.0 以上版本。
 
@@ -61,7 +61,7 @@ msModelSlim工具提供了API方式的Transformer类模型权重剪枝调优，�
 ### 2.2 使用前准备
 
 目前支持MindSpore和PyTorch框架下Transformer类模型的剪枝调优。
-安装 msModelSlim 工具，详情请参见[《msModelSlim工具安装指南》](../../install_guide/install_guide.md)。
+安装 msModelSlim 工具，详情请参见《[msModelSlim工具安装指南](../../install_guide/install_guide.md)》。
 
 - 注意：该功能仅支持 PyTorch 2.0.0 以上版本。
 
@@ -206,7 +206,7 @@ msModelSlim工具支持API方式的蒸馏调优。蒸馏调优时，用户只需
 ### 4.2 使用前准备
 
 目前支持MindSpore和PyTorch框架下Transformer类模型的蒸馏调优。
-安装 msModelSlim 工具，详情请参见[《msModelSlim工具安装指南》](../../install_guide/install_guide.md)。
+安装 msModelSlim 工具，详情请参见《[msModelSlim工具安装指南](../../install_guide/install_guide.md)》。
 
 ### 4.3 功能介绍
 

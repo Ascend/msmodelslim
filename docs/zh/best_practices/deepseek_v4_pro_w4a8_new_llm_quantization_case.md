@@ -389,7 +389,7 @@ DeepSeek-V4-Pro 已在 `model.py` 中设置 `USE_DP_MODE=True`，并在 `model_a
 
    > [!NOTE]
    >
-   > DeepSeek-V4-Pro 需要多节点部署，至少 2 个Atlas 800I A3产品节点（16 卡/节点）。节点 1 需额外添加 `--headless` 参数，并将 `--data-parallel-start-rank` 设为 1。详细配置请参考[《vLLM Ascend 官方文档》](https://docs.vllm.ai/projects/ascend/zh-cn/latest/tutorials/models/DeepSeek-V4-Pro.html)。
+   > DeepSeek-V4-Pro 需要多节点部署，至少 2 个Atlas 800I A3产品节点（16 卡/节点）。节点 1 需额外添加 `--headless` 参数，并将 `--data-parallel-start-rank` 设为 1。详细配置请参考《[vLLM Ascend 官方文档](https://docs.vllm.ai/projects/ascend/zh-cn/latest/tutorials/models/DeepSeek-V4-Pro.html)》。
 
 3. 服务启动后，对量化服务使用 curl 验证模型是否能正常回答：
 
