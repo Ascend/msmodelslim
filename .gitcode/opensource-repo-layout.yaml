@@ -1,0 +1,70 @@
+# Repository layout for the copyright-compliance scan.
+# No `source` directory is declared, so the whole repository is scanned and only what is
+# listed here is left out.
+
+project: Ascend/msmodelslim
+version: "1.0"
+
+directories:
+  - path: "./test/"
+    type: test
+
+# Files that keep the copyright and licence notices of the upstream projects they are
+# derived from. They are not rewritten with the Mulan PSL v2 header and are not scanned.
+files:
+  - path: "./example/common/rot_utils/hadamard_utils.py"
+    type: upstream
+  - path: "./msmodelslim/core/observer/histogram.py"
+    type: upstream
+  - path: "./msmodelslim/core/quantization_algorithm/anti_outlier/default/model_structure_retriever.py"
+    type: upstream
+  - path: "./msmodelslim/core/quantization_algorithm/convert/int4_to_float.py"
+    type: upstream
+  - path: "./msmodelslim/core/quantization_algorithm/paretoq/core.py"
+    type: upstream
+  - path: "./msmodelslim/core/quantization_algorithm/quant/autoround_utils/sign_sgd.py"
+    type: upstream
+  - path: "./msmodelslim/core/quantization_algorithm/quant/autoround_utils/trainer.py"
+    type: upstream
+  - path: "./msmodelslim/core/quantization_algorithm/quant/autoround_utils/utils.py"
+    type: upstream
+  - path: "./msmodelslim/core/quantization_algorithm/quant/autoround_utils/wrapper.py"
+    type: upstream
+  - path: "./msmodelslim/core/quantization_format/compressed_tensors_format/config/base.py"
+    type: upstream
+  - path: "./msmodelslim/core/quantization_format/compressed_tensors_format/quantization/quant_args.py"
+    type: upstream
+  - path: "./msmodelslim/core/quantization_format/compressed_tensors_format/quantization/quant_config.py"
+    type: upstream
+  - path: "./msmodelslim/core/quantization_format/compressed_tensors_format/quantization/quant_scheme.py"
+    type: upstream
+  - path: "./msmodelslim/core/quantization_schema/utils.py"
+    type: upstream
+  - path: "./msmodelslim/model/deepseek_v3/model_adapter.py"
+    type: upstream
+  - path: "./msmodelslim/model/deepseek_v4/model.py"
+    type: upstream
+  - path: "./msmodelslim/model/glm4_6v/moe_utils.py"
+    type: upstream
+  - path: "./msmodelslim/model/hy3/moe_utils.py"
+    type: upstream
+  - path: "./msmodelslim/model/internvl3_5/internvl_utils.py"
+    type: upstream
+  - path: "./msmodelslim/model/internvl3_5_moe/internvl_moe_utils.py"
+    type: upstream
+  - path: "./msmodelslim/model/kimi_k2/model_adapter.py"
+    type: upstream
+  - path: "./msmodelslim/model/kimi_k2_5/convert_int4_to_bf16.py"
+    type: upstream
+  - path: "./msmodelslim/model/kimi_k3_1/modeling_kimi_linear.py"
+    type: upstream
+  - path: "./msmodelslim/model/longcat_flash/longcat_flash_mtp.py"
+    type: upstream
+  - path: "./msmodelslim/model/qwen3_5_moe/modeling_qwen3_5_mtp.py"
+    type: upstream
+  - path: "./msmodelslim/model/step3_5_flash/moe_utils.py"
+    type: upstream
+  - path: "./msmodelslim/model/step3_5_flash/step3p5_mtp.py"
+    type: upstream
+  - path: "./msmodelslim/model/step3_7_flash/step3p7_mtp.py"
+    type: upstream
