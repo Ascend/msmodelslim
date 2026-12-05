@@ -19,7 +19,17 @@
 echo "cleaning build cache to ensure fresh build"
 rm -rf build/ dist/ *.egg-info/
 
-# 先卸载再安装，确保完全清理已移除的文件
+# 先准备预编译二进制制品；下载或校验失败时保留当前已安装版本
+if [[ "${MSMODELSLIM_SKIP_BINARY_DOWNLOAD:-0}" != "1" ]]; then
+  SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  PYTHON_BIN="${PYTHON_BIN:-python3}"
+  if ! "${PYTHON_BIN}" "${SCRIPT_DIR}/scripts/download_prebuilt_binaries.py"; then
+    echo "failed to prepare prebuilt binary artifacts" >&2
+    exit 1
+  fi
+fi
+
+# 制品准备完成后再卸载，确保完全清理已移除的文件
 echo "uninstalling existing msmodelslim package"
 pip uninstall msmodelslim -y
 

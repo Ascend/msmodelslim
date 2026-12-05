@@ -15,6 +15,11 @@ artifacts/
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.prebuilt-binaries-*
+
+# ---- prebuilt native artifacts ----------------------------------------
+# Fetched and verified by scripts/download_prebuilt_binaries.py at build time.
+*.so
 
 # ---- test output --------------------------------------------------------
 test/report/

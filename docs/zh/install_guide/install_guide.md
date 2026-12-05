@@ -42,12 +42,16 @@ git clone https://gitcode.com/Ascend/msmodelslim.git
 
 #### 2.3.2 执行编译
 
-保持在 `ctr_in.py` 打开的同一个交互式容器Shell中，在仓库根目录执行以下命令，自动完成依赖下载与构建：
+仓库不再直接托管预编译 `.so` 制品。公共制品包按主仓完整目录结构 `v0/msmodelslim/...` 组织；master 原样恢复，26.3.0 自动去掉 `v0/` 后恢复到 `msmodelslim/...`：
 
 ```bash
 cd ~/msmodelslim
+export MSMODELSLIM_BINARY_ARTIFACT_URL='https://mindstudio-pkg.obs.cn-north-4.myhuaweicloud.com/release/msmodelslim/prebuilt-binaries.tar.gz'
+export MSMODELSLIM_BINARY_ARTIFACT_SHA256_URL='https://mindstudio-pkg.obs.cn-north-4.myhuaweicloud.com/release/msmodelslim/prebuilt-binaries.tar.gz.sha256'
 python3 build.py
 ```
+
+压缩包 SHA256 文件支持 HTTP/HTTPS 地址、`file://` 地址或本地路径。构建时先校验压缩包 SHA256，再检查归档路径并解包。解包会依次尝试 `tar`、`gtar`、`bsdtar`、`7z`、`7zz`、`7za`、`unar`；zip 包还会尝试 `unzip`。命令不可用或执行失败时自动尝试下一个工具，最终使用 Python 标准库兜底。
 
 构建成功后，安装包将生成在 `artifacts/` 目录下。
 

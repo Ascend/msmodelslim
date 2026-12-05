@@ -30,20 +30,20 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(
 
 class BuildManager:
     """
-    统一构建管理：依赖拉取 → 编译 → 安装 / 测试。
+    统一构建管理：预编译制品与依赖拉取 → 编译 → 安装 / 测试。
 
     用法:
         python build.py                             完整构建（拉取依赖 + Release 编译）
-        python build.py local                       本地构建（跳过依赖拉取, Release 编译）
+        python build.py local                       本地构建（跳过依赖与制品拉取, Release 编译）
         python build.py test                        单元测试（拉取依赖 + Debug 编译 + 执行测试）
-        python build.py test local                  单元测试（跳过依赖拉取, Debug 编译 + 执行测试）
+        python build.py test local                  单元测试（跳过依赖与制品拉取, Debug 编译 + 执行测试）
         python build.py test -e full_ut=true        全量 UT（拉取全量依赖 + 安装 + 执行全部测试用例）
         python build.py test local -e full_ut=true  全量 UT（跳过依赖拉取, 执行全部测试用例）
         python build.py --version/-v <version>      指定构建版本号（用于 run/exe/dmg 包）
         python build.py --extra/-e KEY=VALUE        指定额外构建选项，可多次使用
 
     参数说明:
-        - 参数: command    : 构建动作: 为空时为全构建, local 为跳过依赖下载, test 为运行单元测试。
+        - 参数: command    : 构建动作: 为空时为全构建, local 为跳过依赖和预编译制品下载, test 为运行单元测试。
         - 参数: --version  : 构建版本号，不传时默认 1.0.0。
         - 参数: --extra    : 额外构建选项，格式为 KEY=VALUE，可多次指定。
                              预设选项: full_ut=true 全量单元测试（仅与 test 命令组合使用）。
@@ -57,7 +57,7 @@ class BuildManager:
             nargs='*',
             default=[],
             choices=[[], 'local', 'test'],
-            help='Build action: omit for full build, "local" to skip dependency download, "test" to run unit tests',
+            help='Build action: omit for full build, "local" to skip dependency and artifact download, "test" to run tests',
         )
         ap.add_argument(
             '-v', '--version', type=str, default='1.0.0', help='Build version for run/exe/dmg packages (default: 1.0.0)'
@@ -87,11 +87,20 @@ class BuildManager:
                 logging.info("Archiving: %s -> %s", artifact, destination)
                 shutil.copy2(artifact, destination)
 
+    def _prepare_prebuilt_binaries(self):
+        """下载并校验构建所需的预编译二进制制品。"""
+        self._execute_command(
+            [sys.executable, str(self.project_root / "scripts" / "download_prebuilt_binaries.py")],
+            cwd=self.project_root,
+        )
+
     def _install_runtime_package(self, skip_dependencies: bool = False):
         """安装 msmodelslim 包，可选跳过依赖解析。"""
         env = os.environ.copy()
         if skip_dependencies:
             env["MSMODELSLIM_NO_DEPS"] = "1"
+        # 构建入口已经完成制品准备，避免 install.sh 重复下载和校验。
+        env["MSMODELSLIM_SKIP_BINARY_DOWNLOAD"] = "1"
         self._execute_command(["bash", "install.sh"], cwd=self.project_root, env=env)
 
     def _prepare_test_dependencies(self):
@@ -157,8 +166,9 @@ class BuildManager:
             extra_opts[key.upper()] = val
         is_full_ut = extra_opts.get('FULL_UT', '').lower() == 'true'
 
-        # 在非 local 场景下按需更新依赖；在 local 场景下仅使用本地已有代码，不更新依赖。
+        # 在非 local 场景下按需更新依赖和预编译制品；local 场景仅使用本地已有文件。
         if not is_local:
+            self._prepare_prebuilt_binaries()
             if is_test and is_full_ut:
                 self._prepare_all_dependencies()
             elif is_test:
