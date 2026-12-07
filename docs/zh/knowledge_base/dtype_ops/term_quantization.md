@@ -43,7 +43,7 @@ $$x \approx (q - zero\_point) \times scale$$
 ### 2.3 为什么要量化
 
 - **减小存储与访存带宽**：权重从 [FP16 / BF16](term_fp16_bf16.md)（2字节每元素）降为 [INT8](term_int8.md)（1字节/元素），权重占用与读取带宽减半；KVCache 同理。
-- **使能低精度矩阵运算**：权重与激活都量化成整数后，矩阵乘可走整数/低精度算子（见 [GEMM](../quantization_mode/term_gemm.md)），在专用硬件上有计算收益。
+- **使能低精度矩阵运算**：权重与激活都量化成整数后，矩阵乘可走整数/低精度算子（见 [GEMM](../quantization_schema/term_gemm.md)），在专用硬件上有计算收益。
 - **压缩 KVCache 显存**：量化缓存的历史 K/V，显著降低长上下文推理的显存占用。
 
 ### 2.4 量化参数：scale 与 zero_point
@@ -66,7 +66,7 @@ $$x \approx (q - zero\_point) \times scale$$
 
 - **per-tensor**：整个张量共享一份 scale。
 - **per-channel**：沿选定轴各一份参数。同一套公式同时给权重和激活用：挂在权重上就叫 per-channel（如 W 的 out_dim）；挂在激活上、按 token 切行后就叫 per-token。`dtype_ops` 函数都是 `_per_channel_*`。
-- **per-group**：按固定大小分组（如 128个元素）各一份参数，如 [GPTQ](../quantization_algorithms/gptq/term_gptq.md)/[LAOS](../quantization_algorithms/laos/term_laos.md) 的分组量化。
+- **per-group**：按固定大小分组（如 128个元素）各一份参数，如 [GPTQ](../quantization_algorithm/gptq/term_gptq.md)/[LAOS](../quantization_algorithm/laos/term_laos.md) 的分组量化。
 - **per-token**：激活侧对 per-channel 的习称，按输入行（每个 token）各一份参数，常用于动态量化。
 - **per-head**：注意力布局下把 head 维挪到最后，公式仍是 per-channel。
 - **per-block**：按固定大小分块（如 [MXFP8](term_mxfp8.md)/[MXFP4](term_mxfp4.md) 的 32元素）共享一个块级指数，是 MX 格式的专用粒度；与 per-group 逐组记 scale 不同，per-block 共享的是指数。
@@ -90,9 +90,9 @@ $$x \approx (q - zero\_point) \times scale$$
 
 - [量化数据类型](README.md)：上位概念，本词条所属目录。
 - [FP16 / BF16](term_fp16_bf16.md)：配套术语，量化前的 16bit 基准。
-- [GEMM](../quantization_mode/term_gemm.md)：配套术语，量化是整数 GEMM 的前提。
+- [GEMM](../quantization_schema/term_gemm.md)：配套术语，量化是整数 GEMM 的前提。
 - [INT8](term_int8.md)：配套术语，量化最常用的目标格式。
-- [量化模式](../quantization_mode/README.md)：上层概念，量化/反量化在各模式中的具体实施。
+- [量化模式](../quantization_schema/README.md)：上层概念，量化/反量化在各模式中的具体实施。
 
 ---
 

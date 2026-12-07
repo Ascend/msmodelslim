@@ -2,7 +2,7 @@
 
 ## 1. 案例背景
 
-本案例针对 Qwen3-32B 模型 W8A8 量化后对话输出乱码的问题进行调优。初始方案采用全静态量化（per-channel/per-tensor）搭配 Smooth Quant 离群值抑制算法，但量化后模型出现对话乱码。经过系统化调优，量化模型在 AIME25 数据集上的精度从不可用提升至 70.00%，此外，还在 GPQA 数据集上分别验证了校准集调整与量化回退两类备选优化手段的效果。
+本案例针对 Qwen3-32B 模型 W8A8 量化后对话输出乱码的问题进行调优。初始方案采用全静态量化（per-channel/per-tensor）搭配Smooth Quant离群值抑制算法，但量化后模型出现对话乱码。经过系统化调优，量化模型在 AIME25 数据集上的精度从不可用提升至 70.00%，此外，还在 GPQA 数据集上分别验证了校准集调整与量化回退两类备选优化手段的效果。
 
 本案例实际覆盖《[量化精度调优指南](../user_guide/process_quantization_precision_tuning.md)》的 5 个步骤：确认精度问题可信 → 调整离群值抑制算法 → 调整量化策略 → 调整校准集 → 量化回退。
 
@@ -32,7 +32,7 @@
 
 | 类型 | 名称 | 来源或保存位置 | 格式或约束 | 验收方式 |
 | --- | --- | --- | --- | --- |
-| 输入 | Qwen3-32B 浮点模型 | 本地保存的模型权重目录 | 含模型配置、权重分片及类别所需附属文件（如 tokenizer、config 等） | 文件齐全；若官方提供了校验值或版本号，则本地的对应值须与官方一致。 |
+| 输入 | Qwen3-32B 浮点模型 | 本地保存的模型权重目录 | 含模型配置、权重分片及各类所需附属文件（如 tokenizer、config 等） | 文件齐全；若官方提供了校验值或版本号，则本地的对应值须与官方一致。 |
 | 输入 | 量化配置 YAML | 本案例各步骤给出的配置文件（每组实验一个） | modelslim_v1 协议 YAML | 可被 `msmodelslim quant` 加载执行 |
 | 输入 | 校准集 | 仓库内置校准集目录，格式参考[`msmodelslim/lab_calib/mix_calib.jsonl`](../../../lab_calib/mix_calib.jsonl)、[`qwen3_cot_w4a4.json`](../../../lab_calib/qwen3_cot_w4a4.json) | JSON/JSONL，样本与任务、语言匹配 | 样本可被模型 tokenizer 预处理，量化流程可正常读取 |
 | 输入 | 测评集与 badcase | AIME25、GPQA 测评集及 AISBench 测评结果 | 与任务匹配的问答格式 | 浮点模型在测评集上可复现原始精度 |
@@ -70,7 +70,7 @@ msmodelslim quant \
 
 **操作**：
 
-1. 将浮点模型部署到目标推理引擎，按命令约定使用 AISBench 完成 AIME25 基线测评（工作目录与后续实验区分开），确认可复现原始精度。
+1. 将浮点模型部署到目标推理引擎，按命令约定使用 AISBench 完成 AIME25 基线测评（工作目录与后续实验区分），确认可复现原始精度。
 2. 将初始量化模型（W8A8 + Smooth Quant 产物）部署后执行同样的 AIME25 测评，检查输出：确认乱码不是上下文截断、超时等非量化问题导致（必要时抽查推理日志中的生成内容）。
 3. 结合 AIME25 数据集精度波动范围，判断当前精度损失异常，确认为量化引入。
 
@@ -90,15 +90,15 @@ msmodelslim quant \
 
 1. **按优先级顺序逐次调优**：遵循优先 Iterative Smooth、非对称 → 对称 → 调整 alpha → 其他算法的调优顺序，逐次执行以下循环：生成配置 → 量化 → 部署测评，每一步根据测评结果决定是否继续下一步（均搭配相同的 `linear_quant` 静态量化与 `save` 保存格式）。各组算法配置要点如下（完整参数见算法文档）：
 
-   a. **Iterative Smooth（非对称/alpha:0.5）**：优先尝试非对称方案，非对称仅支持 `norm-linear` 子图。详见《[Iterative Smooth 算法](../knowledge_base/quantization_algorithms/iterative_smooth/usage_iterative_smooth.md)》。
+   a. **Iterative Smooth（非对称/alpha:0.5）**：优先尝试非对称方案，非对称仅支持 `norm-linear` 子图。详见《[Iterative Smooth 算法](../knowledge_base/quantization_algorithm/iterative_smooth/usage_iterative_smooth.md)》。
 
-   b. **Iterative Smooth（对称/alpha:0.5）**：切换为对称方案，使用 alpha 值 0.5。详见《[Iterative Smooth 算法](../knowledge_base/quantization_algorithms/iterative_smooth/usage_iterative_smooth.md)》。——评测后若精度不达标，调整 alpha。
+   b. **Iterative Smooth（对称/alpha:0.5）**：切换为对称方案，使用默认 alpha 值 0.5。详见《[Iterative Smooth 算法](../knowledge_base/quantization_algorithm/iterative_smooth/usage_iterative_smooth.md)》。——评测后若精度不达标，调整 alpha。
 
-   c. **Iterative Smooth（对称/alpha:0.9）**：保持对称方案，将 alpha 调大至 0.9。详见《[Iterative Smooth 算法](../knowledge_base/quantization_algorithms/iterative_smooth/usage_iterative_smooth.md)》。——评测后若精度仍不达标，换其他离群值抑制算法。
+   c. **Iterative Smooth（对称/alpha:0.9）**：保持对称方案，将 alpha 调大至 0.9。详见《[Iterative Smooth 算法](../knowledge_base/quantization_algorithm/iterative_smooth/usage_iterative_smooth.md)》。——评测后若精度仍不达标，换其他离群值抑制算法。
 
-   d. **Flex Smooth Quant（备选）**：alpha/beta 缺省自动搜索。详见《[Flex Smooth Quant 算法](../knowledge_base/quantization_algorithms/flex_smooth_quant/usage_flex_smooth_quant.md)》。——仅在 Iterative Smooth 所有方案均不达标时使用。
+   d. **Flex Smooth Quant（备选）**：alpha/beta 缺省自动搜索。详见《[Flex Smooth Quant 算法](../knowledge_base/quantization_algorithm/flex_smooth_quant/usage_flex_smooth_quant.md)》。——仅在 Iterative Smooth 所有方案均不达标时使用。
 
-   算法对比见[离群值抑制算法](../knowledge_base/quantization_algorithms/README.md#1-离群值抑制算法)。
+   算法对比见[离群值抑制算法](../knowledge_base/quantization_algorithm/README.md#1-离群值抑制算法)。
 
 2. **部署测评**：将每组量化产物部署到目标推理引擎，执行测评命令（AIME25数据集），记录精度与量化耗时。
 3. **汇总对比**：汇总各算法的精度与量化时间，选择综合最优方案。
@@ -125,9 +125,9 @@ msmodelslim quant \
 
 **操作**：
 
-1. **按优先级顺序逐次调优**：可以优先选择 `per_tensor`（静态量化）, `per_token`（动态量化）两种方法。如果 `per_tensor` 和 `per_token` 均不达标，可参考《[量化精度调优指南 - 量化算法选择](../user_guide/process_quantization_precision_tuning.md#步骤3量化算法选择)》尝试其他量化策略，例如切换权重量化方法（`ssz`/`gptq`/`autoround`）或激活量化方法（`histogram`）、`pd_mix` 混合粒度等。
+1. **按优先级顺序逐次调优**：可以优先选择 `per_tensor`（静态量化）、`per_token`（动态量化）两种方法。如果 `per_tensor` 和 `per_token` 均不达标，可参考《[量化精度调优指南 - 量化算法选择](../user_guide/process_quantization_precision_tuning.md#步骤3量化算法选择)》尝试其他量化策略，例如切换权重量化方法（`ssz`/`gptq`/`autoround`）或激活量化方法（`histogram`）、`pd_mix` 混合粒度等。
 
-   a. **per_tensor（静态量化）**：在量化配置 YAML 的 `linear_quant` 处理器中，将 `qconfig.act.scope` 设为 `per_tensor`，执行量化命令。`linear_quant` 处理器参数详见《[Linear Quant 算法](../knowledge_base/quantization_algorithms/linear_quant/usage_linear_quant.md)》，量化方法参数详见[MinMax](../knowledge_base/quantization_algorithms/minmax/usage_minmax.md)。——评测后若精度不达标，切换为 per_token。
+   a. **per_tensor（静态量化）**：在量化配置 YAML 的 `linear_quant` 处理器中，将 `qconfig.act.scope` 设为 `per_tensor`，执行量化命令。`linear_quant` 处理器参数详见《[Linear Quant 算法](../knowledge_base/quantization_algorithm/linear_quant/usage_linear_quant.md)》，量化方法参数详见[MinMax](../knowledge_base/quantization_algorithm/minmax/usage_minmax.md)。——评测后若精度不达标，切换为 per_token。
 
    b. **per_token（动态量化）**：将 `qconfig.act.scope` 改为 `per_token`，执行量化命令。——评测后若精度仍不达标，参考上述指南链接尝试其他量化策略。
 
@@ -153,7 +153,7 @@ msmodelslim quant \
 
 **操作**：
 
-1. **加入 badcase 样本**：校准集优化策略详见[量化精度调优指南 - 校准集调整](../user_guide/process_quantization_precision_tuning.md#步骤4校准集调整)，本案例执行"加入 badcase"策略。使用默认校准集 `mix_calib.jsonl`（48 条），加入 5 条 badcase 后为 53 条。
+1. **加入 badcase 样本**：校准集优化策略详见[量化精度调优指南 - 校准集调整](../user_guide/process_quantization_precision_tuning.md#步骤4校准集调整)，本案例执行“加入 badcase”策略。使用默认校准集 `mix_calib.jsonl`（48 条），加入 5 条 badcase 后为 53 条。
 
 2. **获取 badcase 样本**：从 AISBench 测评结果文件中筛选"模型输出（`prediction` 字段）与参考答案（`gold` 字段）不一致"的样本，提取少量 badcase。例如，一个 badcase 样本为：
 
@@ -173,7 +173,7 @@ msmodelslim quant \
    - **JSONL格式**：参考校准集文件[`msmodelslim/lab_calib/mix_calib.jsonl`](../../../lab_calib/mix_calib.jsonl)，将文本放在`"inputs_pretokenized"`字段后，格式如下：
 
      ```json
-     {"inputs_pretokenized":"What is the correct answer to this question: Two quantum states with energies E1 and E2 have a lifetime of 10^-9 sec and 10^-8 sec, respectively. We want to clearly distinguish these two energy levels. Which one of the following options could be their energy difference so that they can be clearly resolved?\n\nChoices:\n(A)10^-11 eV\n(B)10^-8 eV\n(C)10^-9 eV\n(D)10^-4 eV\nFormat your response as follows: \"The correct answer is (insert answer here)\""}
+     {"inputs_pretokenized":"What is the correct answer to this question: Two quantum states with energies E1 and E2 have a lifetime of 10^-9 sec and 10^-8 sec, respectively. We want to clearly distinguish these two energy levels. Which one of the following options could be their energy difference so that they can be clearly resolved?\n\nChoices:\n(A)10^-11 eV\n(B)10^-8 eV\n\n(C)10^-9 eV\n(D)10^-4 eV\nFormat your response as follows: \"The correct answer is (insert answer here)\""}
      ```
 
    - **JSON格式**：参考[`msmodelslim/lab_calib/qwen3_cot_w4a4.json`](../../../lab_calib/qwen3_cot_w4a4.json)，直接将文本加入字符串列表中即可。

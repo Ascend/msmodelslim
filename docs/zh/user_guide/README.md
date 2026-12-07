@@ -26,7 +26,7 @@
 | [敏感层分析](#33-敏感层分析) | 按 `linear` / `layer` / `attn` scope 分析敏感层并改写量化配置 | 线性层回退、整块回退、FA 量化方案设计与精度调优 |
 | [自动调优](#34-自动调优) | 根据精度目标自动迭代搜索量化配置，全流程自动化 | 精度不达标时无需人工反复调参 |
 | [调试模式](#35-调试模式) | 保存量化过程上下文，便于排查问题与算法分析 | 问题定位、算法研究 |
-| [伪量化推理](#36-伪量化推理) | 用 badcase 等小样本验证量化导出件能否正确跑通推理，定位精度问题环节 | 基于小样本数据进行精度验证 |
+| [伪量化推理](#36-伪量化推理) | 用 bad case 等小样本验证量化导出件能否正确跑通推理，定位精度问题环节 | 基于小样本数据进行精度验证 |
 
 ## 2. 业务流程指南
 
@@ -60,10 +60,10 @@
 
 一键量化基于 msModelSlim 最佳实践库，自动匹配最优配置，并通过 YAML 自由组合量化流水线。除命令行参数外，还支持：
 
-- **多种量化算法**：离群值抑制、线性量化、KV Cache、FA3 等，算法总览与配置字段详见《[量化算法总览](../knowledge_base/quantization_algorithms/README.md)》。
+- **多种量化算法**：离群值抑制、线性量化、KV Cache、FA3 等，算法总览与配置字段详见《[量化算法说明](../knowledge_base/quantization_algorithm/README.md)》。
 - **多种导出格式**：AscendV1、compressed-tensors、MindIE SD 等，格式选型与兼容性详见《[量化格式](../knowledge_base/quantization_format/README.md)》。
 
-详细使用方法请参见《[一键量化使用指南](usage_one_click_quantization.md)》，该指南逐步讲解 `msmodelslim quant` 命令的每个参数。
+详细方法请参见《[一键量化使用指南](usage_one_click_quantization.md)》，该指南逐步讲解 `msmodelslim quant` 命令的每个参数。
 
 ### 3.2 权重量化
 
