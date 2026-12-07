@@ -23,6 +23,7 @@ from typing import List, Optional, Any
 import os
 
 from torch import nn
+import torch
 import torch.distributed as dist
 import torch.multiprocessing as mp
 
@@ -35,6 +36,7 @@ from msmodelslim.utils.config import msmodelslim_config
 from msmodelslim.utils.device import bind_npu_cpus
 from msmodelslim.utils.distributed import find_free_port, setup_distributed
 from msmodelslim.utils.logging import logger_setter, get_logger, set_logger_level
+from msmodelslim.utils.seed import seed_all
 from msmodelslim.core.runner.generated_runner import get_input_datas
 from msmodelslim.utils.exception import UnsupportedError
 from msmodelslim.core.context import ContextManager, IContext, get_current_context
@@ -161,6 +163,13 @@ class DPLayerWiseRunner(LayerWiseRunner):
                     actual_device_idx,
                     self.backend,
                 )
+
+                # 与父进程保持一致：固定随机种子并启用确定性算法。
+                # spawn 子进程不继承父进程的 torch 全局状态，必须在此重新初始化，
+                # 否则 DP 分析下各 rank 的 NPU MatMul 仍会走非确定累加路径。
+                common_seed = 42
+                seed_all(seed=common_seed, mode=True)
+                torch.use_deterministic_algorithms(True)
 
                 # Initialize model in distributed environment
                 _ = get_input_datas(self.adapter, calib_data, DeviceType.CPU)
