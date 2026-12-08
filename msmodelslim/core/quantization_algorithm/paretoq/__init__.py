@@ -15,26 +15,4 @@ See the Mulan PSL v2 for more details.
 -------------------------------------------------------------------------
 """
 
-from msmodelslim.core.quantization_algorithm.paretoq.core import (
-    WEIGHT_CLIP_INIT_AMAX,
-    WEIGHT_CLIP_INIT_CHOICES,
-    WEIGHT_CLIP_INIT_MEAN2_SQRT_QP,
-    LsqBinaryTernaryExtension,
-    StretchedElasticQuant,
-    fake_quant_weight,
-    init_weight_clip_from_weight,
-    paretoq_weight_qp,
-)
-from msmodelslim.core.quantization_algorithm.paretoq.impl import ParetoQFakeQuantLinear
-
-__all__ = [
-    "ParetoQFakeQuantLinear",
-    "fake_quant_weight",
-    "init_weight_clip_from_weight",
-    "paretoq_weight_qp",
-    "LsqBinaryTernaryExtension",
-    "StretchedElasticQuant",
-    "WEIGHT_CLIP_INIT_AMAX",
-    "WEIGHT_CLIP_INIT_MEAN2_SQRT_QP",
-    "WEIGHT_CLIP_INIT_CHOICES",
-]
+# Compatibility package for the ParetoQ implementation moved under ``qat``.

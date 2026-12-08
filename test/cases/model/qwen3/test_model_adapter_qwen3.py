@@ -223,3 +223,38 @@ class TestQwen3ModelAdapterGetNumKeyValueGroups(unittest.TestCase):
             adapter.config = type('Config', (), {'num_attention_heads': 12, 'num_key_value_heads': 12})()
             result = adapter.get_num_key_value_groups()
             self.assertEqual(result, 1)
+
+
+class TestQwen3ModelAdapterTrainLoader(unittest.TestCase):
+    """测试Qwen3ModelAdapter的训练资源加载协议。"""
+
+    def setUp(self):
+        self.model_type = 'Qwen3-8B'
+        self.model_path = Path('.')
+
+    def test_Qwen3ModelAdapter_implements_ITrainModelLoader_when_class_defined(self):
+        from msmodelslim.core.train.protocol import ITrainModelLoader
+
+        self.assertTrue(issubclass(Qwen3ModelAdapter, ITrainModelLoader))
+
+    def test_load_tokenizer_for_train_delegates_with_model_max_length_when_called(self):
+        with patch('msmodelslim.model.qwen3.model_adapter.DefaultModelAdapter.__init__', return_value=None):
+            adapter = Qwen3ModelAdapter(model_type=self.model_type, model_path=self.model_path)
+            tokenizer = object()
+            adapter._load_tokenizer_for_qat = MagicMock(return_value=tokenizer)
+
+            result = adapter.load_tokenizer_for_train(2048)
+
+            self.assertIs(result, tokenizer)
+            adapter._load_tokenizer_for_qat.assert_called_once_with(model_max_length=2048)
+
+    def test_load_model_for_train_delegates_with_bfloat16_when_called(self):
+        with patch('msmodelslim.model.qwen3.model_adapter.DefaultModelAdapter.__init__', return_value=None):
+            adapter = Qwen3ModelAdapter(model_type=self.model_type, model_path=self.model_path)
+            model = nn.Linear(2, 2)
+            adapter._load_model_for_qat = MagicMock(return_value=model)
+
+            result = adapter.load_model_for_train()
+
+            self.assertIs(result, model)
+            adapter._load_model_for_qat.assert_called_once_with(torch_dtype="bfloat16")

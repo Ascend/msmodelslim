@@ -20,16 +20,13 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, List, Optional
 
-from msmodelslim.app.train.proxy.task import TrainTask, TrainTaskConfig
+from msmodelslim.app.train.proxy.task import TrainTask, TrainTaskConfig, load_train_task_config
 from msmodelslim.core.const import DeviceType
 from msmodelslim.core.train.train_launcher import TrainLauncher
 from msmodelslim.model import IModelFactory
-from msmodelslim.utils.exception import SchemaValidateError
 from msmodelslim.utils.exception_decorator import exception_catcher
 from msmodelslim.utils.logging import get_logger, logger_setter
 from msmodelslim.utils.plugin import TypedFactory
-from msmodelslim.utils.security import yaml_safe_load
-from msmodelslim.utils.validation.conversion import convert_to_readable_file
 
 
 _TRAIN_APP_FACTORY = TypedFactory[Any](config_base_class=TrainTaskConfig)
@@ -57,12 +54,7 @@ class TrainProxyApplication:
         device_indices: Optional[List[int]] = None,
         model_type: Optional[str] = None,
     ) -> None:
-        config_path = convert_to_readable_file(config_path, param_name="config")
-        payload = yaml_safe_load(str(config_path))
-        if not isinstance(payload, dict):
-            raise SchemaValidateError("train YAML root must be a mapping")
-
-        config = TrainTaskConfig.model_validate(payload)
+        config = load_train_task_config(config_path)
         proxy_task = TrainTask(config)
         get_logger().info(
             "TrainProxyApplication: type=%s config=%s",
@@ -71,6 +63,7 @@ class TrainProxyApplication:
         )
         self._dispatch(
             proxy_task,
+            config_path=config_path,
             model_path=model_path,
             save_path=save_path,
             device=device,
@@ -82,6 +75,7 @@ class TrainProxyApplication:
         self,
         proxy_task: TrainTask,
         *,
+        config_path: Path,
         model_path: Optional[Path],
         save_path: Optional[Path],
         device: DeviceType,
@@ -95,6 +89,7 @@ class TrainProxyApplication:
         )
         app.run(
             proxy_task,
+            config_path=config_path,
             model_path=Path(model_path),
             save_path=Path(save_path),
             model_type=model_type,

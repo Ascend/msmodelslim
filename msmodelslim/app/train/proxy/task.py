@@ -15,10 +15,17 @@ See the Mulan PSL v2 for more details.
 -------------------------------------------------------------------------
 """
 
+from pathlib import Path
+
 from pydantic import Field
 
-from msmodelslim.core.train.task import TRAIN_TASK_PLUGIN_GROUP
+from msmodelslim.utils.exception import SchemaValidateError
 from msmodelslim.utils.plugin import TypedConfig
+from msmodelslim.utils.plugin.plugin_utils import load_plugin_function
+from msmodelslim.utils.security import yaml_safe_load
+from msmodelslim.utils.validation.conversion import convert_to_readable_file
+
+TRAIN_TASK_PLUGIN_GROUP = "msmodelslim.train_task.plugins"
 
 
 @TypedConfig.plugin_entry(entry_point_group=TRAIN_TASK_PLUGIN_GROUP)
@@ -36,3 +43,28 @@ class TrainTask:
 
     def __init__(self, config: TrainTaskConfig):
         self.config = config
+
+
+def load_train_task_config(config_path: Path) -> TrainTaskConfig:
+    """Load one train YAML through the registered ``train_task`` plugin and validate it."""
+    resolved_path = convert_to_readable_file(config_path, param_name="config")
+    payload = yaml_safe_load(str(resolved_path))
+    if not isinstance(payload, dict):
+        raise SchemaValidateError("train YAML root must be a mapping")
+
+    task_type = payload.get("type")
+    if not isinstance(task_type, str) or not task_type:
+        raise SchemaValidateError(
+            "train YAML must set type",
+            action="Please set type to a registered train task, such as qat.",
+        )
+
+    config_cls, _component_cls = load_plugin_function(TRAIN_TASK_PLUGIN_GROUP, task_type)
+    config = config_cls.model_validate(payload)
+    if not hasattr(config, "train") or not hasattr(config, "dataset"):
+        raise SchemaValidateError(
+            f"Train task plugin {task_type!r} config must expose train and dataset sections, "
+            f"got {type(config).__name__}",
+            action="Please make the train task config contain train/dataset sections.",
+        )
+    return config

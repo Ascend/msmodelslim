@@ -3,10 +3,8 @@
 
 """
 -------------------------------------------------------------------------
-This file is part of the MindStudio project.
-Copyright (c) 2026 Huawei Technologies Co.,Ltd.
-
-MindStudio is licensed under Mulan PSL v2.
+Copyright (c) 2026 Huawei Technologies Co., Ltd.
+msmodelslim is licensed under Mulan PSL v2.
 You can use this software according to the terms and conditions of the Mulan PSL v2.
 You may obtain a copy of Mulan PSL v2 at:
 
@@ -58,7 +56,7 @@ from msmodelslim.utils.logging import get_logger
 from msmodelslim.utils.security import safe_copy_file, set_file_stat
 
 if TYPE_CHECKING:
-    from msmodelslim.core.quantization_algorithm.paretoq.impl import ParetoQFakeQuantLinear
+    from msmodelslim.core.quantization_algorithm.qat.paretoq.impl import ParetoQFakeQuantLinear
 
 # Re-export for existing importers.
 _STRUCTURE_FILE = STRUCTURE_FILE
@@ -117,7 +115,7 @@ class CheckpointSaverFormat(QuantFormatBase):
         )
 
     def build_module_handler_map(self) -> Dict[Type[nn.Module], ModuleHandler]:
-        from msmodelslim.core.quantization_algorithm.paretoq.impl import ParetoQFakeQuantLinear
+        from msmodelslim.core.quantization_algorithm.qat.paretoq.impl import ParetoQFakeQuantLinear
 
         return {ParetoQFakeQuantLinear: self.on_paretoq_linear}
 

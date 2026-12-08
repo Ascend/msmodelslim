@@ -1,5 +1,6 @@
 pytest
 pytest-mock
+datasets==2.19.2
 coverage
 torch==2.1.0
 pyyaml

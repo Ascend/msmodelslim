@@ -40,7 +40,7 @@ class QATLinearAlgorithm(ABC):
 
     约定：
     - 由 ``AlgorithmTrainHook.pre_train`` 调用 ``replace_linears``；
-      ``qparam_names`` 回写到训练任务供优化器分组使用；
+      ``qparam_names`` 回写到 ``TrainHookContext.extra`` 供优化器分组使用；
     - ``QATTask.register_convert`` 调用 ``get_convert_processors`` 并挂到 ``IRRouter``。
     """
 

@@ -2,10 +2,8 @@
 
 """
 -------------------------------------------------------------------------
-This file is part of the MindStudio project.
-Copyright (c) 2026 Huawei Technologies Co.,Ltd.
-
-MindStudio is licensed under Mulan PSL v2.
+Copyright (c) 2026 Huawei Technologies Co., Ltd.
+msmodelslim is licensed under Mulan PSL v2.
 You can use this software according to the terms and conditions of the Mulan PSL v2.
 You may obtain a copy of Mulan PSL v2 at:
 
@@ -23,6 +21,7 @@ from .base_dataset_loader import BaseDatasetLoader
 from .jsonl_dataset_loader import JsonlDatasetLoader
 from .indexed_directory_dataset_loader import IndexedDirectoryDatasetLoader
 from .legacy_directory_dataset_loader import LegacyDirectoryDatasetLoader
+from .train_jsonl_dataset_loader import TrainJsonlDatasetLoader
 
 __all__ = [
     "VlmCalibSample",
@@ -31,4 +30,5 @@ __all__ = [
     "JsonlDatasetLoader",
     "IndexedDirectoryDatasetLoader",
     "LegacyDirectoryDatasetLoader",
+    "TrainJsonlDatasetLoader",
 ]

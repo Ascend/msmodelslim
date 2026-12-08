@@ -13,7 +13,6 @@ from msmodelslim.app.train.qat.application import (
     get_plugin,
 )
 from msmodelslim.app.train.qat.task import QATTask, QATTaskConfig
-from msmodelslim.app.train.proxy.task import TrainTask
 from msmodelslim.core.const import DeviceType
 from msmodelslim.core.quantization_format.checkpoint_format.constants import STRUCTURE_FILE
 from msmodelslim.utils.exception import SchemaValidateError
@@ -80,6 +79,36 @@ def test_QATApplication_do_deploy_skips_when_no_checkpoint(tmp_path):
     app.qat_task.build_convert_config.assert_not_called()
 
 
+def test_QATApplication_do_train_launches_paths_without_creating_adapter(tmp_path):
+    model_factory = MagicMock()
+    launcher = MagicMock()
+    app = QATApplication(
+        config=MagicMock(),
+        model_factory=model_factory,
+        train_launcher=launcher,
+    )
+
+    app.do_train(
+        config_path=tmp_path / "qat.yaml",
+        model_path=tmp_path / "model",
+        save_path=tmp_path / "out",
+        model_type="Dummy",
+        device=DeviceType.CPU,
+        device_indices=None,
+    )
+
+    model_factory.create.assert_not_called()
+    launcher.launch.assert_called_once_with(
+        model_path=tmp_path / "model",
+        model_type="Dummy",
+        save_path=tmp_path / "out",
+        config_path=tmp_path / "qat.yaml",
+        device=DeviceType.CPU,
+        device_indices=None,
+        entry_module=QATApplication.WORKER_ENTRY,
+    )
+
+
 def test_QATApplication_build_task_builds_qat_task_when_config_valid(tmp_path, monkeypatch):
     dataset = tmp_path / "train.jsonl"
     dataset.write_text('{"text":"a"}\n', encoding="utf-8")
@@ -93,8 +122,9 @@ def test_QATApplication_build_task_builds_qat_task_when_config_valid(tmp_path, m
                     "act": {"dtype": "int8"},
                 }
             ],
-            "dataset": {"train_path": str(dataset)},
-            "train": {"training_arguments": {}, "qat": {"model_max_length": 32}},
+            "dataset": {"train_path": str(dataset), "model_max_length": 32},
+            "qat": {"loss": {"type": "chunked_ce"}},
+            "train": {},
         }
     )
     monkeypatch.setattr(
@@ -106,9 +136,9 @@ def test_QATApplication_build_task_builds_qat_task_when_config_valid(tmp_path, m
         model_factory=MagicMock(),
         train_launcher=MagicMock(),
     )
-    task = app.build_task(TrainTask(config=cfg))
+    task = app.build_task()
     assert isinstance(task, QATTask)
-    assert len(task.hooks) == 1
+    assert task.config is cfg
 
 
 def test_get_plugin_returns_config_and_application_pair():

@@ -35,11 +35,12 @@ def test_proxy_dispatches_by_type(tmp_path):
         "      qparam_init: amax\n"
         "dataset:\n"
         f"  train_path: {data.as_posix()}\n"
+        "  model_max_length: 16\n"
+        "qat:\n"
+        "  loss:\n"
+        "    type: chunked_ce\n"
         "train:\n"
-        "  training_arguments:\n"
-        "    learning_rate: 1.0e-5\n"
-        "  qat:\n"
-        "    model_max_length: 16\n",
+        "  learning_rate: 1.0e-5\n",
         encoding="utf-8",
     )
     model_path = tmp_path / "model"
@@ -67,6 +68,7 @@ def test_proxy_dispatches_by_type(tmp_path):
         )
     factory.create.assert_called_once()
     train_app.run.assert_called_once()
+    assert train_app.run.call_args.kwargs["config_path"] == yaml_path
 
 
 def test_proxy_rejects_nested_spec(tmp_path):

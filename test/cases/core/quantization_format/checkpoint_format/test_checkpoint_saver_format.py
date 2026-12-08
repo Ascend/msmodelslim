@@ -7,8 +7,8 @@ from unittest.mock import MagicMock
 import pytest
 import torch
 
-from msmodelslim.core.quantization_algorithm.paretoq.config import DeployAct, ParetoQQuantSpec
-from msmodelslim.core.quantization_algorithm.paretoq.impl import ParetoQFakeQuantLinear
+from msmodelslim.core.quantization_algorithm.qat.paretoq.config import DeployAct, ParetoQQuantSpec
+from msmodelslim.core.quantization_algorithm.qat.paretoq.impl import ParetoQFakeQuantLinear
 from msmodelslim.core.quantization_format.checkpoint_format.checkpoint_saver_format import (
     CheckpointSaverFormat,
 )

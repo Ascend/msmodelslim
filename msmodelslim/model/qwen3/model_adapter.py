@@ -3,10 +3,8 @@
 
 """
 -------------------------------------------------------------------------
-This file is part of the MindStudio project.
-Copyright (c) 2026 Huawei Technologies Co.,Ltd.
-
-MindStudio is licensed under Mulan PSL v2.
+Copyright (c) 2026 Huawei Technologies Co., Ltd.
+msmodelslim is licensed under Mulan PSL v2.
 You can use this software according to the terms and conditions of the Mulan PSL v2.
 You may obtain a copy of Mulan PSL v2 at:
 
@@ -44,13 +42,13 @@ from ..interface_hub import (
     FlexSmoothQuantInterface,
     AdaptRotationInterface,
     FakeQuantInferenceInterface,
-    QATLoadInterface,
     AWQInterface,
     QuaRotInterface,
     LAOSOnlineRotationInterface,
     FA3QuantAdapterInterface,
     FA3QuantPlaceHolder,
     FlatQuantInterface,
+    ITrainModelLoader,
 )
 
 from msmodelslim.core.quantization_algorithm.flat_quant.flat_quant_utils.structure_pair import (
@@ -78,7 +76,7 @@ class Qwen3ModelAdapter(  # pylint: disable=too-many-ancestors
     AWQInterface,
     FakeQuantInferenceInterface,
     FA3QuantAdapterInterface,
-    QATLoadInterface,
+    ITrainModelLoader,
 ):
     def get_flatquant_subgraph(self) -> List[Dict[str, object]]:  # pylint: disable=arguments-differ
         """分析Qwen模型结构并注册所有相关的结构对。"""
@@ -119,14 +117,14 @@ class Qwen3ModelAdapter(  # pylint: disable=too-many-ancestors
     def init_model(self, device: DeviceType = DeviceType.NPU) -> nn.Module:
         return self._load_model(device)
 
-    def load_tokenizer_for_qat(self, model_max_length: int) -> PreTrainedTokenizerBase:
-        """Public QAT entry: load tokenizer with YAML ``model_max_length``."""
+    def load_tokenizer_for_train(self, model_max_length: int) -> PreTrainedTokenizerBase:
+        """Load the training tokenizer with YAML ``model_max_length``."""
         return self._load_tokenizer_for_qat(model_max_length=model_max_length)
 
-    def load_model_for_qat(self) -> nn.Module:
-        """Public QAT entry (PTQ-style): like ``load_model`` → ``_load_model``.
+    def load_model_for_train(self) -> nn.Module:
+        """Load the trainable model without ``device_map``; placement is Accelerate's job.
 
-        Qwen3 QAT defaults are fixed here (not from YAML train.* config):
+        Qwen3 training defaults are fixed here (not from YAML ``train.*``):
         ``torch_dtype=bfloat16``.
         """
         return self._load_model_for_qat(torch_dtype="bfloat16")

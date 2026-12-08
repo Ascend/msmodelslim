@@ -119,6 +119,8 @@ def _select_checkpoint(save_path: Path) -> Optional[Path]:
 class QATApplication:
     """QAT orchestration: task -> train -> deploy."""
 
+    WORKER_ENTRY = "msmodelslim.app.train.qat.train"
+
     def __init__(
         self,
         config: QATTaskConfig,
@@ -134,8 +136,9 @@ class QATApplication:
     @exception_catcher
     def run(
         self,
-        proxy_task: TrainTask,
+        _proxy_task: TrainTask,
         *,
+        config_path: Path,
         model_path: Path,
         save_path: Path,
         model_type: str,
@@ -144,10 +147,11 @@ class QATApplication:
     ) -> None:
         model_path = convert_to_readable_dir(model_path, param_name="model_path")
         save_path = convert_to_writable_dir(save_path, param_name="save_path")
-        # 将YAML配置变为可执行的QATTask
-        self.build_task(proxy_task)
+        # 将YAML配置变为可执行的QATTask（由 self.config 构建；父进程 proxy task 仅用于插件调度）
+        self.build_task()
         # 执行训练
         self.do_train(
+            config_path=config_path,
             model_path=model_path,
             save_path=save_path,
             model_type=model_type,
@@ -162,40 +166,35 @@ class QATApplication:
         )
         get_logger().info("QATApplication finished successfully")
 
-    def build_task(self, proxy_task: TrainTask) -> QATTask:
-        """根据已校验的 ``QATTaskConfig`` 构建 ``QATTask`` 实例。"""
-        proxy_task.config = self.config
-        self.qat_task = QATTask.build_from(self.config)
+    def build_task(self) -> QATTask:
+        """在 train 与 deploy 之前登记 convert 边。"""
+        self.qat_task = QATTask.build_task(self.config)
         get_logger().info(
-            "QATTask ready: algorithms=%s",
+            "QAT convert edges registered: algorithms=%s processors=%d",
             [a.type for a in self.config.algorithm],
+            len(self.qat_task.convert_processors),
         )
         return self.qat_task
 
     def do_train(
         self,
         *,
+        config_path: Path,
         model_path: Path,
         save_path: Path,
         model_type: str,
         device: DeviceType,
         device_indices: Optional[List[int]],
     ) -> None:
-        cfg = self.qat_task.config
-        cfg.source_model_path = str(model_path)
-        adapter = self.model_factory.create(
-            model_type=model_type,
-            model_path=model_path,
-            trust_remote_code=False,
-        )
         get_logger().info("===========QAT TRAIN===========")
         self.train_launcher.launch(
-            cfg=cfg,
-            adapter=adapter,
+            model_path=model_path,
+            model_type=model_type,
             save_path=save_path,
-            hooks=self.qat_task.hooks,
+            config_path=config_path,
             device=device,
             device_indices=device_indices,
+            entry_module=self.WORKER_ENTRY,
         )
 
     def do_deploy(

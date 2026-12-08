@@ -20,8 +20,8 @@ from __future__ import annotations
 from typing import Optional
 
 from msmodelslim.app.train.qat.qat_linear_algorithm import QATLinearAlgorithm
-from msmodelslim.core.train.protocol import ITrainHook, TrainHookContext
-from msmodelslim.core.train.task import TrainAlgorithmConfig
+from msmodelslim.app.train.qat.protocol import ITrainHook, TrainHookContext
+from msmodelslim.core.quantization_algorithm.qat.config import TrainAlgorithmConfig
 from msmodelslim.utils.exception import SchemaValidateError
 from msmodelslim.utils.plugin import TypedFactory
 
@@ -69,5 +69,3 @@ class AlgorithmTrainHook(ITrainHook):
 
         names = list(impl.qparam_names())
         ctx.extra["qparam_names"] = names
-        if ctx.core_task is not None:
-            ctx.core_task.qparam_names = names

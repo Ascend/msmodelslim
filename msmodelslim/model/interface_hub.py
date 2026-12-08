@@ -3,10 +3,8 @@
 
 """
 -------------------------------------------------------------------------
-This file is part of the MindStudio project.
-Copyright (c) 2026 Huawei Technologies Co.,Ltd.
-
-MindStudio is licensed under Mulan PSL v2.
+Copyright (c) 2026 Huawei Technologies Co., Ltd.
+msmodelslim is licensed under Mulan PSL v2.
 You can use this software according to the terms and conditions of the Mulan PSL v2.
 You may obtain a copy of Mulan PSL v2 at:
 
@@ -27,7 +25,6 @@ See the Mulan PSL v2 for more details.
 
 from msmodelslim.app.auto_tuning.model_info_interface import ModelInfoInterface as atmi
 from msmodelslim.app.naive_quantization.model_info_interface import ModelInfoInterface as nami
-from msmodelslim.core.train.protocol import QATLoadInterface
 from msmodelslim.core.quant_service.modelslim_v0.pipeline_interface import (
     PipelineInterface as ModelSlimPipelineInterfaceV0,
 )
@@ -70,6 +67,7 @@ from msmodelslim.core.quantization_algorithm.quarot import (
     QuaRotInterface,
 )
 from msmodelslim.core.quantization_algorithm.trainable_linear_quant.interface import TLQBlockDataInterface
+from msmodelslim.core.train.protocol import ITrainModelLoader
 
 
 class ModelInfoInterface(nami, atmi): ...
@@ -111,8 +109,6 @@ __all__ = [
     'ModelSlimPipelineInterfaceV1',  # For ModelSlim V1 quant service, describing the pipeline of model inference.
     'LayerWiseOffloadOptionalInterface',  # Optional interface for layer-wise runner offload customization.
     'StandingHighWithExperienceInterface',  # For standing_high_with_experience anti_outlier capability probe.
-    # QAT interface
-    'QATLoadInterface',  # For QAT train: load_tokenizer_for_qat / load_model_for_qat.
     # FA3 activation quantization interface
     'FA3QuantAdapterInterface',  # For FA3 activation quantization, inject placeholders.
     'FA3QuantPlaceHolder',  # For FA3 activation quantization, placeholders.
@@ -126,4 +122,6 @@ __all__ = [
     # save interface
     'AscendV1SaveInterface',  # For AscendV1 save.
     'AscendV1GlobalModelDtypeInterface',  # For global model torch dtype (e.g. Saver deq_scale int64).
+    # train interface
+    'ITrainModelLoader',  # For CoreTrainer tokenizer / model loading.
 ]

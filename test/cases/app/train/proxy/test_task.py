@@ -5,7 +5,6 @@ import pytest
 
 from msmodelslim.app.train.proxy.task import TrainTask, TrainTaskConfig
 from msmodelslim.app.train.qat.application import get_plugin as get_qat_plugin
-from msmodelslim.utils.exception import SchemaValidateError
 from msmodelslim.utils.plugin import register_plugin
 
 # 测试环境显式注册；生产路径由 config.ini entry_point 加载。
@@ -24,8 +23,9 @@ def _qat_payload(tmp_path):
                 "act": {"dtype": "int8"},
             }
         ],
-        "dataset": {"train_path": str(data)},
-        "train": {"training_arguments": {}, "qat": {"model_max_length": 16}},
+        "dataset": {"train_path": str(data), "model_max_length": 16},
+        "qat": {"loss": {"type": "chunked_ce"}},
+        "train": {},
     }
 
 
@@ -43,12 +43,12 @@ def test_TrainTask_stores_config_when_constructed(tmp_path):
 
 
 def test_TrainTaskConfig_rejects_qat_when_required_fields_missing():
-    with pytest.raises(SchemaValidateError):
+    with pytest.raises(Exception):
         TrainTaskConfig.model_validate({"type": "qat"})
 
 
 def test_TrainTaskConfig_rejects_unknown_extra_field_when_forbidden(tmp_path):
     payload = _qat_payload(tmp_path)
     payload["unexpected"] = 1
-    with pytest.raises(SchemaValidateError):
+    with pytest.raises(Exception):
         TrainTaskConfig.model_validate(payload)

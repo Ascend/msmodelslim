@@ -3,10 +3,8 @@
 
 """
 -------------------------------------------------------------------------
-This file is part of the MindStudio project.
-Copyright (c) 2026 Huawei Technologies Co.,Ltd.
-
-MindStudio is licensed under Mulan PSL v2.
+Copyright (c) 2026 Huawei Technologies Co., Ltd.
+msmodelslim is licensed under Mulan PSL v2.
 You can use this software according to the terms and conditions of the Mulan PSL v2.
 You may obtain a copy of Mulan PSL v2 at:
 
@@ -627,7 +625,7 @@ def _normalize_device_argv(argv: List[str]) -> List[str]:
     untouched (it takes precedence). Also applies to `analyze` so legacy
     `--device npu:0,1` enables multi-device DP via `--device_id`.
     """
-    if not argv or argv[0] not in ('quant', 'tune', 'analyze', 'eval'):
+    if not argv or argv[0] not in ('quant', 'train', 'tune', 'analyze', 'eval'):
         return argv
     if not any(arg == '--device' or arg.startswith('--device=') for arg in argv):
         return argv
@@ -718,6 +716,8 @@ def main():
         epilog="Examples:\n"
         "  msmodelslim quant --model_path ${MODEL_PATH} --save_path ${SAVE_PATH} --device npu "
         "--model_type Qwen2.5-7B-Instruct --quant_type w8a8\n"
+        "  msmodelslim train --model_path ${MODEL_PATH} --save_path ${SAVE_PATH} --config ${CONFIG} "
+        "--device npu --model_type Qwen3-32B\n"
         "  msmodelslim analyze linear --model_path ${MODEL_PATH} --model_type Qwen2.5-7B-Instruct\n"
         "  msmodelslim tune --model_path ${MODEL_PATH} --save_path ${SAVE_PATH} --config ${CONFIG} "
         "--device npu --model_type Qwen3-32B\n"
@@ -835,6 +835,75 @@ def main():
         "If this parameter is specified without a hardware type tag, the current device type is matched automatically.",
     )
     _add_log_level_args(quant_parser)
+
+    # ------------------------------------------------------------------
+    # Train command
+    # ------------------------------------------------------------------
+    train_parser = subparsers.add_parser(
+        'train',
+        help='Run model training through a train-task config',
+        formatter_class=_UnifiedHelpFormatter,
+        description='Run model training (for example QAT) and dispatch the task by the YAML type field.',
+        epilog='Examples:\n'
+        '  msmodelslim train --model_path ${MODEL_PATH} --save_path ${SAVE_PATH} --config ${CONFIG} '
+        '--device npu --model_type Qwen3-32B\n'
+        '  msmodelslim train --model_path ${MODEL_PATH} --save_path ${SAVE_PATH} --config ${CONFIG} '
+        '--device npu --device_id 0 1 2 3 --model_type Qwen3-32B\n'
+        'Output:\n'
+        '  Training checkpoints are written to the directory given by --save_path.',
+    )
+    train_parser.add_argument(
+        '--model_type',
+        dest='model_type',
+        metavar='<MODEL_TYPE>',
+        required=True,
+        type=str,
+        help="Type of model to train (e.g. 'Qwen3-32B')",
+    )
+    train_parser.add_argument(
+        '--model_path',
+        dest='model_path',
+        metavar='<PATH>',
+        required=True,
+        type=str,
+        help='Path to the original model',
+    )
+    train_parser.add_argument(
+        '--save_path',
+        dest='save_path',
+        metavar='<PATH>',
+        required=True,
+        type=str,
+        help='Path to save training outputs and checkpoints',
+    )
+    train_parser.add_argument(
+        '-c',
+        '--config',
+        '--config_path',
+        dest='config',
+        metavar='<FILE>',
+        required=True,
+        type=str,
+        help='Path to the train task config file',
+    )
+    train_parser.add_argument(
+        '--device',
+        dest='device',
+        type=str,
+        default='npu',
+        choices=[d.value for d in DeviceType],
+        help='Target device type for training [default: npu]',
+    )
+    train_parser.add_argument(
+        '--device_id',
+        dest='device_id',
+        nargs='*',
+        type=int,
+        metavar='<ID>',
+        default=None,
+        help='Device index (integer) to use for training, e.g. 0 or 0 1 2 3',
+    )
+    _add_log_level_args(train_parser)
 
     # ------------------------------------------------------------------
     # Analyze command
@@ -1208,6 +1277,10 @@ def main():
         from msmodelslim.cli.naive_quantization.__main__ import main as quant_main
 
         quant_main(args)
+    elif args.command == 'train':
+        from msmodelslim.cli.train.__main__ import main as train_main
+
+        train_main(args)
     elif args.command == 'analyze':
         from msmodelslim.cli.analysis.__main__ import main as analysis_main
 

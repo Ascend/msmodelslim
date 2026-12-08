@@ -18,45 +18,33 @@ See the Mulan PSL v2 for more details.
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional, Union
 
-from pydantic import ConfigDict, Field
+from pydantic import ConfigDict, Field, SerializeAsAny
 
 from msmodelslim.app.train.proxy.task import TrainTaskConfig
-from msmodelslim.app.train.qat.algorithm_train_hook import AlgorithmTrainHook
+from msmodelslim.app.train.qat.config import QATConfig
 from msmodelslim.core.const import DeviceType
-from msmodelslim.core.convert.config import (
-    ConvertConfig,
-    ConvertRule,
-    ModuleRule,
-    ParallelConfig,
-)
+from msmodelslim.core.convert.config import ConvertConfig, ConvertRule, ModuleRule, ParallelConfig
 from msmodelslim.core.convert.protocol import IIRTransformProcessor
 from msmodelslim.core.convert.types import IRKind
-from msmodelslim.core.quantization_format.checkpoint_format.constants import STRUCTURE_FILE
-from msmodelslim.core.train.protocol import ITrainHook
-from msmodelslim.core.train.task import (
+from msmodelslim.core.quantization_algorithm.qat.config import (
     TRAIN_ALGORITHM_PLUGIN_GROUP,
-    CoreTrainTaskConfig,
-    NestedTrainConfig,
-    QATConfig,
     TrainAlgorithmConfig,
-    TrainingArgumentsConfig,
-    CheckpointingConfig,
 )
-from msmodelslim.core.train.train_dataset_builder import TrainDatasetConfig
+from msmodelslim.core.quantization_format.checkpoint_format.constants import STRUCTURE_FILE
+from msmodelslim.core.quantization_format.registry import QuantFormatConfigList
+from msmodelslim.core.train.config import TrainConfig
+from msmodelslim.core.train.dataset.train_dataset_config import TrainDatasetConfig
 from msmodelslim.utils.exception import SchemaValidateError
-from msmodelslim.utils.plugin import TypedFactory
 from msmodelslim.utils.plugin.plugin_utils import load_plugin_component_class
 from msmodelslim.utils.security import json_safe_load
 
 
 __all__ = [
-    "CheckpointingConfig",
-    "NestedTrainConfig",
     "QATConfig",
     "QATTask",
     "QATTaskConfig",
+    "TrainConfig",
     "TrainDatasetConfig",
-    "TrainingArgumentsConfig",
 ]
 
 _PARETOQ_TENSOR_MAP = {
@@ -80,55 +68,36 @@ _SAVE_TYPE_TO_DST = {
 }
 
 
-class QATTaskConfig(TrainTaskConfig, CoreTrainTaskConfig):
-    """
-    ``type: qat`` 任务配置。
-
-    - 继承 ``TrainTaskConfig``：proxy 按 ``type`` 插件分发
-    - 继承 ``CoreTrainTaskConfig``：通用训练字段（setup 侧校验后原样下发 worker）
-    - ``train`` 段结构：``training_arguments``（通用，直通 TrainingArguments）
-      + ``qat``（QAT 专属超参）+ ``checkpointing``
-    """
+class QATTaskConfig(TrainTaskConfig):
+    """``type: qat`` 任务的强类型 YAML 配置。"""
 
     model_config = ConfigDict(extra="forbid")
 
-    type: Literal["qat"] = Field(
-        default="qat",
-        description="训练范式，固定为 qat。",
+    type: Literal["qat"] = Field(default="qat", description="训练范式，固定为 qat。")
+    algorithm: List[SerializeAsAny[TrainAlgorithmConfig]] = Field(
+        ...,
+        min_length=1,
+        description="训练算法列表，按 type 从 train_algorithm 插件组分发。",
     )
+    dataset: TrainDatasetConfig = Field(..., description="训练数据集配置。")
+    qat: QATConfig = Field(default_factory=QATConfig, description="QAT 专属训练参数。")
+    train: TrainConfig = Field(default_factory=TrainConfig, description="通用训练参数。")
+    save: QuantFormatConfigList = Field(default_factory=list, description="导出 / 保存格式列表。")
 
 
 class QATTask:
-    """
-    解析 YAML 中的算法配置，组装 ``ITrainHook``，并注册 convert ``IIRTransformProcessor``。
-
-    协议适配类来自 ``qat.algorithm_train_hook``；convert 边由算法侧 ``get_convert_processors`` 提供，
-    本 Task 仅查询并注册到路由图（开闭原则 / IoC）。
-    """
+    """父进程 deploy 蓝图：只注册 convert 边与组装 deploy 配置，不组装训练 hooks。"""
 
     def __init__(self, config: QATTaskConfig):
         self.config = config
-        self.hooks: List[ITrainHook] = []
         self.convert_processors: List[IIRTransformProcessor] = []
-        self._algo_factory = TypedFactory[Any](config_base_class=TrainAlgorithmConfig)
 
     @classmethod
-    def build_from(cls, config: QATTaskConfig) -> "QATTask":
+    def build_task(cls, config: QATTaskConfig) -> "QATTask":
+        """在 train 与 deploy 之前登记 convert 边，并返回父进程 deploy 蓝图。"""
         task = cls(config)
-        task.assemble_hooks()
         task.register_convert()
         return task
-
-    def assemble_hooks(self) -> None:
-        """解析 algorithm[]，组装为 ``ITrainHook`` 列表。"""
-        if len(self.config.algorithm) != 1:
-            raise SchemaValidateError(
-                f"MVP supports exactly one algorithm, got {len(self.config.algorithm)}",
-                action="Please set algorithm to a single paretoq block.",
-            )
-        self.hooks = [
-            AlgorithmTrainHook(self.config.algorithm[0], self._algo_factory),
-        ]
 
     def register_convert(self) -> List[IIRTransformProcessor]:
         """从算法插件查询 convert 边，并注册到默认 ``IRRouter``。"""

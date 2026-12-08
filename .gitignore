@@ -25,3 +25,6 @@ __pycache__/
 test/report/
 test/.coverage
 .coverage
+
+# ---- local tokenized dataset cache --------------------------------------
+.dataset_cache/

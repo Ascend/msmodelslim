@@ -4,10 +4,8 @@
 
 """
 -------------------------------------------------------------------------
-This file is part of the MindStudio project.
-Copyright (c) 2026 Huawei Technologies Co.,Ltd.
-
-MindStudio is licensed under Mulan PSL v2.
+Copyright (c) 2026 Huawei Technologies Co., Ltd.
+msmodelslim is licensed under Mulan PSL v2.
 You can use this software according to the terms and conditions of the Mulan PSL v2.
 You may obtain a copy of Mulan PSL v2 at:
 
@@ -38,7 +36,13 @@ from msmodelslim.core.quantization_schema.qal.qregistry import QABCRegistry
 from msmodelslim.core.quantization_algorithm.base import AutoSessionProcessor
 from msmodelslim.utils.distributed import DistHelper, get_distributed_task_work_queue
 from msmodelslim.utils.logging import logger_setter, get_logger
-from .ascendv1 import AscendV1Saver, AscendV1Config, ASCENDV1_DESC_JSON_NAME, copy_files, remove_quantization_config
+from .ascendv1 import (
+    AscendV1Saver,
+    AscendV1Config,
+    ASCENDV1_DESC_JSON_NAME,
+    copy_files,
+    remove_quantization_config,
+)
 from .interface import AscendV1SaveInterface
 from .saver import _convert_hookir_to_wrapper
 from .utils.json import JsonWriter

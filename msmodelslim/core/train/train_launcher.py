@@ -20,134 +20,89 @@ from __future__ import annotations
 import logging
 import os
 import socket
+import subprocess  # nosec B404
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence
+from typing import List, Optional
 
 from msmodelslim.core.const import DeviceType
-from msmodelslim.core.train.protocol import ITrainHook
-from msmodelslim.core.train.rank_worker import rank_worker_entry
-from msmodelslim.core.train.task import CoreTrainTaskConfig
-from msmodelslim.model import IModel
+from msmodelslim.core.train.accelerate_launch_command import AccelerateLaunchCommand
+from msmodelslim.core.train.train_launch_spec import TrainLaunchSpec
 from msmodelslim.utils.config import msmodelslim_config
-from msmodelslim.utils.exception import SchemaValidateError, UnsupportedError
-from msmodelslim.utils.logging import get_logger, get_root_logger, set_logger_level
+from msmodelslim.utils.exception import UnsupportedError
+from msmodelslim.utils.logging import get_logger, get_root_logger
 
-_WORKER_LOG_LEVEL_ENV = "MSMODELSLIM_WORKER_LOG_LEVEL"
 _KNOWN_LOG_LEVELS = frozenset({"debug", "info", "warning", "error", "critical"})
-
-
-def _child_rank_worker_entry(*worker_args) -> None:
-    level = os.environ.get(_WORKER_LOG_LEVEL_ENV) or msmodelslim_config.env_vars.log_level
-    set_logger_level(level)
-    rank_worker_entry(*worker_args)
-
-
-def _current_log_level_name() -> str:
-    level_name = logging.getLevelName(get_root_logger().getEffectiveLevel())
-    if isinstance(level_name, str) and level_name.lower() in _KNOWN_LOG_LEVELS:
-        return level_name.lower()
-    return msmodelslim_config.env_vars.log_level
+_DEFAULT_ENTRY_MODULE = "msmodelslim.core.train.rank_worker"
 
 
 class TrainLauncher:
-    """Parent-process multi-rank launcher (Accelerate). Backend only — no pick/export."""
+    """Parent-process launcher: assemble a spec, execute ``accelerate launch``, translate exit code."""
 
     def launch(
         self,
-        cfg: CoreTrainTaskConfig,
-        adapter: IModel,
+        model_path: Path,
+        model_type: str,
         save_path: Path,
-        hooks: Sequence[ITrainHook],
+        config_path: Path,
         device: DeviceType = DeviceType.NPU,
         device_indices: Optional[List[int]] = None,
+        entry_module: Optional[str] = None,
     ) -> None:
-        # cfg / hooks 须在 setup 侧已完成校验与组装；此处原样下发，worker 不再二次组装。
-        worker_args = (
-            cfg,
-            adapter,
-            save_path,
-            list(hooks),
-        )
-        num_processes = self._resolve_num_processes(device_indices)
-        self._launch_workers(
-            worker_args=worker_args,
-            num_processes=num_processes,
+        resolved_entry = self._resolve_entry_module(entry_module)
+        spec = TrainLaunchSpec(
+            config_path=Path(config_path),
+            model_path=Path(model_path),
+            model_type=str(model_type),
+            save_path=Path(save_path),
             device=device,
-            device_indices=device_indices,
+            device_indices=list(device_indices) if device_indices is not None else None,
+            master_port=self._pick_master_port(),
+            log_level=self._current_log_level_name(),
+            entry_module=resolved_entry,
         )
+        command = AccelerateLaunchCommand(spec)
+        argv = command.argv()
+        env = command.env()
+
         get_logger().info(
-            "TrainLauncher: all workers finished: num_processes=%s device=%s adapter=%s save_path=%s",
-            num_processes,
-            device,
-            type(adapter).__name__,
+            "TrainLauncher: launching accelerate: num_processes=%s device=%s entry_module=%s config=%s save_path=%s",
+            spec.num_processes,
+            device.value,
+            spec.entry_module,
+            config_path,
+            save_path,
+        )
+        try:
+            completed = subprocess.run(argv, env=env, check=False)  # nosec B603
+        except FileNotFoundError as exc:
+            raise UnsupportedError(
+                "accelerate executable was not found",
+                action="Please install accelerate before running msmodelslim train.",
+            ) from exc
+
+        if completed.returncode != 0:
+            raise RuntimeError(f"Training failed: accelerate launch exited with code {completed.returncode}")
+
+        get_logger().info(
+            "TrainLauncher: all workers finished: num_processes=%s device=%s save_path=%s",
+            spec.num_processes,
+            device.value,
             save_path,
         )
 
-    def _launch_workers(
-        self,
-        worker_args: tuple,
-        num_processes: int,
-        device: DeviceType,
-        device_indices: Optional[List[int]],
-    ) -> None:
-        try:
-            from accelerate import debug_launcher, notebook_launcher
-            from accelerate.utils import patch_environment
-        except ImportError as exc:
-            raise UnsupportedError(
-                "accelerate is required to launch QAT workers",
-                action="Please install accelerate before running QAT training.",
-            ) from exc
-        env_patch = self._build_launch_env(
-            num_processes=num_processes,
-            device=device,
-            device_indices=device_indices,
-        )
-        with patch_environment(**env_patch):
-            if device == DeviceType.CPU and num_processes > 1:
-                debug_launcher(
-                    _child_rank_worker_entry,
-                    args=worker_args,
-                    num_processes=num_processes,
-                )
-            else:
-                master_port = self._pick_master_port()
-                notebook_launcher(
-                    _child_rank_worker_entry,
-                    args=worker_args,
-                    num_processes=num_processes,
-                    mixed_precision="no",
-                    use_port=master_port,
-                )
+    @staticmethod
+    def _resolve_entry_module(entry_module: Optional[str]) -> str:
+        """Use the caller module when it is non-empty; otherwise the generic rank worker."""
+        if entry_module is not None and str(entry_module).strip():
+            return str(entry_module).strip()
+        return _DEFAULT_ENTRY_MODULE
 
-    def _build_launch_env(
-        self,
-        num_processes: int,
-        device: DeviceType,
-        device_indices: Optional[List[int]],
-    ) -> Dict[str, str]:
-        env: Dict[str, str] = {
-            _WORKER_LOG_LEVEL_ENV: _current_log_level_name(),
-        }
-        if num_processes > 1:
-            env["ACCELERATE_USE_FSDP"] = "true"
-            env["FSDP_VERSION"] = "2"
-            env["FSDP_CPU_RAM_EFFICIENT_LOADING"] = "true"
-            env["FSDP_ACTIVATION_CHECKPOINTING"] = "false"
-            env["FSDP_AUTO_WRAP_POLICY"] = "TRANSFORMER_BASED_WRAP"
-            env["FSDP_OFFLOAD_PARAMS"] = "false"
-            env["FSDP_RESHARD_AFTER_FORWARD"] = "true"
-            env["FSDP_STATE_DICT_TYPE"] = "SHARDED_STATE_DICT"
-            # Storage/backward breadcrumbs: off by default; set MSMODELSLIM_QAT_DEBUG_STORAGE=1 to enable.
-            env.setdefault("MSMODELSLIM_QAT_DEBUG_STORAGE", "0")
-
-        if device == DeviceType.CPU:
-            env["ACCELERATE_USE_CPU"] = "true"
-        elif device_indices:
-            env["ASCEND_RT_VISIBLE_DEVICES"] = ",".join(str(i) for i in device_indices)
-
-        get_logger().debug("TrainLauncher env: %s", {k: env[k] for k in sorted(env)})
-        return env
+    @staticmethod
+    def _current_log_level_name() -> str:
+        level_name = logging.getLevelName(get_root_logger().getEffectiveLevel())
+        if isinstance(level_name, str) and level_name.lower() in _KNOWN_LOG_LEVELS:
+            return level_name.lower()
+        return msmodelslim_config.env_vars.log_level
 
     @staticmethod
     def _pick_master_port() -> str:
@@ -156,7 +111,7 @@ class TrainLauncher:
             if TrainLauncher._port_is_free(requested):
                 return requested
             get_logger().warning(
-                "MASTER_PORT=%s is already in use; picking a free port instead.",
+                "MASTER_PORT=%s is already in use or invalid; picking a free port instead.",
                 requested,
             )
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
@@ -170,6 +125,8 @@ class TrainLauncher:
             port_i = int(port)
         except (TypeError, ValueError):
             return False
+        if port_i < 1 or port_i > 65535:
+            return False
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             try:
@@ -178,13 +135,5 @@ class TrainLauncher:
                 return False
         return True
 
-    @staticmethod
-    def _resolve_num_processes(device_indices: Optional[List[int]]) -> int:
-        if device_indices is not None:
-            if len(device_indices) < 1:
-                raise SchemaValidateError(
-                    "device_id list must contain at least one index",
-                    action="Please pass --device_id 0 or a non-empty device list.",
-                )
-            return len(device_indices)
-        return 1
+
+__all__ = ["TrainLauncher"]
