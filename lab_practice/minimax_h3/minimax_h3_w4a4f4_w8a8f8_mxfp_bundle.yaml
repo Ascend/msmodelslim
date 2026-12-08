@@ -80,6 +80,14 @@ spec:
           symmetric: true
           ext:
             enable_search: true
+    - type: fa3_quant
+      include:
+      - transformer_blocks.*.attn
+      qconfig:
+        dtype: fp8_e4m3
+        method: minmax
+        scope: per_token
+        symmetric: true
     ref2va:
     - type: linear_quant
       include:
@@ -146,6 +154,14 @@ spec:
           symmetric: true
           ext:
             enable_search: true
+    - type: fa3_quant
+      include:
+      - transformer_blocks.*.attn
+      qconfig:
+        dtype: fp8_e4m3
+        method: minmax
+        scope: per_token
+        symmetric: true
     video_vae:
     - type: quarot
       online: false

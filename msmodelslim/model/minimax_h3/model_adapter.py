@@ -37,7 +37,7 @@ from msmodelslim.utils.exception import InvalidModelError
 
 from .audio_vae_adapter import MiniMaxH3AudioVAEModelAdapter
 from .dit_adapter import MiniMaxH3DiTModelAdapter
-from .native_mapper import MiniMaxH3NativeWeightMapper, build_native_replacement_tree
+from .native_mapper import build_native_replacement_tree
 from .text_encoder_adapter import MiniMaxH3TextEncoderModelAdapter
 from .video_vae_adapter import MiniMaxH3VideoVAEModelAdapter
 
@@ -397,7 +397,6 @@ __all__ = [
     "MiniMaxH3BundleModelAdapter",
     "MiniMaxH3DiTModelAdapter",
     "MiniMaxH3ModelConfig",
-    "MiniMaxH3NativeWeightMapper",
     "MiniMaxH3TextEncoderModelAdapter",
     "MiniMaxH3VideoVAEModelAdapter",
     "resolve_component",

@@ -559,14 +559,85 @@ def safe_open_read_all(path: Path) -> dict:
         return {k: f.get_tensor(k) for k in f.keys()}
 
 
+def _merge_missing_values(base: dict, extra: dict) -> dict:
+    """Keep native values and add configuration entries produced by quantization."""
+    for key, value in extra.items():
+        if key not in base:
+            base[key] = value
+        elif isinstance(base[key], dict) and isinstance(value, dict):
+            _merge_missing_values(base[key], value)
+    return base
+
+
+def _write_merged_json(native_path: Path, quant_path: Path, output_path: Path) -> None:
+    native_config = json.loads(native_path.read_text())
+    quant_config = json.loads(quant_path.read_text())
+    output_path.write_text(json.dumps(_merge_missing_values(native_config, quant_config), indent=2))
+
+
+def _map_quant_description_key(name: str, key: str, source_to_native: dict[str, str]) -> str:
+    """Map a quant metadata key without discarding non-weight entries such as FA3."""
+    if key in source_to_native:
+        return source_to_native[key]
+    if key.endswith("_scale") and key[:-6] in source_to_native:
+        return source_to_native[key[:-6]] + "_scale"
+
+    if key.startswith("fa_layer_states/"):
+        layer_key = key.removeprefix("fa_layer_states/")
+        return f"fa_layer_states/{_map_quant_description_key(name, layer_key, source_to_native)}"
+
+    if name in {"fl2va", "ref2va"}:
+        mapped_key = re.sub(
+            r"^token_refiner\.refiner_blocks\.(\d+)\.attn\.to_[qkv]\.(weight(?:_scale)?|bias)$",
+            r"token_refiner.blocks.\1.attn.qkv_proj.\2",
+            key,
+        )
+        mapped_key = re.sub(
+            r"^token_refiner\.refiner_blocks\.(\d+)\.ff\.net\.0\.proj\.(weight(?:_scale)?|bias)$",
+            r"token_refiner.blocks.\1.mlp.fc1.\2",
+            mapped_key,
+        )
+        mapped_key = re.sub(r"^transformer_blocks\.(\d+)\.", r"blocks.\1.", mapped_key)
+        mapped_key = re.sub(
+            r"^blocks\.(\d+)\.attn\.to_[qkv]\.(weight(?:_scale)?|bias)$",
+            r"blocks.\1.attn.qkv_proj.\2",
+            mapped_key,
+        )
+        return re.sub(
+            r"^blocks\.(\d+)\.ff\.net\.0\.proj\.(weight(?:_scale)?|bias)$",
+            r"blocks.\1.mlp.fc1.\2",
+            mapped_key,
+        )
+    if name == "audio_vae":
+        return key.removeprefix("model.")
+    if name == "video_vae":
+        mapped_key = re.sub(
+            r"^decoder\.transformer_blocks\.(\d+)\.attn\.to_[qkv]\.(weight(?:_scale)?|bias)$",
+            r"decoder.transformer_blocks.\1.attn.to_qkv.\2",
+            key,
+        )
+        return re.sub(
+            r"^decoder\.transformer_blocks\.(\d+)\.ff\.net\.0\.proj\.(weight(?:_scale)?|bias)$",
+            r"decoder.transformer_blocks.\1.ff.w1.\2",
+            mapped_key,
+        )
+    return key
+
+
 # ----------------------------------------------------------------------------- 量化元数据（键对齐到映射后 native）
-def write_quant_metadata(name: str, quant_root: Path, out_dir: Path, nat: dict, prov: dict, dequant_mode: bool) -> None:
+def write_quant_metadata(
+    name: str,
+    quant_root: Path,
+    out_dir: Path,
+    nat: dict,
+    prov: dict,
+    dequant_mode: bool,
+) -> None:
     """把量化检查点的 config/best-practice/索引/键描述写入映射输出，键对齐 native。
 
     * config.json / <best_practice>.yaml：原样复制（不含权重键）。
-    * quant_model_weights.safetensors.index.json：native 键 -> 实际输出分片（复用映射输出的 index）。
-    * quant_model_description.json：native 键 -> 量化类型；源来自 prov（native->量化键），
-      无源的（mask_token/filter/rope.inv_freq 等 native-only 回填键）标为 FLOAT。
+    * model.safetensors.index.json：唯一权重索引，与 native 源模型保持一致。
+    * quant_model_description.json：保留全部量化元数据并把键名映射到 native。
     """
     quant_dir = _resolve_quant_dir(quant_root, name)
     for fname in ("config.json", BEST_PRACTICE_YAML[name]):
@@ -576,21 +647,30 @@ def write_quant_metadata(name: str, quant_root: Path, out_dir: Path, nat: dict, 
         if src.exists():
             shutil.copyfile(src, out_dir / fname)
 
-    index_path = out_dir / "model.safetensors.index.json"
-    if index_path.exists():
-        index = json.loads(index_path.read_text())
-        (out_dir / "quant_model_weights.safetensors.index.json").write_text(json.dumps(index, indent=2))
+    (out_dir / "quant_model_weights.safetensors.index.json").unlink(missing_ok=True)
 
     if dequant_mode:
         return
     desc_path = quant_dir / "quant_model_description.json"
     if desc_path.exists():
         desc = json.loads(desc_path.read_text())
-        native_desc = {nk: desc.get(prov.get(nk, ""), "FLOAT") for nk in sorted(nat)}
+        source_to_native = {source_key: native_key for native_key, source_key in prov.items()}
+        native_desc = {
+            _map_quant_description_key(name, source_key, source_to_native): value for source_key, value in desc.items()
+        }
+        native_desc = {
+            key: value
+            for key, value in native_desc.items()
+            if key in nat
+            or key.startswith("fa_layer_states/")
+            or not key.endswith((".weight", ".bias", ".weight_scale", ".weight_dual_scale", ".weight_offset"))
+        }
+        for native_key in sorted(nat):
+            native_desc.setdefault(native_key, "FLOAT")
         (out_dir / "quant_model_description.json").write_text(json.dumps(native_desc, indent=2))
 
 
-def preserve_vae_remote_runtime(name: str, native_root: Path, out_dir: Path) -> str:
+def preserve_vae_remote_runtime(name: str, native_root: Path, out_dir: Path, quant_root: Path) -> str:
     """保留 VAE wrapper 的 remote-code 与配置，并返回唯一权重分片名。"""
     native_dir = native_root / name
     for src in native_dir.glob("*.py"):
@@ -602,7 +682,13 @@ def preserve_vae_remote_runtime(name: str, native_root: Path, out_dir: Path) -> 
                 "model.load_state_dict(state_dict, strict=False)",
             )
             (out_dir / src.name).write_text(text, encoding="utf-8")
-    shutil.copyfile(native_dir / "config.json", out_dir / "config.json")
+    quant_dir = _resolve_quant_dir(quant_root, name)
+    native_config = native_dir / "config.json"
+    quant_config = quant_dir / "config.json"
+    if native_config.is_file() and quant_config.is_file():
+        _write_merged_json(native_config, quant_config, out_dir / "config.json")
+    else:
+        shutil.copyfile(native_config, out_dir / "config.json")
 
     shards = sorted(out_dir.glob("model-*.safetensors"))
     if len(shards) != 1:
@@ -612,7 +698,12 @@ def preserve_vae_remote_runtime(name: str, native_root: Path, out_dir: Path) -> 
         source_dir = native_dir / "source"
         out_source_dir = out_dir / "source"
         out_source_dir.mkdir(exist_ok=True)
-        shutil.copyfile(source_dir / "config.json", out_source_dir / "config.json")
+        native_source_config = source_dir / "config.json"
+        quant_source_config = quant_dir / "source" / "config.json"
+        if native_source_config.is_file() and quant_source_config.is_file():
+            _write_merged_json(native_source_config, quant_source_config, out_source_dir / "config.json")
+        else:
+            shutil.copyfile(native_source_config, out_source_dir / "config.json")
         target = out_source_dir / "model.safetensors"
         target.unlink(missing_ok=True)
         target.symlink_to(f"../{shards[0].name}")
@@ -628,16 +719,15 @@ def preserve_vae_remote_runtime(name: str, native_root: Path, out_dir: Path) -> 
 
 
 def _rewrite_vae_index_paths(out_dir: Path, weight_path: str) -> None:
-    for filename in ("model.safetensors.index.json", "quant_model_weights.safetensors.index.json"):
-        path = out_dir / filename
-        if not path.is_file():
-            continue
-        index = json.loads(path.read_text())
-        weight_map = index.get("weight_map", {})
-        if not weight_map:
-            continue
-        index["weight_map"] = {key: weight_path for key in weight_map}
-        path.write_text(json.dumps(index, indent=2))
+    path = out_dir / "model.safetensors.index.json"
+    if not path.is_file():
+        return
+    index = json.loads(path.read_text())
+    weight_map = index.get("weight_map", {})
+    if not weight_map:
+        return
+    index["weight_map"] = {key: weight_path for key in weight_map}
+    path.write_text(json.dumps(index, indent=2))
 
 
 def _copy_path(source: Path, target: Path) -> None:
@@ -685,70 +775,6 @@ def _clear_directory(path: Path) -> None:
     if path.exists():
         shutil.rmtree(path)
     path.mkdir(parents=True, exist_ok=True)
-
-
-def _replace_weights_preserving_layout(
-    source_dir: Path,
-    quant_dir: Path,
-    out_dir: Path,
-    quant_prefix: str,
-    output_prefix: str,
-) -> None:
-    _clear_directory(out_dir)
-    for path in source_dir.rglob("*"):
-        if path.is_file() and path.suffix != ".safetensors" and path.name != f"{output_prefix}.safetensors.index.json":
-            relative_path = path.relative_to(source_dir)
-            _copy_path(path, out_dir / relative_path)
-
-    quant_index_path = quant_dir / f"{quant_prefix}.safetensors.index.json"
-    quant_index = json.loads(quant_index_path.read_text())
-    quant_weight_map = quant_index.get("weight_map", {})
-
-    def put_quant_tensor(output_tensors: dict, tensor_key: str) -> None:
-        """写入量化主键，并同步写入伴生的 _scale 键（如果存在）。"""
-        with safe_open(quant_dir / quant_weight_map[tensor_key], framework="pt") as quant_file:
-            output_tensors[tensor_key] = quant_file.get_tensor(tensor_key)
-        scale_key = f"{tensor_key}_scale"
-        if scale_key in quant_weight_map:
-            with safe_open(quant_dir / quant_weight_map[scale_key], framework="pt") as quant_file:
-                output_tensors[scale_key] = quant_file.get_tensor(scale_key)
-
-    source_index_path = source_dir / f"{output_prefix}.safetensors.index.json"
-
-    if source_index_path.exists():
-        source_index = json.loads(source_index_path.read_text())
-        source_weight_map = source_index.get("weight_map", {})
-        output_weight_map = {}
-        output_total_size = 0
-        for shard in sorted(set(source_weight_map.values())):
-            output_tensors = {}
-            for key, source_shard in source_weight_map.items():
-                if source_shard != shard:
-                    continue
-                if key in quant_weight_map:
-                    put_quant_tensor(output_tensors, key)
-                else:
-                    with safe_open(source_dir / source_shard, framework="pt") as source_file:
-                        output_tensors[key] = source_file.get_tensor(key)
-            save_file(output_tensors, out_dir / shard)
-            for key, tensor in output_tensors.items():
-                output_weight_map[key] = shard
-                output_total_size += tensor.numel() * tensor.element_size()
-        output_metadata = dict(source_index.get("metadata", {}))
-        output_metadata["total_size"] = output_total_size
-        output_index = {"metadata": output_metadata, "weight_map": output_weight_map}
-        (out_dir / source_index_path.name).write_text(json.dumps(output_index, indent=2))
-        return
-
-    source_weight_path = source_dir / f"{output_prefix}.safetensors"
-    output_tensors = {}
-    with safe_open(source_weight_path, framework="pt") as source_file:
-        for key in source_file.keys():
-            if key in quant_weight_map:
-                put_quant_tensor(output_tensors, key)
-            else:
-                output_tensors[key] = source_file.get_tensor(key)
-    save_file(output_tensors, out_dir / source_weight_path.name)
 
 
 def _copy_native_weights(mapped_dir: Path, out_dir: Path) -> None:
@@ -877,7 +903,7 @@ def convert_component(name: str, quant_root: Path, native_root: Path, out_root: 
     log(f"  [{name}] done: {info}")
     write_quant_metadata(name, quant_root, out_dir, nat, prov, dequant_mode)
     if name in ("video_vae", "audio_vae"):
-        shard_name = preserve_vae_remote_runtime(name, native_root, out_dir)
+        shard_name = preserve_vae_remote_runtime(name, native_root, out_dir, quant_root)
         _rewrite_vae_index_paths(out_dir, shard_name)
 
 
@@ -960,54 +986,3 @@ def verify_keys(out_root: Path, native_root: Path, components: list[str], dequan
 
 
 # ----------------------------------------------------------------------------- 入口
-
-
-class MiniMaxH3NativeWeightMapper:
-    """Native FL2VA weight mapping API integrated into the unified adapter."""
-
-    @staticmethod
-    def dequant(weight: torch.Tensor, scale: torch.Tensor) -> torch.Tensor:
-        return dequant(weight, scale)
-
-    @staticmethod
-    def load_quant_component(quant_dir: Path, dequant_mode: bool, name: str) -> dict:
-        return load_quant_component(quant_dir, dequant_mode, name)
-
-    @staticmethod
-    def map_dit(weights: dict) -> tuple:
-        return map_dit(weights)
-
-    @staticmethod
-    def strip_model(weights: dict, audio: bool = False) -> tuple:
-        return strip_model(weights, audio)
-
-    @staticmethod
-    def map_video_vae(weights: dict) -> tuple:
-        return map_video_vae(weights)
-
-    @staticmethod
-    def convert_component(
-        name: str,
-        quant_root: Path,
-        native_root: Path,
-        out_root: Path,
-        dequant_mode: bool,
-    ) -> None:
-        convert_component(name, quant_root, native_root, out_root, dequant_mode)
-
-    @staticmethod
-    def backfill_native_only(
-        out_root: Path,
-        native_root: Path,
-        components: list[str],
-    ) -> None:
-        backfill_native_only(out_root, native_root, components)
-
-    @staticmethod
-    def verify_keys(
-        out_root: Path,
-        native_root: Path,
-        components: list[str],
-        dequant_mode: bool,
-    ) -> bool:
-        return verify_keys(out_root, native_root, components, dequant_mode)

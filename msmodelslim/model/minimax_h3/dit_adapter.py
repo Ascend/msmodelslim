@@ -285,7 +285,12 @@ class MiniMaxH3DiTModelAdapter(
         _ascendv1_native_postprocess(self, save_directory)
 
     def handle_dataset(self, dataset: Any, device: DeviceType = DeviceType.NPU) -> list[Any]:
-        """Capture the official DiT inputs from the local modular pipeline."""
+        """Validate and pass through calibration samples without model execution."""
+        _ = device
+        return _parse_calibration_samples(dataset)
+
+    def _capture_calibration_inputs(self, dataset: Any) -> list[Any]:
+        """Capture official DiT inputs for calibration-only processors."""
         samples = _parse_calibration_samples(dataset)
         sample = samples[1] if "ref2va" in _normalize_model_type(self.model_type) and len(samples) > 1 else samples[0]
         workflow = "ref2va" if "ref2va" in _normalize_model_type(self.model_type) else "fl2va"
@@ -733,6 +738,11 @@ class MiniMaxH3DiTModelAdapter(
                     "或在配置中提供 denoising 输入（latents/timestep/encoder_hidden_states 等）以启用校准前向。"
                 ),
             )
+
+        if isinstance(inputs, dict) and inputs.get("text"):
+            inputs = self._capture_calibration_inputs([inputs])[0]
+        elif isinstance(inputs, (list, tuple)) and inputs and isinstance(inputs[0], dict) and inputs[0].get("text"):
+            inputs = self._capture_calibration_inputs(list(inputs))[0]
 
         # 截获第一个 Block 的输入
         first_block_input = None
