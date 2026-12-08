@@ -40,6 +40,7 @@ from msmodelslim.core.quantization_algorithm.analysis.unary_operator.metrics.ra_
 )
 from msmodelslim.utils.exception import InvalidDatasetError, MisbehaviorError
 from msmodelslim.utils.logging import logger_setter, get_logger
+from msmodelslim.utils.seed import seed_all
 
 from .pipeline_loader_infra import AnalysisPipelineLoaderInfra
 from ..interface import (
@@ -147,6 +148,16 @@ class PipelineAnalysisService(IAnalysisService):
 
         if device is DeviceType.NPU:
             torch.npu.set_compile_mode(jit_compile=False)
+
+        # 固定随机种子并启用确定性算法，保证敏感层分数跨运行严格可复现。
+        # 注意: seed_all 内部会调用 torch.use_deterministic_algorithms(False)，
+        # 因此需要在它之后再显式开启确定性模式（NPU MatMul 默认在部分
+        # M 维度下存在非确定累加，见 attention_mse 分数波动的根因分析）。
+        if device is DeviceType.NPU and device_indices and len(device_indices) == 1:
+            torch.npu.set_device(f"npu:{device_indices[0]}")
+        common_seed = 42
+        seed_all(seed=common_seed, mode=True)
+        torch.use_deterministic_algorithms(True)
 
         if is_random_token_metric(analysis_config.metrics):
             # ra_compress 自带随机重复段校准输入：token id 由 ra_compress 组件直接构造，并在运行期
