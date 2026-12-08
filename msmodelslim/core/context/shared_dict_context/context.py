@@ -52,10 +52,14 @@ class SharedDictContext(BaseContext):
         return self._namespaces
 
     def __getitem__(self, key: str) -> SharedNamespace:
-        if key not in self._namespaces:
+        ns = self._namespaces.get(key)
+        if ns is None:
             manager = self._ensure_manager()
-            self._namespaces[key] = SharedNamespace(self._enable_debug, manager)
-        return self._namespaces[key]
+            created = SharedNamespace(self._enable_debug, manager)
+            # setdefault：若并发下其他进程已先创建，则复用已存在的命名空间，
+            # 避免多进程各自创建 SharedNamespace 后互相覆盖（layer_analysis 发布竞态）。
+            ns = self._namespaces.setdefault(key, created)
+        return ns
 
     def __repr__(self) -> str:
         return f"SharedContext(namespaces={list(self._namespaces.keys())})"
