@@ -209,11 +209,9 @@ def pack_hif4_scale_to_fp32(scale_factor, scale_lv2, scale_lv3):
         mant_bits = torch.clamp(mant, 0, 3).to(torch.uint8)
         return (exp_bits << 2) | mant_bits
 
-    f_u8 = _to_e6m2_bits(scale_factor.squeeze()).to(torch.int32)
-    if f_u8.dim() < scale_lv2.dim():
-        f_u8 = f_u8.unsqueeze(-1)
-
     l2_u8 = pack_hif4_scale_e1_to_uint8(scale_lv2).to(torch.int32)
+    # Each block contributes one Lv1 byte and one Lv2 byte, including single-block rows.
+    f_u8 = _to_e6m2_bits(scale_factor).to(torch.int32).reshape_as(l2_u8)
     l3_u8 = pack_hif4_scale_e1_to_uint8(scale_lv3).to(torch.int32)
     # The first Lv3 group occupies the low byte and the second group occupies the high byte.
     l3_u16 = (l3_u8[..., 1:2] << 8) | (l3_u8[..., 0:1])

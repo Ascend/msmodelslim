@@ -343,10 +343,13 @@ class MiniMaxH3DiTModelAdapter(
         transformer = getattr(pipeline, transformer_name)
         captured_inputs = {}
         real_latents: list[torch.Tensor] = []
+        inputs_captured = TransformersForwardBreak("DiT calibration inputs captured")
 
         def capture_transformer_input(_module, _hook_args, hook_kwargs):
             if not captured_inputs:
                 captured_inputs.update(hook_kwargs)
+                if captured_inputs and not need_real_latent:
+                    raise inputs_captured
 
         def capture_vae_latent(_module, hook_args, hook_kwargs):
             latent = next((item for item in hook_args if torch.is_tensor(item)), None)
@@ -372,6 +375,7 @@ class MiniMaxH3DiTModelAdapter(
         geometry_kwargs = {}
         if height and width:
             geometry_kwargs.update(height=height, width=width)
+        calibration_steps = 2  # Two scheduler time points are needed for one denoising step.
         try:
             if workflow == "ref2va":
                 references = [
@@ -382,7 +386,7 @@ class MiniMaxH3DiTModelAdapter(
                     prompt=prompt,
                     references=references,
                     num_frames=num_frames,
-                    num_inference_steps=1,
+                    num_inference_steps=calibration_steps,
                     generator=generator,
                     **geometry_kwargs,
                 )
@@ -391,13 +395,17 @@ class MiniMaxH3DiTModelAdapter(
                     prompt=prompt,
                     image=load_image(sample["image"]),
                     num_frames=num_frames,
-                    num_inference_steps=1,
+                    num_inference_steps=calibration_steps,
                     generator=generator,
                     **geometry_kwargs,
                 )
+        except TransformersForwardBreak as error:
+            if error is not inputs_captured:
+                raise
         finally:
             for hook in hooks:
                 hook.remove()
+            inputs_captured.__traceback__ = None
             del pipeline
             gc.collect()
             if torch.npu.is_available():

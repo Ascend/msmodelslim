@@ -161,6 +161,19 @@ class TestPackHif4ScaleE1(unittest.TestCase):
 
 # ---------- pack_hif4_scale_to_fp32 tests ----------
 class TestPackHif4ScaleToFp32(unittest.TestCase):
+    def test_keeps_one_scale_word_per_row_and_block(self):
+        factors = torch.tensor([[1.0, 2.0], [0.5, 4.0]]).reshape(2, 2, 1, 1, 1)
+        lv2 = torch.ones(2, 2, 8, 1, 1)
+        lv3 = torch.ones(2, 2, 8, 2, 1)
+        lv2[0, 0, 0] = lv2[1, 1, 7] = 2
+        lv3[0, 0, 1, 0] = lv3[1, 0, 5, 1] = lv3[1, 1, 0, 0] = 2
+        expected = torch.tensor([[0x000401C0, 0xC4], [0x080000BC, 0x000180C8]], dtype=torch.int32)
+        for blocks in (1, 2):
+            with self.subTest(blocks=blocks):
+                packed = pack_hif4_scale_to_fp32(factors[:, :blocks], lv2[:, :blocks], lv3[:, :blocks])
+                self.assertEqual(packed.dtype, torch.float32)
+                self.assertTrue(torch.equal(packed.view(torch.int32), expected[:, :blocks]))
+
     def test_basic_packing(self):
         """Test the whole packing chain: scale_factor, lv2, lv3 -> float32 bits."""
         scale_factor = torch.tensor([1.0, 2.0], dtype=torch.float32).reshape(2, 1, 1, 1)

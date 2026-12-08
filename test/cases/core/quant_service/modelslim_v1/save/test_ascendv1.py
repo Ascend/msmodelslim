@@ -704,6 +704,33 @@ class TestSingleVsMergedFaQuantTypeConsistent:
         )
 
 
+@pytest.mark.parametrize(
+    "handler",
+    [
+        AscendV1Saver.on_w4a4_hif4_dynamic_per_block,
+        AscendV1Saver.on_w4a8_hif4_mxfp8_dynamic_per_block,
+    ],
+)
+@pytest.mark.parametrize("bias", [None, torch.tensor([1.5, -2.25], dtype=torch.bfloat16)])
+def test_hif4_linear_writes_current_bias_if_present(handler, bias):
+    saver = _make_mock_saver()
+    module = SimpleNamespace(
+        weight=torch.ones(2, 64),
+        bias=bias,
+        weight_scale_factor=torch.ones(2, 1, 1, 1, 1),
+        weight_scale_lv2=torch.ones(2, 1, 8, 1, 1),
+        weight_scale_lv3=torch.ones(2, 1, 8, 2, 1),
+    )
+    handler(saver, "attn.to_v", module)
+    written = {key: (label, value) for (key, label, value), _ in saver.write_tensor.call_args_list}
+    if bias is None:
+        assert "attn.to_v.bias" not in written
+    else:
+        label, actual = written["attn.to_v.bias"]
+        assert label == "FLOAT"
+        torch.testing.assert_close(actual, bias.float(), rtol=0, atol=0)
+
+
 class TestW4A8MxfpPassthroughSave:
     @patch("msmodelslim.core.quant_service.modelslim_v1.save.ascendv1.dist.is_initialized")
     def test_views_packed_int8_as_uint8_and_labels_w4a8_mxfp(self, mock_dist_init, tmp_path):

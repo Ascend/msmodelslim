@@ -38,6 +38,7 @@ from msmodelslim.model.base import BaseModelAdapter
 from msmodelslim.model.interface_hub import (
     AscendV1SaveInterface,
     FA3QuantAdapterInterface,
+    FA3QuantPlaceHolder,
     FlexSmoothQuantInterface,
     ModelInfoInterface,
     ModelSlimPipelineInterfaceV1,
@@ -276,6 +277,19 @@ class MiniMaxH3VideoVAEModelAdapter(  # pylint: disable=too-many-ancestors
                 return attn.to_out[0](hidden_states)
 
             module.forward = MethodType(new_forward, module)
+
+        for name, module in root_module.named_modules():
+            if module.__class__.__name__ != "MiniMaxH3VideoAttention":
+                continue
+            full_name = f"{root_name}.{name}" if root_name and name else root_name or name
+            if not should_inject(full_name) or hasattr(module, "fa3_q"):
+                continue
+            prefix = f"{name}." if name else ""
+            root_module.set_submodule(f"{prefix}fa3_q", FA3QuantPlaceHolder(ratio=0.9999))
+            root_module.set_submodule(f"{prefix}fa3_k", FA3QuantPlaceHolder(ratio=0.9999))
+            root_module.set_submodule(f"{prefix}fa3_v", FA3QuantPlaceHolder(ratio=1.0))
+            _wrap_attention_forward(module)
+            get_logger().info("Injected Video VAE FA3 placeholders for %s", full_name)
 
     def get_rotate_map(self, block_size: int) -> tuple:
         """构造离线旋转对（仅保留严格等价的 V/OV 子图）。

@@ -582,6 +582,8 @@ class AscendV1Saver(AutoSaverProcessor):
                     )
                 ),
             )
+            if module.bias is not None:
+                self.write_tensor(prefix + ".bias", "FLOAT", module.bias.to(torch.float32))
 
     def on_w4a4_hif4_dynamic_per_block(self, prefix: str, module: qir.W4A4Hif4DynamicPerBlockFakeQuantLinear):
         self.update_quant_type("W4A4_HIFP4")
@@ -597,6 +599,8 @@ class AscendV1Saver(AutoSaverProcessor):
                     )
                 ),
             )
+            if module.bias is not None:
+                self.write_tensor(prefix + ".bias", "FLOAT", module.bias.to(torch.float32))
 
     def on_float_linear(self, prefix: str, module: nn.Linear):
         self.update_quant_type("FLOAT")
