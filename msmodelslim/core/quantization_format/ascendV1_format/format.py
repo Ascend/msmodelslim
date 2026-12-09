@@ -27,10 +27,9 @@ from typing import Any, Dict, List, Optional, Set
 import torch
 from torch import nn
 
-from msmodelslim.core.quantization_schema.attention import FakeQuantDynamicCache
+from msmodelslim.core.quantization_schema.attention import FakeQuantCacheINT8PerChannel
 from msmodelslim.core.quantization_schema.auto import (
     AutoFakeQuantActivation,
-    AutoFakeQuantDynamicCache,
     AutoFakeQuantLinear,
 )
 from msmodelslim.core.quantization_algorithm.quant.fa3.interface import FA3QuantAdapterInterface
@@ -224,11 +223,11 @@ class AscendV1Format(IFormatLoader):
             get_logger().warning("inject_fa3_placeholders failed: %s", exc)
 
     def _apply_kv_cache_ir(self, model: nn.Module) -> None:
-        """Apply FakeQuantDynamicCache IR to every attention layer that has C8 KV-cache tensors.
+        """Apply FakeQuantCacheINT8PerChannel IR to every attention layer that has C8 KV-cache tensors.
 
         Reuses ``inject_fa3_placeholders`` (same as FA3) to wrap attention forward and
         create ``fa_k`` / ``fa_v`` placeholders, then replaces those placeholders with
-        real ``FakeQuantDynamicCache`` modules via ``KvCacheIrBuilder.transform_shell``.
+        real ``FakeQuantCacheINT8PerChannel`` modules via ``KvCacheIrBuilder.transform_shell``.
         """
         kv_cache_type = self.description.get("kv_cache_type")
         if kv_cache_type != "C8":
@@ -255,28 +254,20 @@ class AscendV1Format(IFormatLoader):
                     attention_layers[layer_idx] = name
 
         decoder = self._decoder.kv_cache("C8")
-        builder = IrBuilder.create(FakeQuantDynamicCache)
+        builder = IrBuilder.create(FakeQuantCacheINT8PerChannel)
         inserted = 0
         for _layer_idx, attn_name in attention_layers.items():
-            k_prefix = f"{attn_name}.k_proj"
-            v_prefix = f"{attn_name}.v_proj"
-            if not self.store.has(f"{k_prefix}.kv_cache_scale"):
-                continue
-            # fa_k -> FakeQuantDynamicCache
-            k_name = f"{attn_name}.fa_k"
-            k_source = model.get_submodule(k_name)
-            if isinstance(k_source, AutoFakeQuantDynamicCache):
-                continue
-            k_spec = decoder.structure(k_prefix, self.group_size)
-            builder.transform_shell(model, k_name, k_source, structure=k_spec)
-            # fa_v -> FakeQuantDynamicCache
-            v_name = f"{attn_name}.fa_v"
-            v_source = model.get_submodule(v_name)
-            if isinstance(v_source, AutoFakeQuantDynamicCache):
-                continue
-            v_spec = decoder.structure(v_prefix, self.group_size)
-            builder.transform_shell(model, v_name, v_source, structure=v_spec)
-            inserted += 2
+            for branch in ("k", "v"):
+                prefix = f"{attn_name}.{branch}_proj"
+                if not self.store.has(f"{prefix}.kv_cache_scale"):
+                    continue
+                name = f"{attn_name}.fa_{branch}"
+                source = model.get_submodule(name)
+                if isinstance(source, FakeQuantCacheINT8PerChannel):
+                    continue
+                spec = decoder.structure(prefix, self.group_size)
+                builder.transform_shell(model, name, source, structure=spec)
+                inserted += 1
         if inserted:
             get_logger().info("Applied AscendV1 IR structure: inserted %d KV-cache IR modules", inserted)
 
@@ -295,7 +286,7 @@ class AscendV1Format(IFormatLoader):
     # ---- Hydrate ----
 
     def _hydrate_named_module(self, name: str, module: nn.Module) -> int:
-        if isinstance(module, AutoFakeQuantDynamicCache):
+        if isinstance(module, FakeQuantCacheINT8PerChannel):
             # Map module name back to safetensors key prefix.
             # fa_k / key_states_quantizer -> {parent}.k_proj
             # fa_v / value_states_quantizer -> {parent}.v_proj

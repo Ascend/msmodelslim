@@ -21,11 +21,13 @@ See the Mulan PSL v2 for more details.
 
 import unittest
 
+import pytest
+
 import torch
 
 # 导入实现以确保注册
 from msmodelslim.core.quantization_schema.api import calculate_qparam, quantize, dequantize, fake_quantize
-from msmodelslim.core.quantization_schema.qal import QDType, QParam, QScope, QStorage
+from msmodelslim.core.quantization_schema.qal import QDType, QParam, QScheme, QScope, QStorage
 from msmodelslim.core.quantization_schema.api.impl.fp_quantization import FP8_E4M3_MAX, FP8_E4M3_MIN
 
 
@@ -132,9 +134,56 @@ class TestFP8Dequantize(unittest.TestCase):
         max_val = torch.tensor([400.0])
         q_param = calculate_qparam(min_val, max_val, QDType.FP8_E4M3, QScope.PER_TENSOR, True)
         result = fake_quantize(QStorage(QDType.FLOAT, x), q_param)
-        # 由于量化误差，结果应该近似但不完全等于输入
-        self.assertTrue(torch.allclose(result.value, x, atol=10.0))
+        scale = q_param.ext["scale"]
+        expected = (x / scale).clamp(-448, 448).to(torch.float8_e4m3fn).float() * scale
+        torch.testing.assert_close(result.value, expected, rtol=0, atol=0)
 
 
 if __name__ == '__main__':
     unittest.main()
+
+
+@pytest.mark.parametrize("dtype", [QDType.FP4_E2M1, QDType.FP8_E4M3])
+def test_quantize_and_dequantize_match_each_head_when_scales_differ(dtype):
+    x = torch.linspace(-7, 9, 48).reshape(2, 2, 3, 4).transpose(2, 3)
+    scales = torch.tensor([0.25, 2.0])
+    param = QParam(QScheme(dtype=dtype, scope=QScope.PER_HEAD, symmetric=True), ext={"scale": scales})
+    encoded = quantize(QStorage(QDType.FLOAT, x), param)
+    decoded = dequantize(encoded, param)
+    for head, scale in enumerate(scales):
+        reference = QParam(QScheme(dtype=dtype, scope=QScope.PER_TENSOR, symmetric=True), ext={"scale": scale})
+        codes = quantize(QStorage(QDType.FLOAT, x[:, head]), reference)
+        torch.testing.assert_close(encoded.value[:, head].float(), codes.value.float())
+        torch.testing.assert_close(decoded.value[:, head], dequantize(codes, reference).value)
+
+
+@pytest.mark.parametrize("scope", [QScope.PER_TENSOR, QScope.PER_CHANNEL, QScope.PER_TOKEN, QScope.PER_HEAD])
+@pytest.mark.parametrize("dtype", [QDType.FP4_E2M1, QDType.FP8_E4M3])
+def test_quantize_rounds_to_format_grid_when_input_is_between_codes(scope, dtype):
+    values = torch.tensor([0.0, 0.0009, 0.0011, 0.25, 0.75, 1.1, 1.25, 1.3, 1.75, 2.5, 3.5, 5.0, 512.0])
+    fp4_expected = torch.tensor([0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.5, 2.0, 2.0, 4.0, 4.0, 6.0])
+    x = torch.stack((values, -values)).unsqueeze(0)
+    if dtype == QDType.FP8_E4M3:
+        expected = x.clamp(-448, 448).to(torch.float8_e4m3fn).float()
+    else:
+        expected = torch.stack((fp4_expected, -fp4_expected)).unsqueeze(0)
+    param = QParam(QScheme(dtype=dtype, scope=scope, symmetric=True), ext={"scale": torch.ones(1)})
+    torch.testing.assert_close(quantize(QStorage(QDType.FLOAT, x), param).value.float(), expected, rtol=0, atol=0)
+
+
+def test_fp4_per_block_rounds_each_value_when_using_calibrated_scale():
+    param = QParam(
+        QScheme(dtype=QDType.FP4_E2M1, scope=QScope.PER_BLOCK, symmetric=True), ext={"scale": torch.tensor([2.0])}
+    )
+    x = torch.tensor([2.6, -2.6])
+    torch.testing.assert_close(fake_quantize(QStorage(QDType.FLOAT, x), param).value, torch.tensor([3.0, -3.0]))
+
+
+@pytest.mark.parametrize("dtype", [QDType.FP4_E2M1, QDType.FP8_E4M3])
+def test_zero_fp16_token_round_trips_without_nan(dtype):
+    """场景：半精度输入含全零 token。预期：量化再反量化得到有限的零值。"""
+    x = torch.zeros(1, 4, dtype=torch.float16)
+    param = calculate_qparam(x.amin(-1, keepdim=True), x.amax(-1, keepdim=True), dtype, QScope.PER_TOKEN, True)
+    assert (param.ext["scale"] > 0).all()
+    restored = fake_quantize(QStorage(QDType.FLOAT, x), param).value
+    torch.testing.assert_close(restored, torch.zeros_like(restored))

@@ -18,9 +18,9 @@ MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
 See the Mulan PSL v2 for more details.
 -------------------------------------------------------------------------
 
-KvCacheIrBuilder: IrBuilder for FakeQuantDynamicCache (KV-cache fake-quant IR).
+KvCacheIrBuilder: IrBuilder for FakeQuantCacheINT8PerChannel (KV-cache fake-quant IR).
 
-transform_shell  — create a meta-parameter FakeQuantDynamicCache and INSERT it
+transform_shell  — create a meta-parameter FakeQuantCacheINT8PerChannel and INSERT it
                    (replacing the FA3QuantPlaceHolder left by inject_fa3_placeholders).
 bind_from_param_set — fill the IR module from a plain-tensor KvCacheParamSet
                        (scale / offset decoded by the Format decoder).
@@ -32,7 +32,7 @@ from typing import Tuple
 import torch
 from torch import nn
 
-from msmodelslim.core.quantization_schema.attention import FakeQuantDynamicCache
+from msmodelslim.core.quantization_schema.attention import FakeQuantCacheINT8PerChannel
 from msmodelslim.core.quantization_schema.qal import QParam
 from msmodelslim.core.quantization_schema.qal.qregistry import QABCRegistry
 from msmodelslim.utils.exception import SchemaValidateError
@@ -47,7 +47,7 @@ def _meta_empty(shape: Tuple[int, ...], dtype: torch.dtype) -> torch.Tensor:
 
 @dataclass
 class KvCacheStructureSpec(IrStructureSpec):
-    """IR-semantic structure description for FakeQuantDynamicCache."""
+    """IR-semantic structure description for FakeQuantCacheINT8PerChannel."""
 
     scale_shape: Tuple[int, ...]
     offset_shape: Tuple[int, ...]
@@ -75,9 +75,9 @@ def _copy_module_params(dst: nn.Module, src: nn.Module, device: torch.device) ->
             param.copy_(src_params[name].to(device=param.device, dtype=param.dtype))
 
 
-@QABCRegistry.register(dispatch_key=FakeQuantDynamicCache, abc_class=IrBuilder)
+@QABCRegistry.register(dispatch_key=FakeQuantCacheINT8PerChannel, abc_class=IrBuilder)
 class KvCacheIrBuilder(IrBuilder):
-    """IrBuilder bound to ``FakeQuantDynamicCache`` via QABCRegistry."""
+    """IrBuilder bound to ``FakeQuantCacheINT8PerChannel`` via QABCRegistry."""
 
     def transform_shell(
         self,
@@ -87,7 +87,7 @@ class KvCacheIrBuilder(IrBuilder):
         *,
         structure: KvCacheStructureSpec,
     ) -> TransformResult:
-        """Create a meta-parameter ``FakeQuantDynamicCache`` and INSERT it into ``model``.
+        """Create a meta-parameter ``FakeQuantCacheINT8PerChannel`` and INSERT it into ``model``.
 
         ``source_module`` is the ``FA3QuantPlaceHolder`` left by
         ``inject_fa3_placeholders``; it is replaced by the real IR module.
@@ -103,15 +103,15 @@ class KvCacheIrBuilder(IrBuilder):
             scheme=structure.scheme,
             ext={"scale": scale, "offset": offset},
         )
-        new_module = FakeQuantDynamicCache(x_q_param)
+        new_module = FakeQuantCacheINT8PerChannel(x_q_param)
         set_module(model, module_name, new_module)
         return TransformResult(mode=ApplyMode.INSERT, module=new_module)
 
     def bind_from_param_set(self, ir_module: nn.Module, param_set: KvCacheParamSet) -> None:
-        """Fill an already-transformed ``FakeQuantDynamicCache`` from plain tensors."""
-        if not isinstance(ir_module, FakeQuantDynamicCache):
+        """Fill an already-transformed ``FakeQuantCacheINT8PerChannel`` from plain tensors."""
+        if not isinstance(ir_module, FakeQuantCacheINT8PerChannel):
             raise SchemaValidateError(
-                f"Expected FakeQuantDynamicCache, got {type(ir_module).__name__}",
+                f"Expected FakeQuantCacheINT8PerChannel, got {type(ir_module).__name__}",
                 action="Please run transform_shell before bind_from_param_set.",
             )
         if not isinstance(param_set, KvCacheParamSet):
@@ -123,7 +123,7 @@ class KvCacheIrBuilder(IrBuilder):
             scheme=param_set.scheme,
             ext={"scale": param_set.kv_cache_scale, "offset": param_set.kv_cache_offset},
         )
-        filled = FakeQuantDynamicCache(x_q_param)
+        filled = FakeQuantCacheINT8PerChannel(x_q_param)
         device = torch.device("cpu")
         for p in filled.parameters():
             device = p.device

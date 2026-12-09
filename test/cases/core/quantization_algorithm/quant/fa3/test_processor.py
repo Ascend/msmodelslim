@@ -30,6 +30,7 @@ from msmodelslim.core.base.protocol import BatchProcessRequest
 from msmodelslim.core.quantization_schema import (
     FP8FakeQuantActivationPerHead,
     FakeQuantActivationPerBlock,
+    HIF4FakeQuantActivationPerBlock,
     FakeQuantActivationPerToken,
     HIF8FakeQuantActivationPerHead,
     HIF8FakeQuantActivationPerTensor,
@@ -343,6 +344,33 @@ class TestFA3QuantProcessor(unittest.TestCase):
         mock_create.assert_called_once()
         self.assertIs(layer.fa_q, real_ir)
 
+    @patch("msmodelslim.core.quantization_schema.auto.AutoFakeQuantActivation.create")
+    def test_postprocess_replaces_observer_with_hif4_per_block_IR_when_hif4_qconfig(self, mock_create):
+        model = create_simple_model()
+        config = create_processor_config(
+            include=["layer.fa_q"], qconfig=create_qconfig(QDType.HiF4, QScope.PER_BLOCK, symmetric=True)
+        )
+        processor = FA3QuantProcessor(model, config, self.adapter)
+
+        layer = nn.Module()
+        layer.fa_q = _FA3PerHeadObserver(ratio=1.0)
+        model.layer = layer
+
+        request = BatchProcessRequest(name="layer", module=layer, datas=None, outputs=None)
+
+        qparam = QParam(scheme=QScheme(scope=QScope.PER_BLOCK, dtype=QDType.HiF4, symmetric=True))
+        real_ir = HIF4FakeQuantActivationPerBlock(qparam)
+        mock_create.return_value = real_ir
+
+        processor.postprocess(request)
+        mock_create.assert_called_once()
+        self.assertIs(layer.fa_q, real_ir)
+
+    def test_is_data_free_returns_True_when_hif4_per_block(self):
+        config = create_processor_config(qconfig=create_qconfig(QDType.HiF4, QScope.PER_BLOCK))
+        processor = FA3QuantProcessor(self.simple_model, config, self.adapter)
+        self.assertTrue(processor.is_data_free())
+
     def test_postprocess_raises_UnsupportedError_when_unsupported_scope(self):
         model = create_simple_model()
         config = create_processor_config(
@@ -504,7 +532,7 @@ class TestFA3QuantProcessor(unittest.TestCase):
 
     def test_postprocess_replaces_observer_with_mxfp8_ir_when_per_channel_calibrated(self):
         from msmodelslim.core.quantization_algorithm.quant.fa3.processor import _FA3PerChannelObserver
-        from msmodelslim.core.quantization_schema.mxfp8_activation_static import MXFP8FakeQuantActivationPerChannel
+        from msmodelslim.core.quantization_schema.activation import MXFP8FakeQuantActivationPerChannel
 
         details = {
             "fa_v": create_qconfig(QDType.MXFP8, QScope.PER_CHANNEL).model_dump(),
@@ -664,7 +692,8 @@ def test_fa3_postprocess_rejects_fixed_per_head_scale_when_adapter_omits_num_hea
         processor.postprocess(request)
 
 
-def test_fa3_postprocess_rejects_fixed_scale_when_dtype_is_not_hif8():
+@pytest.mark.parametrize("dtype, scope", [(QDType.INT8, QScope.PER_HEAD), (QDType.FP8_E4M3, QScope.PER_TENSOR)])
+def test_fa3_postprocess_rejects_fixed_scale_when_dtype_is_not_hif8(dtype, scope):
     model = nn.Module()
     request = BatchProcessRequest(name="", module=model, datas=[])
     adapter = create_mock_adapter()
@@ -672,7 +701,7 @@ def test_fa3_postprocess_rejects_fixed_scale_when_dtype_is_not_hif8():
         "fa_q", FA3QuantPlaceHolder(num_heads=2)
     )
     config = create_processor_config(
-        qconfig=QConfig(dtype=QDType.INT8, scope=QScope.PER_HEAD, symmetric=True, method="static"),
+        qconfig=QConfig(dtype=dtype, scope=scope, symmetric=True, method="static"),
     )
     processor = FA3QuantProcessor(model, config, adapter)
 

@@ -22,11 +22,14 @@ See the Mulan PSL v2 for more details.
 import torch
 from torch import nn
 
-from msmodelslim.core.quantization_schema.api import fake_quantize
-from msmodelslim.core.quantization_schema.qal import QABCRegistry, QDType, QParam, QStorage
+from msmodelslim.utils.exception import SchemaValidateError
+
 from msmodelslim.utils.logging import logger_setter
-from .auto import AutoFakeQuantActivation
-from .const import mxfp8_per_channel_sym
+
+from ..api import fake_quantize
+from ..auto import AutoFakeQuantActivation
+from ..const import mxfp8_per_channel_sym
+from ..qal import QABCRegistry, QDType, QParam, QStorage
 
 
 @QABCRegistry.multi_register(dispatch_key=[mxfp8_per_channel_sym], abc_type=AutoFakeQuantActivation)
@@ -43,9 +46,12 @@ class MXFP8FakeQuantActivationPerChannel(AutoFakeQuantActivation):
         super().__init__()
         self.x_q_scheme = x_q_param.scheme
 
-        scale = x_q_param.ext.get("scale")
+        scale = (x_q_param.ext or {}).get("scale")
         if scale is None:
-            raise ValueError(f"`scale` is needed in ext but is missing for {self.__class__.__name__}")
+            raise SchemaValidateError(
+                f"`scale` is needed in ext but is missing for {self.__class__.__name__}",
+                action="Provide a calibrated scale in ext.",
+            )
 
         self.input_scale = nn.Parameter(scale, requires_grad=False)
 

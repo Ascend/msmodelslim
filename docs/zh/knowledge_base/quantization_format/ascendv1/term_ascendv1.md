@@ -114,10 +114,12 @@ AscendV1 本质上是一套**昇腾推理侧的量化模型落盘约定**：它�
 7. `WFP8AFP8_DYNAMIC`
 8. `W8A8_MXFP8`
 9. `W4A8_MXFP`
-10. `W4A4_DYNAMIC`
-11. `W4A4_MXFP4`
-12. `W4A4_MXFP4_DUALSCALE`
-13. `W4A4_MXFP4_SVD`（SVDQuant 残差导出时在底层量化类型后追加的后缀标记，非独立交付件小节）
+10. `W4A8_HIFP4_MXFP8`
+11. `W4A4_DYNAMIC`
+12. `W4A4_MXFP4`
+13. `W4A4_MXFP4_DUALSCALE`
+14. `W4A4_MXFP4_SVD`（SVDQuant 残差导出时在底层量化类型后追加的后缀标记，非独立交付件小节）
+15. `W4A4_HIFP4`
 
 ### 3.3 <span id="optional-quarot">可选导出：QuaRot 相关文件</span>
 
@@ -211,6 +213,8 @@ optional/
 | `W8A8_MXFP8` | 支持 | [W8A8 MX 动态量化](../../quantization_schema/linear_layer_quantization/term_w8a8_mx_dynamic.md) | [W8A8_MXFP8 描述键](#desc-mxfp) | [W8A8_MXFP8 权重张量](#st-mxfp) |
 | `W4A8_MXFP` | 支持 | [W4A8 MX 动态量化](../../quantization_schema/linear_layer_quantization/term_w4a8_mx_dynamic.md) | [W4A8_MXFP 描述键](#desc-mxfp) | [W4A8_MXFP 权重张量](#st-mxfp) |
 | `W4A4_MXFP4` | 支持 | [W4A4 MX 动态量化](../../quantization_schema/linear_layer_quantization/term_w4a4_mx_dynamic.md) | [W4A4_MXFP4 描述键](#desc-mxfp) | [W4A4_MXFP4 权重张量](#st-mxfp) |
+| `W4A8_HIFP4_MXFP8` | 支持 | HiF4 权重与 MXFP8 动态激活 | [描述键](#hif4-weight-mxfp8-act) | [权重张量](#hif4-weight-mxfp8-act) |
+| `W4A4_HIFP4` | 支持 | HiF4 权重与 HiF4 动态激活 | [描述键](#hif4-weight-hif4-act) | [权重张量](#hif4-weight-hif4-act) |
 | `W4A4_MXFP4_DUALSCALE` | 支持 | [W4A4 MX 双 Scale](../../quantization_schema/linear_layer_quantization/term_w4a4_mx_dualscale.md) | [W4A4_MXFP4_DUALSCALE 描述键](#desc-mxfp-dualscale) | [W4A4_MXFP4_DUALSCALE 权重张量](#st-mxfp-dualscale) |
 | `C8` | 支持 | [KVCache-PerChannel](../../quantization_schema/kv_cache_quantization/term_kv_cache_perchannel.md) | [C8 描述键](#desc-c8) | [C8 权重张量](#st-c8) |
 | `FAQuant` | 支持 | [FA 量化](../../quantization_schema/fa_quantization/README.md) | [FAQuant 描述键](#desc-faquant) | [FAQuant 权重张量](#st-faquant) |
@@ -495,15 +499,17 @@ W8A8 静态激活相关字段与 W8A8_DYNAMIC 权重量化字段的并集：
 | `{prefix}.fa_v.scale` | `"FAQuant"` | V 激活量化 scale（该分支为静态量化时写出） |
 | `{prefix}.fa_v.offset` | `"FAQuant"` | V 激活量化 zero-point（该分支为静态量化时写出） |
 | `{prefix}.quant_type` | string | 该注意力层 FA 量化类型串，取值见下方规则，例如 `INT8`、`FP8_DYNAMIC`、`Q_INT8_DYNAMIC_KV_INT8`、`QK_MXFP8_DYNAMIC_V_MXFP8_PER_CHANNEL` |
-| `fa_quant_type` | string | 全局 FA 量化类型（启用 FA 量化时写入，如 `"FAQuant"`） |
+| `fa_quant_type` | string | 全局 FA 量化类型。FP8 per-tensor 的保存入口使用 `FAQuant`，HiF8 per-tensor 的保存入口使用 `FAKQuant` |
+
+同一注意力层只能启用 `fa3_quant` 或 `dynamic_cache` 中的一种，两者共用该层的 `{prefix}.quant_type`。单独启用 INT8 per-channel KV cache 时，全局 `kv_cache_type` 为 `C8`，层描述按量化分支写为 `K_INT8_PER_CHANNEL`、`V_INT8_PER_CHANNEL` 或 `KV_INT8_PER_CHANNEL`。
 
 **`{prefix}.quant_type` 取值规则**：
 
 | 规则 | 说明 | 示例 |
 | --- | --- | --- |
-| 数据类型名 | 类型串采用数据类型名称：FP8（E4M3）为 `FP8`，INT8 为 `INT8`，MXFP4 为 `MXFP4`，MXFP8 为 `MXFP8` | — |
-| 动态标记 | 动态（per-token/per-block）在类型名后追加 `_DYNAMIC`；静态不加 | per-token 动态的 INT8 记作 `INT8_DYNAMIC` |
-| per-channel 标记 | per-channel 静态在类型名后追加 `_PER_CHANNEL`，以与 per-head 静态区分 | per-channel 静态的 MXFP8 记作 `MXFP8_PER_CHANNEL` |
+| 数据类型名 | FP8 E4M3 写作 `FP8`，FP4 E2M1 写作 `FP4_E2M1`，HiF4 写作 `HIF4`。INT8、MXFP4、MXFP8 直接使用格式名 | — |
+| 动态标记 | 单一动态粒度使用 `{格式}_DYNAMIC`。FP4 E2M1 支持两种动态粒度，在 `DYNAMIC` 前显式追加粒度 | `INT8_DYNAMIC`、`FP4_E2M1_PER_BLOCK_DYNAMIC` |
+| 静态粒度 | per-tensor 追加 `_PER_TENSOR`，per-channel 追加 `_PER_CHANNEL`，per-head 只写格式名 | `FP8_PER_TENSOR`、`MXFP8_PER_CHANNEL` |
 | 前缀规则 | 采用同一量化方式的分支合并，按 Q/K/V/P 顺序拼接前缀；QKV 三分支完全一致时省略前缀 | Q、K 采用同一量化方式记作 `QK_...`；QKV 一致时省略前缀 |
 | 多组拼接 | 不同量化方式的分组之间以 `_` 连接 | `Q_INT8_DYNAMIC_KV_INT8`、`QK_MXFP8_DYNAMIC_V_MXFP8_PER_CHANNEL` |
 
@@ -518,19 +524,44 @@ W8A8 静态激活相关字段与 W8A8_DYNAMIC 权重量化字段的并集：
 | `Q_INT8_DYNAMIC_KV_INT8` | [FA Q-INT8 动态 K/V-INT8 静态量化](../../quantization_schema/fa_quantization/term_fa_q_int8_dynamic_kv_int8.md) |
 | `Q_FP8_DYNAMIC_KV_FP8` | [FA Q-FP8 动态 K/V-FP8 静态量化](../../quantization_schema/fa_quantization/term_fa_q_fp8_dynamic_kv_fp8.md) |
 | `QK_MXFP8_DYNAMIC_V_MXFP8_PER_CHANNEL` | [FA QK-MXFP8 动态 / V-MXFP8 PerChannel 静态量化](../../quantization_schema/fa_quantization/term_fa_qk_mxfp8_dynamic_v_mxfp8_perchannel.md) |
+| `FP8_PER_TENSOR` | FP8 E4M3 per-tensor 静态量化 |
+| `FP4_E2M1_PER_TOKEN_DYNAMIC` | FP4 E2M1 per-token 动态量化 |
+| `FP4_E2M1_PER_BLOCK_DYNAMIC` | FP4 E2M1 per-block 动态量化，块长 32 |
+| `HIF4_DYNAMIC` | HiF4 per-block 动态量化，块长 64 |
+| `Q_FP8_PER_TENSOR_KV_FP4_E2M1_PER_BLOCK_DYNAMIC` | [Q 使用 FP8 静态量化，K/V 使用 FP4 动态量化](../../quantization_algorithm/fa3_quant/usage_fa3_quant.md#fp8-static-fp4-block) |
 
-静态分支落盘 `scale` / `offset`：per-head 静态写出 float32 类型的 scale，并写出一个取值为零的 zero-point，INT8 方案为零值 int8、FP8 方案为零值 float32。per-channel 静态（MXFP8）将 E8M0 共享指数编码为 uint8（exp + 127）写为 scale，并随附 uint8 零值 zero-point。动态分支（per-token / per-block）对应激活不落盘 `scale` / `offset`，仅写入上述 `{prefix}.quant_type`。算法配置见《[FA3 Quant](../../quantization_algorithm/fa3_quant/term_fa3_quant.md)》。
+静态分支落盘 `scale` / `offset`。FP8 和 HiF8 的 per-tensor scale 与零 offset 均为 float32，形状为 `(1,)`。per-head 静态写出 float32 类型的 scale，并写出一个取值为零的 zero-point，INT8 方案为零值 int8、FP8 方案为零值 float32。per-channel 静态（MXFP8）将 E8M0 共享指数编码为 uint8（exp + 127）写为 scale，并随附 uint8 零值 zero-point。动态分支（per-token / per-block）对应激活不落盘 `scale` / `offset`，仅写入上述 `{prefix}.quant_type`。算法配置见《[FA3 Quant](../../quantization_algorithm/fa3_quant/term_fa3_quant.md)》。
 
 **<span id="st-faquant">`quant_model_weights*.safetensors`</span>**
 
 | 张量名 | 数据类型 | 说明 |
 | --- | --- | --- |
-| `{prefix}.fa_q.scale` | float32 或 uint8 | Q 的静态 scale：per-head 为 float32，per-channel 为 uint8（E8M0 指数 exp + 127） |
-| `{prefix}.fa_q.offset` | int8、float32 或 uint8 | Q 的静态 zero-point：per-head 为 int8（INT8）或 float32（FP8）零值，per-channel 为 uint8 零值 |
-| `{prefix}.fa_k.scale` | float32 或 uint8 | K 的静态 scale：per-head 为 float32，per-channel 为 uint8（E8M0 指数 exp + 127） |
-| `{prefix}.fa_k.offset` | int8、float32 或 uint8 | K 的静态 zero-point：per-head 为 int8（INT8）或 float32（FP8）零值，per-channel 为 uint8 零值 |
-| `{prefix}.fa_v.scale` | float32 或 uint8 | V 的静态 scale：per-head 为 float32，per-channel 为 uint8（E8M0 指数 exp + 127） |
-| `{prefix}.fa_v.offset` | int8、float32 或 uint8 | V 的静态 zero-point：per-head 为 int8（INT8）或 float32（FP8）零值，per-channel 为 uint8 零值 |
+| `{prefix}.fa_q.scale` | float32 或 uint8 | Q 的静态 scale：per-head 和 per-tensor 为 float32，per-channel 为 uint8（E8M0 指数 exp + 127） |
+| `{prefix}.fa_q.offset` | int8、float32 或 uint8 | Q 的静态 zero-point：per-head 为 int8（INT8）或 float32（FP8）零值，per-tensor 为 float32 零值，per-channel 为 uint8 零值 |
+| `{prefix}.fa_k.scale` | float32 或 uint8 | K 的静态 scale：per-head 和 per-tensor 为 float32，per-channel 为 uint8（E8M0 指数 exp + 127） |
+| `{prefix}.fa_k.offset` | int8、float32 或 uint8 | K 的静态 zero-point：per-head 为 int8（INT8）或 float32（FP8）零值，per-tensor 为 float32 零值，per-channel 为 uint8 零值 |
+| `{prefix}.fa_v.scale` | float32 或 uint8 | V 的静态 scale：per-head 和 per-tensor 为 float32，per-channel 为 uint8（E8M0 指数 exp + 127） |
+| `{prefix}.fa_v.offset` | int8、float32 或 uint8 | V 的静态 zero-point：per-head 为 int8（INT8）或 float32（FP8）零值，per-tensor 为 float32 零值，per-channel 为 uint8 零值 |
+
+### 6.14 <span id="hif4-weight-mxfp8-act">W4A8_HIFP4_MXFP8</span>
+
+线性层权重使用 HiF4，以 64 个权重为一组（`group_size=64`）。激活使用动态 MXFP8，其 scale 在前向时按块计算。
+
+| 字段 | `quant_model_description.json` 标签 | safetensors 张量 |
+| --- | --- | --- |
+| `{prefix}.weight` | `W4A8_HIFP4_MXFP8` | `uint8`，每字节存两个 HiF4 权重，前一个位于低四位 |
+| `{prefix}.weight_scale` | `W4A8_HIFP4_MXFP8` | `float32` 位容器，每组的三级权重 scale 打包为 32 位 |
+| `{prefix}.bias`（可选） | `FLOAT` | 原偏置值，按 `float32` 保存 |
+
+### 6.15 <span id="hif4-weight-hif4-act">W4A4_HIFP4</span>
+
+线性层的权重与激活均使用 HiF4。权重按 `group_size=64` 分组保存，激活在前向时按块计算三级 scale。
+
+| 字段 | `quant_model_description.json` 标签 | safetensors 张量 |
+| --- | --- | --- |
+| `{prefix}.weight` | `W4A4_HIFP4` | `uint8`，每字节存两个 HiF4 权重，前一个位于低四位 |
+| `{prefix}.weight_scale` | `W4A4_HIFP4` | `float32` 位容器，每组的三级权重 scale 打包为 32 位 |
+| `{prefix}.bias`（可选） | `FLOAT` | 原偏置值，按 `float32` 保存 |
 
 ---
 

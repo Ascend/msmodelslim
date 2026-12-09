@@ -33,6 +33,7 @@ from msmodelslim.core.quantization_schema import (
 from msmodelslim.core.quantization_schema.api.impl.hif8_quantization import hif8_round
 from msmodelslim.core.quantization_schema.const import hif8_per_tensor_sym, hif8_per_head_sym
 from msmodelslim.core.quantization_schema.qal import QParam, QScope, QStorage
+from msmodelslim.utils.exception import SchemaValidateError
 
 
 class BaseActivationTestMixin:
@@ -55,12 +56,6 @@ class BaseActivationTestMixin:
     def _make_input(self, batch=2, num_heads=4, seq_len=10, head_dim=16, dtype=torch.float32, requires_grad=False):
         return torch.randn(batch, num_heads, seq_len, head_dim, dtype=dtype, requires_grad=requires_grad)
 
-    def _get_expected_x_2d(self, x):
-        """返回 forward 内部 fake_quantize 接收的 2D 张量。
-        形状: (batch * seq_len * head_dim, num_heads)
-        """
-        return x.movedim(1, -1).reshape(-1, x.shape[1])
-
     def _rand_like(self, x):
         return torch.rand_like(x)
 
@@ -73,10 +68,10 @@ class BaseActivationTestMixin:
         self.assertIsInstance(module.input_scale, nn.Parameter)
         self.assertFalse(module.input_scale.requires_grad)
 
-    def test_init_missing_scale_raises_attribute_error_when_ext_is_none(self):
-        """ext 为 None 时，ext.get('scale') 抛出 AttributeError"""
+    def test_init_missing_scale_raises_schema_validate_error_when_ext_is_none(self):
+        """ext 为 None 时报告配置错误"""
         bad_param = QParam(scheme=self.scheme_const)  # ext 默认为 None
-        with self.assertRaises(AttributeError):
+        with self.assertRaises(SchemaValidateError):
             self.module_class(bad_param)  # pylint: disable=not-callable
 
     # ---------- forward 测试 ----------
@@ -84,7 +79,7 @@ class BaseActivationTestMixin:
         """forward 调用 fake_quantize，内部转换为 per-channel 量化最后一维（num_heads）"""
         with patch(self.fake_quantize_path) as mock_fq:
             x = self._make_input(batch=2, num_heads=self.num_heads, seq_len=10, head_dim=16)
-            expected_x_2d = self._get_expected_x_2d(x)
+            expected_x_2d = x.movedim(1, -1).reshape(-1, self.num_heads)
             fake_result = MagicMock()
             fake_result.value = torch.rand_like(expected_x_2d)
             mock_fq.return_value = fake_result
@@ -114,15 +109,14 @@ class BaseActivationTestMixin:
     def test_forward_output_shape_matches_input(self):
         """forward 输出的形状与输入完全相同"""
         with patch(self.fake_quantize_path) as mock_fq:
-            module = self.module_class(self.q_param)  # pylint: disable=not-callable
             for shape in [(2, 4, 10, 16), (1, 1, 1, 8), (4, 8, 32, 64)]:
                 x = torch.randn(*shape)
-                x_2d = self._get_expected_x_2d(x)
+                param = QParam(scheme=self.scheme_const, ext={"scale": torch.ones(shape[1])})
+                module = self.module_class(param)  # pylint: disable=not-callable
 
-                # 修复 cell-var-from-loop: 将 x_2d 作为默认参数绑定
-                def side_effect(_, __, x_2d=x_2d):
+                def side_effect(storage, _):
                     mock_value = MagicMock()
-                    mock_value.value = self._rand_like(x_2d)
+                    mock_value.value = self._rand_like(storage.value)
                     return mock_value
 
                 mock_fq.side_effect = side_effect
@@ -135,11 +129,10 @@ class BaseActivationTestMixin:
             module = self.module_class(self.q_param)  # pylint: disable=not-callable
             for dtype in [torch.float32, torch.float16, torch.bfloat16]:
                 x = self._make_input(dtype=dtype)
-                x_2d = self._get_expected_x_2d(x)
 
-                def side_effect(_, __, x_2d=x_2d):
+                def side_effect(storage, _):
                     mock_value = MagicMock()
-                    mock_value.value = self._rand_like(x_2d)
+                    mock_value.value = self._rand_like(storage.value)
                     return mock_value
 
                 mock_fq.side_effect = side_effect
@@ -151,11 +144,10 @@ class BaseActivationTestMixin:
         with patch(self.fake_quantize_path) as mock_fq:
             module = self.module_class(self.q_param)  # pylint: disable=not-callable
             x = self._make_input(requires_grad=True)
-            x_2d = self._get_expected_x_2d(x)
 
-            def side_effect(_, __, x_2d=x_2d):
+            def side_effect(storage, _):
                 mock_value = MagicMock()
-                mock_value.value = self._rand_like(x_2d)
+                mock_value.value = self._rand_like(storage.value)
                 return mock_value
 
             mock_fq.side_effect = side_effect
@@ -167,11 +159,10 @@ class BaseActivationTestMixin:
         with patch(self.fake_quantize_path) as mock_fq:
             module = self.module_class(self.q_param)  # pylint: disable=not-callable
             x = -torch.abs(self._make_input())
-            x_2d = self._get_expected_x_2d(x)
 
-            def side_effect(_, __, x_2d=x_2d):
+            def side_effect(storage, _):
                 mock_value = MagicMock()
-                mock_value.value = self._rand_like(x_2d)
+                mock_value.value = self._rand_like(storage.value)
                 return mock_value
 
             mock_fq.side_effect = side_effect
@@ -183,11 +174,10 @@ class BaseActivationTestMixin:
         with patch(self.fake_quantize_path) as mock_fq:
             module = self.module_class(self.q_param)  # pylint: disable=not-callable
             x = self._make_input()
-            x_2d_orig = self._get_expected_x_2d(x)
 
-            def side_effect(_, __, x_2d_orig=x_2d_orig):
+            def side_effect(storage, _):
                 mock_value = MagicMock()
-                mock_value.value = x_2d_orig + 100.0
+                mock_value.value = storage.value + 100.0
                 return mock_value
 
             mock_fq.side_effect = side_effect
@@ -203,11 +193,10 @@ class BaseActivationTestMixin:
         with patch(self.fake_quantize_path) as mock_fq:
             module = self.module_class(q_param)  # pylint: disable=not-callable
             x = torch.randn(2, 1, 10, 16)
-            x_2d = self._get_expected_x_2d(x)
 
-            def side_effect(_, __, x_2d=x_2d):
+            def side_effect(storage, _):
                 mock_value = MagicMock()
-                mock_value.value = torch.rand_like(x_2d)
+                mock_value.value = torch.rand_like(storage.value)
                 return mock_value
 
             mock_fq.side_effect = side_effect
@@ -280,7 +269,7 @@ def test_hif8_static_restores_scale_in_fp32_when_storage_context_is_low_precisio
 @pytest.mark.parametrize("scope", ["per_tensor", "per_head"])
 def test_hif8_static_rejects_parameters_when_scale_is_missing(scope):
     scheme = hif8_per_tensor_sym if scope == "per_tensor" else hif8_per_head_sym
-    with pytest.raises(ValueError, match="scale"):
+    with pytest.raises(SchemaValidateError, match="scale"):
         AutoFakeQuantActivation.create(QParam(scheme, ext={}))
 
 

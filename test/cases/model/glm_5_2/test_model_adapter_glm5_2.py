@@ -20,6 +20,7 @@ See the Mulan PSL v2 for more details.
 """
 
 import unittest
+from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import List
 from unittest.mock import ANY, patch, Mock, MagicMock
@@ -28,6 +29,7 @@ import torch
 from torch import nn
 
 from msmodelslim.core.const import DeviceType
+from msmodelslim.model.glm_5_2.model import MLA, ModelArgs
 from msmodelslim.model.glm_5_2.model_adapter import GLM52ModelAdapter
 from msmodelslim.utils.exception import InvalidModelError
 
@@ -190,6 +192,25 @@ class TestGLM52ModelAdapter(unittest.TestCase):
 
     def test_getModelType_shouldReturnInitType_when_called(self):
         self.assertEqual(self.create_adapter(model_type=self.model_type).get_model_type(), self.model_type)
+
+    def test_kvcache_wildcard_injects_only_once_per_mla(self):
+        with torch.device("meta"):
+            layer = nn.Module()
+            layer.self_attn = MLA(ModelArgs())
+            layer.self_attn_extra = nn.Linear(2, 2)
+        inject = self.create_adapter().inject_kvcache_placeholders
+        name = "model.layers.0.self_attn"
+        selected = inject("model.layers.0", layer, lambda path: fnmatchcase(path, "*self_attn*"), nn.Identity)
+        self.assertEqual(selected, {name: layer.self_attn})
+        self.assertFalse(hasattr(layer.self_attn.q_b_proj, "key_states_quantizer"))
+        self.assertFalse(hasattr(layer.self_attn_extra, "value_states_quantizer"))
+        key, value = layer.self_attn.key_states_quantizer, layer.self_attn.value_states_quantizer
+        self.assertIsInstance(key, nn.Identity)
+        self.assertIsInstance(value, nn.Identity)
+        self.assertEqual(inject(name, layer.self_attn, lambda _: True, nn.Identity), selected)
+        self.assertIs(key, layer.self_attn.key_states_quantizer)
+        self.assertIs(value, layer.self_attn.value_states_quantizer)
+        self.assertEqual(inject("model.layers.0", layer, lambda _: False, nn.Identity), {})
 
     def test_enableKvCache_shouldRunWithoutError_when_called(self):
         self.create_adapter(model_type=self.model_type).enable_kv_cache(Mock(), True)

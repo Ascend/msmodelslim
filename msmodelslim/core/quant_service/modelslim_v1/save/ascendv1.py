@@ -19,6 +19,8 @@ See the Mulan PSL v2 for more details.
 -------------------------------------------------------------------------
 """
 
+# pylint: disable=too-many-lines
+
 import os
 from typing import Dict, Any, Optional, List, Literal, Annotated
 from unittest.mock import patch
@@ -30,6 +32,7 @@ from torch import nn
 
 from msmodelslim import logger
 import msmodelslim.core.quantization_schema as qir
+from msmodelslim.core.quantization_schema.activation import FakeQuantActivationPerTensor
 from msmodelslim.core.quantization_schema.qal import QDType, QScope
 from msmodelslim.core.quantization_schema.qal.qregistry import QABCRegistry
 from msmodelslim.model import IModel
@@ -44,7 +47,13 @@ from .interface import AscendV1SaveInterface, AscendV1GlobalModelDtypeInterface
 from .saver import AutoSaverProcessor, AutoSaverBaseConfig, _convert_hookir_to_wrapper
 from .utils.deqscale import deqscale2int64_by_dtype
 from .utils.json import JsonWriter
-from .utils.pack import w4a8_pack_int4, process_scale, pack_fp4_to_uint8
+from .utils.pack import (
+    w4a8_pack_int4,
+    process_scale,
+    pack_fp4_to_uint8,
+    pack_hif4_weight_to_uint8,
+    pack_hif4_scale_to_fp32,
+)
 from .utils.safetensors import SafetensorsWriter, BufferedSafetensorsWriter
 
 
@@ -156,13 +165,29 @@ def _w4a8_mxfp_uint8(tensor: torch.Tensor) -> torch.Tensor:
 
 ASCENDV1_DESC_JSON_NAME = "quant_model_description.json"
 ASCENDV1_SAFETENSORS_NAME = "quant_model_weights.safetensors"
-DTYPE_PREFIX_MAP = {
-    QDType.FP8_E4M3: "FP8",
-    QDType.HiF8: "HIF8",
-    QDType.INT8: "INT8",
-    QDType.MXFP4: "MXFP4",
-    QDType.MXFP8: "MXFP8",
-}
+DTYPE_PREFIX_MAP = {}
+for _dtype in QDType:
+    if _dtype == QDType.PLACEHOLDER:
+        continue
+    if _dtype == QDType.FP8_E4M3:
+        DTYPE_PREFIX_MAP[_dtype] = "FP8"
+    else:
+        DTYPE_PREFIX_MAP[_dtype] = _dtype.value.upper()
+
+SCOPE_MAP = {}
+for _scope in QScope:
+    if _scope == QScope.PLACEHOLDER:
+        continue
+    SCOPE_MAP[_scope] = _scope.value.upper()
+KV_BRANCH_LETTER = {"key_states_quantizer": "K", "value_states_quantizer": "V"}
+
+
+def _kv_branch(name):
+    if "key_states" in name or name == "fa_k":
+        return "K"
+    if "value_states" in name or name == "fa_v":
+        return "V"
+    return None
 
 
 @QABCRegistry.register(dispatch_key=AscendV1Config, abc_class=AutoSessionProcessor)
@@ -187,10 +212,12 @@ class AscendV1Saver(AutoSaverProcessor):
         'WFP8AFP8_DYNAMIC',
         'W8A8_MXFP8',  # 8-bit 浮点量化
         'W4A8_MXFP',  # 4w 浮点量化
+        'W4A8_HIFP4_MXFP8',
         'W4A4_DYNAMIC',  # 4w4a → 高优先级
         'W4A4_MXFP4',
         'W4A4_MXFP4_DUALSCALE',
         'W4A4_MXFP4_SVD',
+        'W4A4_HIFP4',
     ]
 
     def __init__(self, model: nn.Module, config: AscendV1Config, adapter: object, **kwargs: Dict[str, Any]):
@@ -207,6 +234,7 @@ class AscendV1Saver(AutoSaverProcessor):
         self.quarot_info: Optional[qir.QuarotOnlineRotationInfo] = None
         self.desc_quant = None
         self.fa_quant_states = {}
+        self._per_layer_kv_schemes: Dict[str, Dict[str, tuple]] = {}
 
         self.version = "1.0.0"
         self.model_quant_type = "Unknown"
@@ -224,12 +252,15 @@ class AscendV1Saver(AutoSaverProcessor):
         for name, sub_module in self.model.named_modules(memo=self.processed_modules):
             self._process_module_maybe_wrapper_ir(name, sub_module)
 
+        self.validate_attention_layer_types(self.fa_quant_states, self._per_layer_kv_schemes)
+        self.update_global_kv_quant_type()
+
         for key, val in self.json_append.items():
             self.json_writer.write(key, val)
 
         # 注意: FA 分支状态(fa_layer_states/*)不在此落盘。
         # record_fa_layer_states 只在 DistributedAscendV1Saver.post_run 中调用(紧随 merge_ranks,
-        # 内部 key 会被 _merge_json_files 消费清理)。普通 AscendV1Saver 无 merge 阶段,
+        # 内部 key 会被 _read_merged_metadata 消费清理)。普通 AscendV1Saver 无 merge 阶段,
         # 若在此落盘会在单卡/未转分布式配置的场景残留内部 key。
 
         if self.quarot_info is not None:
@@ -544,6 +575,42 @@ class AscendV1Saver(AutoSaverProcessor):
         for name, param in module.named_parameters(recurse=False, prefix=prefix):
             self.write_tensor(name, desc, _w4a8_mxfp_uint8(param))
 
+    def on_w4a8_hif4_mxfp8_dynamic_per_block(self, prefix: str, module: qir.W4A8HiFxMXDynamicPerBlockFakeQuantLinear):
+        self.update_quant_type("W4A8_HIFP4_MXFP8")
+
+        with torch.device(module.weight.device):
+            self.group_size = 64
+            self.write_tensor(prefix + ".weight", "W4A8_HIFP4_MXFP8", pack_hif4_weight_to_uint8(module.weight.cpu()))
+
+            self.write_tensor(
+                prefix + ".weight_scale",
+                "W4A8_HIFP4_MXFP8",
+                (
+                    pack_hif4_scale_to_fp32(
+                        module.weight_scale_factor.cpu(), module.weight_scale_lv2.cpu(), module.weight_scale_lv3.cpu()
+                    )
+                ),
+            )
+            if module.bias is not None:
+                self.write_tensor(prefix + ".bias", "FLOAT", module.bias.to(torch.float32))
+
+    def on_w4a4_hif4_dynamic_per_block(self, prefix: str, module: qir.W4A4Hif4DynamicPerBlockFakeQuantLinear):
+        self.update_quant_type("W4A4_HIFP4")
+        with torch.device(module.weight.device):
+            self.group_size = 64
+            self.write_tensor(prefix + ".weight", "W4A4_HIFP4", pack_hif4_weight_to_uint8(module.weight.cpu()))
+            self.write_tensor(
+                prefix + ".weight_scale",
+                "W4A4_HIFP4",
+                (
+                    pack_hif4_scale_to_fp32(
+                        module.weight_scale_factor.cpu(), module.weight_scale_lv2.cpu(), module.weight_scale_lv3.cpu()
+                    )
+                ),
+            )
+            if module.bias is not None:
+                self.write_tensor(prefix + ".bias", "FLOAT", module.bias.to(torch.float32))
+
     def on_float_linear(self, prefix: str, module: nn.Linear):
         self.update_quant_type("FLOAT")
 
@@ -553,19 +620,176 @@ class AscendV1Saver(AutoSaverProcessor):
         for name, param in module.named_parameters(recurse=False, prefix=prefix):
             self.write_tensor(name, "FLOAT", param)
 
-    def on_dynamic_cache(self, prefix: str, module: qir.FakeQuantDynamicCache):
+    def _kv_cache_dtype_str(self, scheme) -> str:
+        """拼装 KV cache 量化类型字符串。
+
+        规则：
+        - 输出格式：{精度格式}_{量化策略}
+        - 精度格式：INT8, FP8, MXFP4, HiF4
+        - 量化策略：PER_CHANNEL, PER_TOKEN, PER_BLOCK
+        - INT8/FP8 支持 per_channel 静态量化；
+        - MXFP4/HiF4 仅支持动态量化（per_block/per_token）；
+        - 动态量化运行时计算 scale，工具侧不保存 scale。
+        """
+        dtype = DTYPE_PREFIX_MAP.get(scheme.dtype)
+        if not dtype:
+            raise SchemaValidateError(f"KV cache Unsupported dtype: {scheme.dtype}")
+
+        scope_str = SCOPE_MAP.get(scheme.scope)
+        if scope_str is None:
+            raise SchemaValidateError(f"KV cache Unsupported scope: {scheme.scope}")
+
+        return f"{dtype}_{scope_str}"
+
+    def _merge_kv_schemes(self, layer_schemes: Dict[str, str]) -> str:
+        """将当前层的 K/V 配置合并为 quant_type 字符串。
+
+        规则：
+        - 格式：{张量K}_{精度格式}_{量化策略}_{张量V}_{精度格式}_{量化策略}
+        - 同样的 {精度格式}_{量化策略} 合并为 KV 前缀
+        - 例如：K_FP8_PER_CHANNEL_V_FP8_PER_CHANNEL -> KV_FP8_PER_CHANNEL
+        """
+        config_to_branches = {}
+        for expected_branch in ['K', 'V']:
+            if expected_branch in layer_schemes:
+                cfg = layer_schemes[expected_branch]
+                if cfg not in config_to_branches:
+                    config_to_branches[cfg] = []
+                config_to_branches[cfg].append(expected_branch)
+        parts = []
+        for cfg_dtype, branches in config_to_branches.items():
+            branch_prefix = "".join(branches)
+            parts.append(f"{branch_prefix}_{cfg_dtype}")
+        return "_".join(parts)
+
+    def update_kv_cache_type(self, prefix: str, module) -> None:
+        """收集 KV cache 各分支（K/V）的量化配置，写入当前层的 kv_quant_type。
+
+        写入键格式: {layer_prefix}.quant_type （如 model.layers.0.self_attn.quant_type）。
+        全局字段在 post_run 中通过 update_global_kv_quant_type 一次性写入。
+        """
+        parent_prefix, last = prefix.rsplit('.', 1)
+        branch = _kv_branch(last)
+        if branch is None:
+            return
+        scheme = getattr(module, 'x_q_scheme', None)
+        if scheme is None:
+            return
+        dtype = self._kv_cache_dtype_str(scheme)
+
+        if parent_prefix not in self._per_layer_kv_schemes:
+            self._per_layer_kv_schemes[parent_prefix] = {}
+        self._per_layer_kv_schemes[parent_prefix][branch] = dtype
+
+        quant_type_key = f"{parent_prefix}.quant_type"
+        merged = self._merge_kv_schemes(self._per_layer_kv_schemes[parent_prefix])
+        self.json_writer.write(quant_type_key, merged)
+
+    @staticmethod
+    def validate_attention_layer_types(fa_layers: dict, kv_layers: dict) -> None:
+        overlap = fa_layers.keys() & kv_layers.keys()
+        if overlap:
+            raise SchemaValidateError(
+                f"FA3 and KV cache quantization both target the same layer(s): {', '.join(sorted(overlap))}",
+                action="Use only one of fa3_quant and dynamic_cache on each attention layer.",
+            )
+
+    def update_global_kv_quant_type(self) -> None:
+        """在 post_run 中调用一次，根据所有层的配置决定全局 kv_cache_type/kv_quant_type。"""
+        if not self._per_layer_kv_schemes:
+            return
+
+        self.set_global_kv_metadata(self.json_append, self._per_layer_kv_schemes)
+
+    @staticmethod
+    def set_global_kv_metadata(metadata, layer_schemes):
+        if not layer_schemes:
+            return
+        all_int8 = all(
+            scheme == "INT8_PER_CHANNEL" for branches in layer_schemes.values() for scheme in branches.values()
+        )
+        for key in ("cache_type", "kv_cache_type", "kv_quant_type", "quant_type"):
+            if all_int8:
+                metadata[key] = "C8"
+            elif metadata.get(key) == "C8":
+                del metadata[key]
+
+    def _resolve_scale_name(self, scale_name, project: str) -> str:
+        """解析 scale/offset 参数名：支持常量名（各分支同名）或按 project 动态生成。"""
+        if callable(scale_name):
+            return scale_name(project)
+        return scale_name
+
+    def _is_dynamic_kv_branch(self, module) -> bool:
+        """判断 KV cache 分支是否为动态量化（per_token/per_block，运行时计算 scale）。"""
+        scope = getattr(getattr(module, 'x_q_scheme', None), 'scope', None)
+        return scope in (QScope.PER_TOKEN, QScope.PER_BLOCK)
+
+    def _save_kv_cache_scale(
+        self,
+        prefix: str,
+        module,
+        quant_type: str,
+        scale_name,
+        offset_name: Optional[callable] = None,
+        scale_transform: Optional[callable] = None,
+    ) -> None:
+        """保存 per_channel 静态 KV cache 分支的 scale/offset。
+
+        各方案通过 quant_type/scale_name/offset_name/scale_transform 灵活配置保存差异，
+        无需为每个方案单独实现一套保存逻辑。
+
+        - 动态分支（per_token/per_block）在运行时计算 scale，工具侧不保存，直接跳过；
+        - 静态分支（per_channel）按分支写入 k_proj/v_proj 对应的 scale（及可选 offset）。
+        - offset 字段仅为 INT8 类型存在；
+        - scale_name/offset_name 可为常量名（各分支同名，如 "kv_cache_scale"），
+          也可为接收 project（k_proj/v_proj）并返回参数名的函数（如 lambda p: f"{p[0]}_scale"）。
+        """
         prefix_list = prefix.split(".")
         prefix_no_last = '.'.join(prefix_list[:-1])
-        if "key_states" in prefix_list[-1]:
-            self.write_tensor(prefix_no_last + ".k_proj.kv_cache_scale", "C8", module.kv_cache_scale)
-            self.write_tensor(prefix_no_last + ".k_proj.kv_cache_offset", "C8", module.kv_cache_offset)
-        elif "value_states" in prefix_list[-1]:
-            self.write_tensor(prefix_no_last + ".v_proj.kv_cache_scale", "C8", module.kv_cache_scale)
-            self.write_tensor(prefix_no_last + ".v_proj.kv_cache_offset", "C8", module.kv_cache_offset)
-        else:
+        current_module_name = prefix_list[-1]
+
+        # 动态配置（per_token/per_block）由部署侧运行时计算 scale，工具侧不保存 scale。
+        if self._is_dynamic_kv_branch(module):
+            logger.warning("Skip writing %s scale for dynamic branch: %s", quant_type, prefix)
+            return
+
+        branch = _kv_branch(current_module_name)
+        if branch is None:
             raise ValueError(f"Unknown dynamic cache prefix: {prefix}")
-        self.json_append['kv_cache_type'] = "C8"
-        self.json_append['kv_quant_type'] = "C8"
+        project = f"{branch.lower()}_proj"
+
+        scale = module.kv_cache_scale
+        if scale_transform is not None:
+            scale = scale_transform(scale)
+
+        self.write_tensor(
+            f"{prefix_no_last}.{project}.{self._resolve_scale_name(scale_name, project)}", quant_type, scale
+        )
+        if offset_name:
+            offset = self._resolve_scale_name(offset_name, project)
+            self.write_tensor(f"{prefix_no_last}.{project}.{offset}", quant_type, module.kv_cache_offset)
+
+    def on_dynamic_cache(self, prefix: str, module: qir.FakeQuantDynamicCache):
+        """Dynamic KV cache (per-token/per-block) — no scale saved at export time."""
+        self.update_kv_cache_type(prefix, module)
+
+    def on_dynamic_cache_int8_per_channel(self, prefix: str, module: qir.FakeQuantCacheINT8PerChannel):
+        """INT8 per_channel 静态 KV cache 保存。"""
+        self._save_kv_cache_scale(prefix, module, "INT8_PER_CHANNEL", "kv_cache_scale", offset_name="kv_cache_offset")
+        self.update_kv_cache_type(prefix, module)
+
+    def on_dynamic_cache_fp8_per_channel(self, prefix: str, module: qir.FakeQuantCacheFP8PerChannel):
+        """Save static per-channel FP8 KV scales."""
+        self._save_kv_cache_scale(prefix, module, "FP8_PER_CHANNEL", lambda p: f"{p[0]}_scale")
+        self.update_kv_cache_type(prefix, module)
+
+    def on_dynamic_cache_fp4_per_channel(self, prefix: str, module: qir.FakeQuantCacheFP4PerChannel):
+        """FP4_E2M1 per_channel 静态 KV cache 保存。
+        仅静态分支（per_channel）保存 k_scale / v_scale（FP4_E2M1_PER_CHANNEL）；动态分支不保存 scale。
+        """
+        self._save_kv_cache_scale(prefix, module, "FP4_E2M1_PER_CHANNEL", lambda p: f"{p[0]}_scale")
+        self.update_kv_cache_type(prefix, module)
 
     def on_w16a16s(self, prefix: str, module: qir.W16A16sLinear):
         self.update_quant_type("W16A16S")
@@ -597,18 +821,27 @@ class AscendV1Saver(AutoSaverProcessor):
     def on_hif8_activation_per_head(self, prefix: str, module: qir.HIF8FakeQuantActivationPerHead):
         self._save_activation_per_head(prefix, module, None)
 
-    def on_hif8_activation_per_tensor(self, prefix: str, module: qir.HIF8FakeQuantActivationPerTensor):
+    def _save_activation_per_tensor(self, prefix: str, module: FakeQuantActivationPerTensor, *, save_offset: bool):
         scale = module.input_scale.to(torch.float32).reshape(1)
         self.write_tensor(prefix + ".scale", "FAQuant", scale)
+        if save_offset:
+            self.write_tensor(prefix + ".offset", "FAQuant", torch.zeros_like(scale))
         self.update_fa_quant_type(prefix, module, scope_tag="PER_TENSOR")
+
+    def on_hif8_activation_per_tensor(self, prefix: str, module: qir.HIF8FakeQuantActivationPerTensor):
+        self._save_activation_per_tensor(prefix, module, save_offset=False)
         self.update_global_fa_quant_type('FAKQuant')
+
+    def on_fp8_activation_per_tensor(self, prefix: str, module: qir.FP8FakeQuantActivationPerTensor):
+        self._save_activation_per_tensor(prefix, module, save_offset=True)
+        self.update_global_fa_quant_type('FAQuant')
 
     def on_activation_per_token(self, prefix: str, module: qir.FakeQuantActivationPerToken):
         # FA3动态量化保存策略
         self.update_fa_quant_type(prefix, module)
 
     def on_activation_per_block(self, prefix: str, module: qir.FakeQuantActivationPerBlock):
-        # FA3 MXFP4/MXFP8 per-block 动态量化保存策略
+        # FA3 MXFP4/MXFP8/HiF4/FP4 per-block 动态量化保存策略
         self.update_fa_quant_type(prefix, module)
 
     def on_mxfp8_activation_per_channel(self, prefix: str, module: qir.MXFP8FakeQuantActivationPerChannel):
@@ -637,8 +870,9 @@ class AscendV1Saver(AutoSaverProcessor):
         scope = module.x_q_scheme.scope
         is_dynamic = scope in (QScope.PER_TOKEN, QScope.PER_BLOCK)
         strategy = "DYNAMIC" if is_dynamic else "STATIC"
-        # per_channel 静态需在描述串中显式带 PER_CHANNEL（如 V_MXFP8_PER_CHANNEL）
-        scope_tag = "PER_CHANNEL" if scope == QScope.PER_CHANNEL else scope_tag
+        # Preserve the per-channel tag and distinguish FP4 E2M1 dynamic scopes.
+        if scope == QScope.PER_CHANNEL or (is_dynamic and module.x_q_scheme.dtype == QDType.FP4_E2M1):
+            scope_tag = SCOPE_MAP[scope]
 
         if parent_prefix not in self.fa_quant_states:
             self.fa_quant_states[parent_prefix] = {}
@@ -654,10 +888,57 @@ class AscendV1Saver(AutoSaverProcessor):
         if self.fa_quant_states:
             self.json_append['fa_quant_type'] = states
 
+    # ---- 分布式 KV cache quant_type 聚合 ----
+    # 多卡分发按子模块粒度(key_states_quantizer/value_states_quantizer 会分到不同 rank),
+    # 单 rank 只能见到部分分支, 无法拼出完整 quant_type。因此把每层已见分支状态单独落为 json key,
+    # 由 DistributedAscendV1Saver._read_merged_metadata 在合并时跨 rank 汇总后统一拼串。
+    KV_LAYER_STATE_PREFIX = "kv_layer_states"
+
+    def record_kv_layer_states(self) -> None:
+        """把本 saver(本 rank)已见到的每层 KV 分支状态写成独立 json key, 供分布式 merge 聚合。
+
+        分支状态结构: kv_layer_states/<parent> = {"K": "HIF4_PER_BLOCK", "V": "HIF4_PER_BLOCK"}
+        (branch → dtype_str, 值可直接 json 序列化)
+        无 KV 分支时跳过。
+        """
+        if not self._per_layer_kv_schemes:
+            return
+        for parent, layer_schemes in self._per_layer_kv_schemes.items():
+            key = f"{self.KV_LAYER_STATE_PREFIX}/{parent}"
+            self.json_writer.write(key, dict(layer_schemes))
+
+    @classmethod
+    def merge_kv_layer_states(cls, merged_meta: dict, per_rank_layer_states: dict) -> None:
+        """把各 rank 的同层 KV 分支状态合并, 在 merged_meta 中写完整 quant_type。
+
+        Args:
+            merged_meta: 最终要写盘的顶层 json (已有各 rank 合并内容)。
+            per_rank_layer_states: {parent: {"K": str, "V": str}} 已跨 rank 汇总的层状态。
+        """
+        kv_parents = sorted(set(per_rank_layer_states))
+        for parent in kv_parents:
+            parent_layer_state = per_rank_layer_states.get(parent, {})
+            if not parent_layer_state:
+                continue
+            # 使用已有的 _merge_kv_schemes 逻辑重新拼装完整 quant_type
+            config_to_branches = {}
+            for expected_branch in ['K', 'V']:
+                if expected_branch in parent_layer_state:
+                    cfg = parent_layer_state[expected_branch]
+                    if cfg not in config_to_branches:
+                        config_to_branches[cfg] = []
+                    config_to_branches[cfg].append(expected_branch)
+            parts = []
+            for cfg_dtype, branches in config_to_branches.items():
+                branch_prefix = "".join(branches)
+                parts.append(f"{branch_prefix}_{cfg_dtype}")
+            merged_quant_type = "_".join(parts)
+            merged_meta[f"{parent}.quant_type"] = merged_quant_type
+
     # ---- 分布式 FA quant_type 聚合 ----
     # 多卡分发按子模块粒度(fa_q/fa_k/fa_v 会分到不同 rank), 单 rank 只能见到部分分支,
     # 无法拼出完整 quant_type。因此把每层已见分支状态单独落为 json key,
-    # 由 DistributedAscendV1Saver._merge_json_files 在合并时跨 rank 汇总后统一拼串。
+    # 由 DistributedAscendV1Saver._read_merged_metadata 在合并时跨 rank 汇总后统一拼串。
     FA_LAYER_STATE_PREFIX = "fa_layer_states"
 
     def record_fa_layer_states(self) -> None:
@@ -679,7 +960,7 @@ class AscendV1Saver(AutoSaverProcessor):
 
         与 update_fa_quant_type 中拼串规则保持一致:
           - 相同配置的分支合并, 按 Q/K/V/P 顺序;  QKV 全一致则省略前缀
-          - 动态保留 _DYNAMIC;  per_channel 静态追加 _PER_CHANNEL
+          - 动态使用 {格式}_DYNAMIC，FP4 E2M1 在 DYNAMIC 前追加粒度
         """
         config_to_acts = {}
         for expected_act in ['Q', 'K', 'V', 'P']:
@@ -696,10 +977,10 @@ class AscendV1Saver(AutoSaverProcessor):
             if act_prefix == "QKV":
                 act_prefix = ""
             suffixes = []
-            if cfg_strategy == "DYNAMIC":
-                suffixes.append("DYNAMIC")
             if cfg_scope_tag:
                 suffixes.append(cfg_scope_tag)
+            if cfg_strategy == "DYNAMIC":
+                suffixes.append("DYNAMIC")
             config_str = cfg_dtype if not suffixes else f"{cfg_dtype}_{'_'.join(suffixes)}"
             parts.append(f"{act_prefix}_{config_str}" if act_prefix else config_str)
         return "_".join(parts)

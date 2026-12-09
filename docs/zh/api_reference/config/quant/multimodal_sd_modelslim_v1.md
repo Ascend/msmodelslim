@@ -42,6 +42,7 @@
 | `per_expert` | `object / null` | 可选 | `null` | — | 按专家覆盖 process 的字典；值为该专家的 Processor 列表。某专家在此出现则整链替换，否则回退 process | 本页 <a href="#2-2-2-autoprocessorconfig">§2.2.2</a> |
 | `save` | `list[object]` | 可选 | `[]` | — | 保存格式列表，每个元素是 `type` 分派的保存格式配置。 | 本页 <a href="#2-2-3-quantformatconfig">§2.2.3</a> |
 | `dataset` | `string` | 可选 | `mix_calib.jsonl` | — | 校准数据集名称（`lab_calib` 下的文件名）或数据集路径。 | 无 |
+| `model_adapter` | `object` | 可选 | `{}` | — | 由模型适配器的Loader校验并交给适配器的控制参数 | 无 |
 | `multimodal_sd_config` | `object` | 可选 | 由工厂函数生成 | — | 多模态生成模型的专用配置，可为字典或 `MultimodalSDConfig` 实例，含 `dump_config` 与 `inference_config`。 | 本页 <a href="#2-2-4-multimodal-sd-config">§2.2.4</a> |
 
 **配置约束**
@@ -141,6 +142,7 @@ spec:
   save:
   - type: ascendv1_saver
   dataset: mix_calib.jsonl
+  model_adapter: {}
   multimodal_sd_config:
     dump_config:
       enable_dump: true

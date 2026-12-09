@@ -25,17 +25,15 @@ from typing import Optional, Tuple
 import torch
 from torch import nn
 
-from msmodelslim.core.quantization_schema.activation_dynamic import (
+from msmodelslim.core.quantization_schema.activation import (
     FakeQuantActivationPerBlock,
     FakeQuantActivationPerToken,
-)
-from msmodelslim.core.quantization_schema.auto import AutoFakeQuantActivation
-from msmodelslim.core.quantization_schema.fp8_activation_static import FP8FakeQuantActivationPerHead
-from msmodelslim.core.quantization_schema.hif8_activation_static import (
     HIF8FakeQuantActivationPerHead,
     HIF8FakeQuantActivationPerTensor,
 )
-from msmodelslim.core.quantization_schema.int8_activation_static import INT8FakeQuantActivationPerHead
+from msmodelslim.core.quantization_schema.auto import AutoFakeQuantActivation
+from msmodelslim.core.quantization_schema.activation import FP8FakeQuantActivationPerHead
+from msmodelslim.core.quantization_schema.activation import INT8FakeQuantActivationPerHead
 from msmodelslim.core.quantization_schema.qal import QParam, QScheme
 from msmodelslim.core.quantization_schema.qal.qregistry import QABCRegistry
 from msmodelslim.utils.exception import SchemaValidateError

@@ -30,7 +30,7 @@ from msmodelslim.core.quantization_format.common.ir_builder.activation import (
 )
 from msmodelslim.core.quantization_format.common.tensor_utils import require_keys, squeeze_shape
 from msmodelslim.core.quantization_schema.const import hif8_per_tensor_sym
-from msmodelslim.core.quantization_schema.hif8_activation_static import HIF8FakeQuantActivationPerTensor
+from msmodelslim.core.quantization_schema.activation import HIF8FakeQuantActivationPerTensor
 from msmodelslim.core.quantization_schema.qal import QScheme
 
 from .base import Fa3IrDecoder

@@ -29,11 +29,9 @@ import tempfile
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-
 import pytest
 from torch import nn
 
-from testing_utils.mp_workers import ascendv1_distributed
 from msmodelslim.core.quant_service.modelslim_v1.save.ascendv1 import (
     AscendV1Config,
     QuaRotOptionalScopeInfo,
@@ -45,6 +43,8 @@ from msmodelslim.core.quant_service.modelslim_v1.save.ascendv1_distributed impor
     save_this_rank_only,
     decorate_on_methods,
 )
+from msmodelslim.utils.exception import SchemaValidateError
+from testing_utils.mp_workers import ascendv1_distributed
 
 
 class MockAdapter:
@@ -383,28 +383,21 @@ class TestDistributedAscendV1Saver:
         assert merged_data["metadata"]["total_size"] == 200  # 100 + 100
 
     @staticmethod
-    def test_merge_json_files_writes_merged_json_when_rank_dirs_exist(setup_rank_directories, mock_model, mock_adapter):
-        """场景：各 rank 有 description json。预期：合并写入主目录。"""
+    def test_read_merged_metadata_collects_weights_from_all_ranks(setup_rank_directories, mock_model, mock_adapter):
+        """场景：各 rank 有 description json。预期：汇总所有 rank 的权重键。"""
         temp_dir = setup_rank_directories
 
         saver = TestDistributedAscendV1Saver.create_saver_with_rank_dir(temp_dir, mock_model, mock_adapter)
         saver.json_writer = MagicMock()
         saver.json_writer.file_name = "quant_model_description.json"
 
-        saver._merge_json_files()
-
-        # Check that merged json file was created
-        merged_json_path = os.path.join(temp_dir, "quant_model_description.json")
-        assert os.path.exists(merged_json_path)
-
-        with open(merged_json_path, "r", encoding="utf-8") as f:
-            merged_data = json.load(f)
+        merged_data = saver._read_merged_metadata()
 
         assert "layer_0.weight" in merged_data
         assert "layer_1.weight" in merged_data
 
     @staticmethod
-    def test_merge_json_files_keeps_optional_union_when_partial_ranks_empty(temp_dir, mock_model, mock_adapter):
+    def test_read_merged_metadata_keeps_optional_union_when_partial_ranks_empty(temp_dir, mock_model, mock_adapter):
         """场景：仅部分 rank 的 description json 含 optional，其余为空。
         预期：合并后 optional 保留非空 rank 的 scope 并集，不被最后 rank 的空值覆盖。
         """
@@ -420,15 +413,11 @@ class TestDistributedAscendV1Saver:
         saver.json_writer = MagicMock()
         saver.json_writer.file_name = "quant_model_description.json"
 
-        saver._merge_json_files()
-
-        merged_json_path = os.path.join(temp_dir, "quant_model_description.json")
-        with open(merged_json_path, "r", encoding="utf-8") as f:
-            merged_data = json.load(f)
+        merged_data = saver._read_merged_metadata()
         assert merged_data["optional"] == rank_optional
 
     @staticmethod
-    def test_merge_json_files_aggregates_cross_rank_fa_states_when_split_by_branch(
+    def test_read_merged_metadata_aggregates_cross_rank_fa_states_when_split_by_branch(
         setup_rank_directories, mock_model, mock_adapter
     ):
         """场景：同层 fa_q/fa_k/fa_v 被分到不同 rank(各 rank json 只含部分分支)。
@@ -458,14 +447,57 @@ class TestDistributedAscendV1Saver:
         saver.json_writer = MagicMock()
         saver.json_writer.file_name = "quant_model_description.json"
 
-        saver._merge_json_files()
-
-        merged_json_path = os.path.join(temp_dir, "quant_model_description.json")
-        with open(merged_json_path, "r", encoding="utf-8") as f:
-            merged_data = json.load(f)
+        merged_data = saver._read_merged_metadata()
         assert merged_data["model.layers.3.self_attn.quant_type"] == "QK_MXFP8_DYNAMIC_V_MXFP8_PER_CHANNEL"
         # 内部 fa_layer_states key 不应落盘
         assert not any(k.startswith("fa_layer_states/") for k in merged_data)
+
+    @staticmethod
+    def test_merged_metadata_omits_global_c8_when_cache_schemes_differ_across_ranks(
+        setup_rank_directories, mock_model, mock_adapter
+    ):
+        temp_dir = setup_rank_directories
+        payloads = [
+            {"kv_layer_states/attn": {"K": "INT8_PER_CHANNEL"}, "quant_type": "C8", "kv_cache_type": "C8"},
+            {"kv_layer_states/attn": {"V": "FP8_PER_TOKEN"}, "model_quant_type": "W8A8"},
+        ]
+        for rank, payload in enumerate(payloads):
+            with open(
+                os.path.join(temp_dir, f"rank_{rank}", "quant_model_description.json"), "w", encoding="utf-8"
+            ) as f:
+                json.dump(payload, f)
+        saver = TestDistributedAscendV1Saver.create_saver_with_rank_dir(temp_dir, mock_model, mock_adapter)
+        saver.json_writer.file_name = "quant_model_description.json"
+        merged = saver._read_merged_metadata()
+        assert merged["attn.quant_type"] == "K_INT8_PER_CHANNEL_V_FP8_PER_TOKEN"
+        assert merged["model_quant_type"] == "W8A8"
+        assert "kv_cache_type" not in merged
+        assert "quant_type" not in merged
+
+    @staticmethod
+    def test_conflicting_fa3_and_kv_on_different_ranks_fail_before_shards_move(
+        setup_rank_directories, mock_model, mock_adapter
+    ):
+        root = Path(setup_rank_directories)
+        saver = TestDistributedAscendV1Saver.create_saver_with_rank_dir(str(root), mock_model, mock_adapter)
+        TestDistributedAscendV1Saver.setup_writers(saver)
+        for rank, state in enumerate(
+            (
+                {"fa_layer_states/attn": {"Q": ["FP8", "DYNAMIC", ""]}},
+                {"kv_layer_states/attn": {"K": "INT8_PER_CHANNEL"}},
+            )
+        ):
+            (root / f"rank_{rank}" / saver.json_writer.file_name).write_text(json.dumps(state), encoding="utf-8")
+
+        with (
+            patch("torch.distributed.barrier"),
+            patch("torch.distributed.all_gather_object"),
+            patch.object(saver, "_merge_safetensor_files") as move_weights,
+        ):
+            with pytest.raises(SchemaValidateError, match="same layer.*attn"):
+                saver.merge_ranks()
+        move_weights.assert_not_called()
+        assert not (root / saver.json_writer.file_name).exists()
 
     @staticmethod
     def test_merge_ranks_calls_barrier_when_on_rank0(setup_rank_directories, mock_model, mock_adapter):
@@ -486,6 +518,7 @@ class TestDistributedAscendV1Saver:
             saver.merge_ranks()
 
             mock_barrier.assert_called_once()
+            assert (Path(temp_dir) / saver.json_writer.file_name).is_file()
 
     @staticmethod
     def test_merge_safetensor_files_builds_mappings_when_rank_files_exist(

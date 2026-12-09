@@ -22,6 +22,11 @@
 
 <span style="font-size:14px;">
 
+🔹 **[2026.12.08]**
+
+- 适配 `DeepSeek-V4.1-Flash`、`GLM-5.2`、`GLM-5.3` 和 `MiniMax-H3` 模型
+- 新增对 HiF4、HiF8 量化格式的支持
+
 🔹 **[2026.11.11]**
 
 - 新增 msModelSlim 问答 SKILL（`modelslim-qa`）

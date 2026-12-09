@@ -24,8 +24,8 @@ import pytest
 import torch
 
 from msmodelslim.core.quantization_format.ascendV1_format.decoders.kv_cache_c8 import KvCacheC8Decoder
-from msmodelslim.core.quantization_schema.attention import FakeQuantDynamicCache
 from msmodelslim.core.quantization_schema.const import int8_per_channel_sym
+from msmodelslim.core.quantization_schema.attention import FakeQuantCacheINT8PerChannel
 from msmodelslim.utils.exception import SchemaValidateError
 
 _P = "lm_attn"
@@ -41,7 +41,7 @@ class TestKvCacheC8Decoder:
         decoder = KvCacheC8Decoder(store)
 
         assert decoder.label == "C8"
-        assert decoder.ir_type is FakeQuantDynamicCache
+        assert decoder.ir_type is FakeQuantCacheINT8PerChannel
         spec = decoder.structure(_P)
         assert spec.scheme == int8_per_channel_sym
         assert spec.scale_shape == (2, 1)

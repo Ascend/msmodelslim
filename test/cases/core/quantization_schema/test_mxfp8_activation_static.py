@@ -27,12 +27,13 @@ from torch import nn
 from msmodelslim.core.quantization_schema.api import calculate_qparam
 from msmodelslim.core.quantization_schema.auto import AutoFakeQuantActivation
 from msmodelslim.core.quantization_schema.const import mxfp8_per_channel_sym
-from msmodelslim.core.quantization_schema.mxfp8_activation_static import MXFP8FakeQuantActivationPerChannel
+from msmodelslim.core.quantization_schema.activation import MXFP8FakeQuantActivationPerChannel
 from msmodelslim.core.quantization_schema.qal import QParam, QDType, QScope
+from msmodelslim.utils.exception import SchemaValidateError
 
 
 class TestMXFP8FakeQuantActivationPerChannel(unittest.TestCase):
-    """对应 msmodelslim/core/quantization_schema/mxfp8_activation_static.py"""
+    """对应 msmodelslim/core/quantization_schema/activation/mxfp8_per_channel.py"""
 
     def _make_qparam(self, channels: int = 16) -> QParam:
         amax = torch.ones(channels, dtype=torch.float32)
@@ -52,9 +53,9 @@ class TestMXFP8FakeQuantActivationPerChannel(unittest.TestCase):
         self.assertFalse(module.input_scale.requires_grad)
         self.assertEqual(tuple(module.input_scale.shape), (8,))
 
-    def test_init_raises_ValueError_when_scale_missing(self):
+    def test_init_raises_schema_validate_error_when_scale_missing(self):
         bad = QParam(scheme=mxfp8_per_channel_sym, ext={})
-        with self.assertRaises(ValueError):
+        with self.assertRaises(SchemaValidateError):
             MXFP8FakeQuantActivationPerChannel(bad)
 
     def test_forward_returns_same_shape_when_4d_input(self):

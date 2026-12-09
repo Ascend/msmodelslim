@@ -458,6 +458,128 @@ class TestDeepSeekV4ModelAdapter(unittest.TestCase):
         self.assertIsNotNone(config)
 
 
+class MockCompressor(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.kv_cache = None
+
+    def forward(self, x, start_pos, freqs_cis):
+        pass
+
+
+def _apply_rotary_emb(x, freqs_cis):
+    return x
+
+
+class DummyIndexer(Indexer):
+    """Use the native Indexer type without allocating model weights."""
+
+    def __init__(self, n_heads=4, head_dim=64, compress_ratio=4):  # pylint: disable=super-init-not-called
+        nn.Module.__init__(self)
+        self.compress_ratio = compress_ratio
+        self.rope_head_dim = head_dim // 2
+        self.n_heads = n_heads
+        self.head_dim = head_dim
+        self.index_topk = 2
+        self.softmax_scale = 0.1
+        self.wq_b = nn.Linear(head_dim, n_heads * head_dim)
+        self.weights_proj = nn.Linear(head_dim, 1)
+        self.compressor = MockCompressor()
+        self.kv_cache = torch.zeros(1, 10, n_heads * head_dim)
+
+    def forward(self, x, qr, start_pos, freqs_cis, offset):
+        raise NotImplementedError("Original forward should be replaced")
+
+
+class TestInjectFA3Placeholders(unittest.TestCase):
+    """测试 DeepSeekV4ModelAdapter.inject_fa3_placeholders 的逻辑"""
+
+    def _make_adapter_with_inject(self):
+        adapter = DeepSeekV4ModelAdapter.__new__(DeepSeekV4ModelAdapter)
+        return adapter
+
+    def _build_model_with_indexer(self, module_name="indexer"):
+        model = nn.Module()
+        indexer = DummyIndexer()
+        model.set_submodule(module_name, indexer)
+        return model, indexer
+
+    def _inject_with_mock_deepseek_module(self, adapter, root_name, model, should_inject):
+        with patch('msmodelslim.model.deepseek_v4.model_adapter.import_module') as mock_import:
+            mock_deepseek_module = MagicMock()
+            mock_deepseek_module.apply_rotary_emb = _apply_rotary_emb
+            mock_import.return_value = mock_deepseek_module
+            adapter.inject_fa3_placeholders(root_name, model, should_inject)
+
+    def test_should_inject_fa_q_fa_k_fa_v_placeholders(self):
+        adapter = self._make_adapter_with_inject()
+        model, indexer = self._build_model_with_indexer()
+        self.assertFalse(hasattr(indexer, 'fa_q'))
+
+        self._inject_with_mock_deepseek_module(adapter, "", model, lambda name: True)
+
+        self.assertTrue(hasattr(indexer, 'fa_q'))
+        self.assertTrue(hasattr(indexer, 'fa_k'))
+        self.assertTrue(hasattr(indexer, 'fa_v'))
+        self.assertIsInstance(indexer.fa_q, FA3QuantPlaceHolder)
+        self.assertIsInstance(indexer.fa_k, FA3QuantPlaceHolder)
+        self.assertIsInstance(indexer.fa_v, FA3QuantPlaceHolder)
+
+    def test_should_inject_with_root_name(self):
+        adapter = self._make_adapter_with_inject()
+        model = nn.Module()
+        root = nn.Module()
+        indexer = DummyIndexer()
+        root.set_submodule("indexer", indexer)
+        model.set_submodule("attn", root)
+
+        self._inject_with_mock_deepseek_module(adapter, "attn", root, lambda name: True)
+
+        self.assertTrue(hasattr(indexer, 'fa_q'))
+        self.assertTrue(hasattr(indexer, 'fa_k'))
+        self.assertTrue(hasattr(indexer, 'fa_v'))
+
+    def test_should_not_inject_when_should_inject_returns_false(self):
+        adapter = self._make_adapter_with_inject()
+        model, indexer = self._build_model_with_indexer()
+
+        self._inject_with_mock_deepseek_module(adapter, "", model, lambda name: False)
+
+        self.assertFalse(hasattr(indexer, 'fa_q'))
+
+    def test_should_wrap_forward_method(self):
+        adapter = self._make_adapter_with_inject()
+        model, indexer = self._build_model_with_indexer()
+
+        original_forward = indexer.forward
+        self._inject_with_mock_deepseek_module(adapter, "", model, lambda name: True)
+
+        self.assertIsNot(original_forward, indexer.forward.__wrapped__)  # pylint: disable=no-member
+
+    def test_should_not_inject_non_indexer_modules(self):
+        adapter = self._make_adapter_with_inject()
+        model = nn.Module()
+        attn = nn.Module()
+        model.set_submodule("attn", attn)
+
+        self._inject_with_mock_deepseek_module(adapter, "", model, lambda name: True)
+
+        self.assertFalse(hasattr(attn, 'fa_q'))
+
+    def test_inject_only_matching_indexer(self):
+        adapter = self._make_adapter_with_inject()
+        model = nn.Module()
+        idx1 = DummyIndexer()
+        idx2 = DummyIndexer()
+        model.set_submodule("indexer_0", idx1)
+        model.set_submodule("indexer_1", idx2)
+
+        self._inject_with_mock_deepseek_module(adapter, "", model, lambda name: "indexer_0" in name)
+
+        self.assertTrue(hasattr(idx1, 'fa_q'))
+        self.assertFalse(hasattr(idx2, 'fa_q'))
+
+
 def test_load_config_reads_checkpoint_yarn_when_dspark_is_configured():
     from msmodelslim.model.deepseek_v4_dspark.model_adapter import DeepSeekV4DSparkModelAdapter
 
@@ -545,7 +667,7 @@ def test_fake_quant_model_generates_two_greedy_tokens_when_built_on_meta():
 @pytest.mark.parametrize("method", ["minmax", "static"])
 @pytest.mark.parametrize("split_branches", [False, True])
 def test_dspark_forward_stays_native_when_backbone_fa3_is_enabled(method, split_branches):
-    from msmodelslim.core.quantization_schema.hif8_activation_static import HIF8FakeQuantActivationPerHead
+    from msmodelslim.core.quantization_schema.activation import HIF8FakeQuantActivationPerHead
     from msmodelslim.model.deepseek_v4_dspark.model import DSparkBlock
     from msmodelslim.model.deepseek_v4_dspark.model_adapter import DeepSeekV4DSparkModelAdapter
 

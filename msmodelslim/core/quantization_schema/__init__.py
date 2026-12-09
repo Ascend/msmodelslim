@@ -20,11 +20,16 @@ See the Mulan PSL v2 for more details.
 """
 
 __all__ = [
+    "mxfp8_per_channel_sym",
     "WrapperIR",
     "HookIR",
     "AutoFakeQuantLinear",
     "AutoFakeQuantActivation",
     "AutoFakeQuantDynamicCache",
+    "FakeQuantDynamicCache",
+    "FakeQuantCacheINT8PerChannel",
+    "FakeQuantCacheFP8PerChannel",
+    "FakeQuantCacheFP4PerChannel",
     "W8A8StaticFakeQuantLinear",
     "W8A16StaticPerChannelFakeQuantLinear",
     "W8A16StaticPerGroupFakeQuantLinear",
@@ -40,8 +45,9 @@ __all__ = [
     "W4A4DynamicPerChannelFakeQuantLinear",
     "W4A4DynamicPerGroupFakeQuantLinear",
     "W4A8DynamicFakeQuantLinear",
+    "W4A8HiFxMXDynamicPerBlockFakeQuantLinear",
+    "W4A4Hif4DynamicPerBlockFakeQuantLinear",
     "WFP8AFP8DynamicPerChannelFakeQuantLinear",
-    "FakeQuantDynamicCache",
     "QuarotOnlineRotationInfo",
     "QuarotOfflineRotationInfo",
     "QuarotOnlineHeadRotationWrapper",
@@ -57,10 +63,12 @@ __all__ = [
     "W16A16sLinear",
     "INT8FakeQuantActivationPerHead",
     "FP8FakeQuantActivationPerHead",
+    "FP8FakeQuantActivationPerTensor",
     "FakeQuantActivationPerHead",
     "MXFP8FakeQuantActivationPerChannel",
     "FakeQuantActivationPerToken",
     "FakeQuantActivationPerBlock",
+    "HIF4FakeQuantActivationPerBlock",
     "HIF8FakeQuantActivationPerTensor",
     "HIF8FakeQuantActivationPerHead",
     "FlatQuantOnlineWrapper",
@@ -78,6 +86,7 @@ __all__ = [
     "int8_per_token_asym",
     "int8_pd_mix_asym",
     "int8_per_channel_asym_neg_offset",
+    "int8_per_head_sym",
     "int4_per_tensor_sym",
     "int4_per_channel_sym",
     "int4_per_channel_asym",
@@ -89,29 +98,43 @@ __all__ = [
     "mxfp4_per_block_sym",
     "mxfp4_dual_scale_sym",
     "mxfp8_per_block_sym",
-    "mxfp8_per_channel_sym",
+    "mxfp8_per_token_sym",
     "float_per_tensor_sym",
+    "hif4_per_block_sym",
     "hif8_per_tensor_sym",
     "hif8_per_head_sym",
     "fp8_e4m3_per_head_sym",
     "fp8_e4m3_per_token_sym",
     "fp8_e4m3_per_tensor_sym",
     "fp8_e4m3_per_channel_sym",
-    "int8_per_head_sym",
+    "fp4_e2m1_per_token_sym",
+    "fp4_e2m1_per_block_sym",
+    "fp4_e2m1_per_channel_sym",
+    "fp4_e2m1_per_head_sym",
     "PDMixState",
     "int_quantization",
     "fp_quantization",
     "mx_quantization",
 ]
 
-from .int8_activation_static import INT8FakeQuantActivationPerHead
-from .fp8_activation_static import FP8FakeQuantActivationPerHead
-from .mxfp8_activation_static import MXFP8FakeQuantActivationPerChannel
-from .activation_static import FakeQuantActivationPerHead
-from .hif8_activation_static import HIF8FakeQuantActivationPerTensor, HIF8FakeQuantActivationPerHead
-from .activation_dynamic import FakeQuantActivationPerToken, FakeQuantActivationPerBlock
+from .activation import (
+    INT8FakeQuantActivationPerHead,
+    FP8FakeQuantActivationPerHead,
+    FP8FakeQuantActivationPerTensor,
+    MXFP8FakeQuantActivationPerChannel,
+    FakeQuantActivationPerHead,
+    HIF8FakeQuantActivationPerTensor,
+    HIF8FakeQuantActivationPerHead,
+    FakeQuantActivationPerToken,
+    FakeQuantActivationPerBlock,
+    HIF4FakeQuantActivationPerBlock,
+)
 from .api.impl import int_quantization, fp_quantization, mx_quantization
-from .attention import FakeQuantDynamicCache
+from .attention import FakeQuantCacheINT8PerChannel
+from .attention_dynamic import FakeQuantDynamicCache
+from .attention_fp8 import FakeQuantCacheFP8PerChannel
+from .attention_fp4 import FakeQuantCacheFP4PerChannel
+
 from .auto import AutoFakeQuantLinear, AutoFakeQuantActivation, AutoFakeQuantDynamicCache
 from .const import (
     int8_per_tensor_sym,
@@ -122,6 +145,7 @@ from .const import (
     int8_per_tensor_asym,
     int8_per_token_asym,
     int8_per_channel_asym,
+    int8_per_head_sym,
     int4_per_tensor_sym,
     int4_per_channel_sym,
     int4_per_channel_asym,
@@ -135,15 +159,20 @@ from .const import (
     mxfp4_per_block_sym,
     mxfp4_dual_scale_sym,
     mxfp8_per_block_sym,
+    mxfp8_per_token_sym,
+    hif4_per_block_sym,
     mxfp8_per_channel_sym,
     fp8_e4m3_per_token_sym,
     fp8_e4m3_per_tensor_sym,
     fp8_e4m3_per_channel_sym,
     fp8_e4m3_per_head_sym,
+    fp4_e2m1_per_token_sym,
+    fp4_e2m1_per_block_sym,
+    fp4_e2m1_per_channel_sym,
+    fp4_e2m1_per_head_sym,
     float_per_tensor_sym,
     hif8_per_tensor_sym,
     hif8_per_head_sym,
-    int8_per_head_sym,
 )
 from .flatquant import FlatQuantOnlineWrapper, FlatQuantOnlineHookIR
 from .non_fusion_smooth_quant_ir import NonFusionSmoothQuantWrapper
@@ -170,6 +199,8 @@ from .w4a8_mx_dynamic import (
     PackedW4A8MXDynamicPerBlockFakeQuantLinear,
     W4A8MXDynamicPerBlockFakeQuantLinear,
 )
+from .w4a8_hifx_mx_dynamic import W4A8HiFxMXDynamicPerBlockFakeQuantLinear
+from .w4a4_hif4_dynamic import W4A4Hif4DynamicPerBlockFakeQuantLinear
 from .w8a16_neg_offset import W8A16PerChannelNegOffsetFakeQuantLinear
 from .w8a16_static import W8A16StaticPerChannelFakeQuantLinear, W8A16StaticPerGroupFakeQuantLinear
 from .w8a8_dynamic import W8A8DynamicPerChannelFakeQuantLinear, W8A8DynamicPerGroupFakeQuantLinear

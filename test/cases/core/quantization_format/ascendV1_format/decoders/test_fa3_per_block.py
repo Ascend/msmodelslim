@@ -23,7 +23,7 @@ msmodelslim/core/quantization_format/ascendV1_format/decoders/fa3_per_block.py ç
 import torch
 
 from msmodelslim.core.quantization_format.ascendV1_format.decoders.fa3_per_block import Fa3PerBlockDecoder
-from msmodelslim.core.quantization_schema.activation_dynamic import FakeQuantActivationPerBlock
+from msmodelslim.core.quantization_schema.activation import FakeQuantActivationPerBlock
 from msmodelslim.core.quantization_schema.const import mxfp8_per_block_sym
 
 _P = "lm_attn"

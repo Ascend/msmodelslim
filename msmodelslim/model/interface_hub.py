@@ -61,6 +61,7 @@ from msmodelslim.core.infer_engine.interface import FakeQuantInferenceInterface
 from msmodelslim.core.quantization_algorithm.flat_quant import FlatQuantInterface
 from msmodelslim.core.quantization_algorithm.kv_smooth import KVSmoothFusedInterface
 from msmodelslim.core.quantization_algorithm.quant.fa3.interface import FA3QuantAdapterInterface, FA3QuantPlaceHolder
+from msmodelslim.core.quantization_algorithm.quant.kvcache.interface import DynamicCacheAdapterInterface
 from msmodelslim.core.quantization_algorithm.quarot import (
     LAOSOnlineRotationInterface,
     OnlineQuaRotInterface,
@@ -112,6 +113,7 @@ __all__ = [
     # FA3 activation quantization interface
     'FA3QuantAdapterInterface',  # For FA3 activation quantization, inject placeholders.
     'FA3QuantPlaceHolder',  # For FA3 activation quantization, placeholders.
+    'DynamicCacheAdapterInterface',  # For KV cache quantization, inject placeholders.
     # Fake-quant inference
     'FakeQuantInferenceInterface',  # Adapter contract for fake-quant inference engines.
     # QuaRot interface

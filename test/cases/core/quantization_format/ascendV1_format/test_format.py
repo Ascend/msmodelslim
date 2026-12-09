@@ -32,9 +32,11 @@ import torch
 from safetensors import safe_open
 from safetensors.torch import save_file
 from torch import nn
+from torch.nn.functional import scaled_dot_product_attention
 
 from msmodelslim.core import quantization_schema as qir
 from msmodelslim.core.base.protocol import BatchProcessRequest
+from msmodelslim.core.quantization_algorithm.quant.fa3.processor import FA3QuantProcessor, FA3QuantProcessorConfig
 from msmodelslim.core.quant_service.modelslim_v1.save.ascendv1 import AscendV1Config, AscendV1Saver
 from msmodelslim.core.quantization_format.ascendV1_format.decoder import _parse_fa_quant_type
 from msmodelslim.core.quantization_format.ascendV1_format.format import (
@@ -42,17 +44,22 @@ from msmodelslim.core.quantization_format.ascendV1_format.format import (
     ASCENDV1_SAFETENSORS_NAME,
     AscendV1Format,
 )
-from msmodelslim.core.quantization_schema.attention import FakeQuantDynamicCache
+from msmodelslim.core.quantization_format.ascendV1_format.tensor_store import AscendV1TensorStore
+from msmodelslim.core.quantization_schema.api import fake_quantize
+from msmodelslim.core.quantization_schema.attention import FakeQuantCacheINT8PerChannel
+from msmodelslim.core.quantization_algorithm.quant.fa3.processor import FA3QuantPlaceHolder
 from msmodelslim.core.quantization_schema.const import (
+    fp4_e2m1_per_block_sym,
     fp8_e4m3_per_head_sym,
     fp8_e4m3_per_token_sym,
     hif8_per_head_sym,
     hif8_per_tensor_sym,
+    hif4_per_block_sym,
     int8_per_channel_sym,
     int8_per_head_sym,
     int8_per_token_sym,
 )
-from msmodelslim.core.quantization_schema.int8_activation_static import INT8FakeQuantActivationPerHead
+from msmodelslim.core.quantization_schema.activation import INT8FakeQuantActivationPerHead
 from msmodelslim.core.quantization_schema.qal import QParam
 from msmodelslim.core.quantization_schema.w8a8_static import W8A8StaticFakeQuantLinear
 from msmodelslim.model.base import BaseModelAdapter
@@ -299,6 +306,71 @@ class TestFa3AndKvCacheFlow:
             "kv_cache_type": "C8",
         }
 
+    @pytest.mark.parametrize("branches", ["k", "v", "kv"])
+    def test_c8_export_reloads_only_selected_branches_when_layer_descriptor_is_present(self, tmp_path, branches):
+        """场景：导出的 INT8 C8 产物带有一个或两个分支的逐层描述。
+        预期：仅恢复存在的分支，并保持给定 scale 下的量化结果。
+        """
+        source_model = _Blocks()
+        source_attn = source_model.layers[0].attn
+        scales = {"k": 2.0, "v": 3.0}
+        for branch in branches:
+            cache_params = QParam(
+                int8_per_channel_sym, ext={"scale": torch.tensor([scales[branch]]), "offset": torch.zeros(1)}
+            )
+            name = {"k": "key_states_quantizer", "v": "value_states_quantizer"}[branch]
+            source_attn.add_module(name, FakeQuantCacheINT8PerChannel(cache_params))
+        model_path, output = tmp_path / "source", tmp_path / "export"
+        model_path.mkdir()
+        output.mkdir()
+        saver = AscendV1Saver(
+            source_model,
+            AscendV1Config(save_directory=str(output), part_file_size=0),
+            BaseModelAdapter("C8Toy", model_path),
+        )
+        saver.postprocess(BatchProcessRequest(name="", module=source_model))
+        saver.post_run()
+
+        fmt = AscendV1Format(str(output))
+        assert fmt.description["layers.0.attn.quant_type"] == f"{branches.upper()}_INT8_PER_CHANNEL"
+        fmt.bind_adapter(_FA3Adapter())
+        restored = _Blocks()
+        fmt.apply_ir(restored)
+        fmt.hydrate(restored)
+        attn = restored.layers[0].attn
+        x = torch.tensor([[[[1.25, -3.25]]]])
+        for branch in "kv":
+            ir = getattr(attn, f"fa_{branch}")
+            if branch in branches:
+                assert isinstance(ir, FakeQuantCacheINT8PerChannel)
+                torch.testing.assert_close(ir(x), (x / scales[branch]).round() * scales[branch])
+            else:
+                assert isinstance(ir, nn.Identity)
+        assert isinstance(attn.fa_q, nn.Identity)
+
+    def test_saver_rejects_conflicting_descriptors_when_fa3_and_kv_share_layer(self, tmp_path):
+        """场景：同一注意力层同时产生 FA3 和 KV Cache 描述。
+        预期：保存器拒绝导出冲突描述。
+        """
+        model = _Blocks()
+        attn = model.layers[0].attn
+        attn.fa_q = qir.AutoFakeQuantActivation.create(QParam(int8_per_token_sym))
+        attn.key_states_quantizer = FakeQuantCacheINT8PerChannel(
+            QParam(int8_per_channel_sym, ext={"scale": torch.ones(1), "offset": torch.zeros(1)})
+        )
+        source, output = tmp_path / "source", tmp_path / "export"
+        source.mkdir()
+        output.mkdir()
+        saver = AscendV1Saver(
+            model,
+            AscendV1Config(save_directory=str(output), part_file_size=0),
+            BaseModelAdapter("AttentionToy", source),
+        )
+        saver.postprocess(BatchProcessRequest(name="", module=model))
+        with pytest.raises(SchemaValidateError, match="same layer.*layers.0.attn"):
+            saver.post_run()
+        assert not (output / ASCENDV1_DESC_JSON_NAME).exists()
+
     def test_apply_ir_inserts_activation_and_kv_cache_modules(self, fake_store_cls):
         fmt = _make_format(self._fa3_description(), self._attn_store(fake_store_cls), _FA3Adapter())
         model = _Blocks()
@@ -307,8 +379,8 @@ class TestFa3AndKvCacheFlow:
 
         attn = model.layers[0].attn
         assert isinstance(attn.fa_q, INT8FakeQuantActivationPerHead)
-        assert isinstance(attn.fa_k, FakeQuantDynamicCache)
-        assert isinstance(attn.fa_v, FakeQuantDynamicCache)
+        assert isinstance(attn.fa_k, FakeQuantCacheINT8PerChannel)
+        assert isinstance(attn.fa_v, FakeQuantCacheINT8PerChannel)
 
     def test_hydrate_binds_activation_and_kv_cache_params(self, fake_store_cls):
         fmt = _make_format(self._fa3_description(), self._attn_store(fake_store_cls), _FA3Adapter())
@@ -341,6 +413,108 @@ class TestFa3AndKvCacheFlow:
         fmt.apply_ir(model)
 
         assert isinstance(model.layers[0].attn.fa_k, nn.Identity)
+
+    @pytest.mark.parametrize("dtype", [torch.float16, torch.bfloat16])
+    @pytest.mark.parametrize(
+        "kv_scheme, descriptor",
+        [(fp4_e2m1_per_block_sym, "FP4_E2M1_PER_BLOCK_DYNAMIC"), (hif4_per_block_sym, "HIF4_DYNAMIC")],
+    )
+    def test_c4a8_exports_static_q_scale_when_kv_uses_dynamic_blocks(self, tmp_path, dtype, kv_scheme, descriptor):
+        """场景：对 Q 做静态 FP8 校准，K/V 使用 FP4 或 HiF4 动态分块。
+        预期：校准和伪量化数值正确，导出包含 Q 的 scale 与 offset。
+        """
+        model = _Blocks()
+        attn = model.layers[0].attn
+        for branch in ("fa_q", "fa_k", "fa_v"):
+            attn.set_submodule(branch, FA3QuantPlaceHolder())
+        q = dict(dtype="fp8_e4m3", scope="per_tensor", symmetric=True, method="minmax")
+        kv = dict(dtype=kv_scheme.dtype, scope="per_block", symmetric=True, method="minmax")
+        config = FA3QuantProcessorConfig(details={"fa_q": q, "fa_k": kv, "fa_v": kv})
+        adapter = _FA3Adapter()
+        processor = FA3QuantProcessor(model, config, adapter)
+        request = BatchProcessRequest(name="layers.0.attn", module=attn)
+        assert not processor.is_data_free()
+        processor.preprocess(request)
+        attn.fa_q(torch.tensor([112.0, -448.0], dtype=dtype).reshape(1, 2, 1, 1))
+        attn.fa_q(torch.tensor([224.0, 336.0], dtype=dtype).reshape(1, 2, 1, 1))
+        assert isinstance(attn.fa_k, FA3QuantPlaceHolder)
+        assert isinstance(attn.fa_v, FA3QuantPlaceHolder)
+        processor.postprocess(request)
+        torch.testing.assert_close(attn.fa_q.input_scale, torch.ones(1, dtype=attn.fa_q.input_scale.dtype))
+
+        q_input = torch.zeros(1, 1, 1, 35, dtype=dtype)
+        q_input[..., :2] = torch.tensor([512.0, -512.0], dtype=dtype)
+        k_input = torch.zeros(1, 1, 2, 35, dtype=dtype)
+        indices = [0, 1, 32, 33]
+        token_multiplier = k_input.new_tensor([1.0, 2.0]).reshape(1, 1, 2, 1)
+        k_input[..., indices] = k_input.new_tensor([1.5, -6.0, 0.25, 3.0]) * token_multiplier
+        v_input = -k_input
+
+        if kv_scheme == fp4_e2m1_per_block_sym:
+            block_size = 32
+            block_maxima = [6.0, 3.0]
+            scale_key = "scale"
+            block_scales = [1.0, 0.5]
+            # E2M1 codes (1.5, -6, 0.5, 6) at the two block scales.
+            dequantized = [1.5, -6.0, 0.25, 3.0]
+        else:
+            block_size = 64
+            block_maxima = [6.0]
+            scale_key = "weight_scale_factor"
+            block_scales = [0.875]
+            # The shared scale is 0.875. The local shifts give effective scales of 3.5 and 1.75.
+            # HiF4 codes (0.5, -1.75, 0.25, 1.75) give the expected dequantized values.
+            dequantized = [1.75, -6.125, 0.4375, 3.0625]
+
+        q_out = attn.fa_q(q_input)
+        with patch(f"{type(attn.fa_k).__module__}.fake_quantize", wraps=fake_quantize) as quantize:
+            k_out, v_out = attn.fa_k(k_input), attn.fa_v(v_input)
+        assert quantize.call_count == 2
+        for module, call in zip((attn.fa_k, attn.fa_v), quantize.call_args_list):
+            assert module.block_size == block_size
+            _, maxima = module.x_minmax_block_observer.get_min_max()
+            scale = call.args[1].ext[scale_key]
+            # One row per token. A head dimension of 35 spans two FP4 blocks or one HiF4 block.
+            assert scale.shape == maxima.shape
+            torch.testing.assert_close(
+                maxima.reshape(2, -1), maxima.new_tensor([block_maxima, [2 * m for m in block_maxima]])
+            )
+            torch.testing.assert_close(
+                scale.reshape(2, -1), scale.new_tensor([block_scales, [2 * s for s in block_scales]])
+            )
+
+        expected_k = torch.zeros_like(k_input)
+        expected_k[..., indices] = expected_k.new_tensor(dequantized) * token_multiplier
+        torch.testing.assert_close(q_out, q_input.clamp(-448, 448))
+        torch.testing.assert_close(k_out, expected_k, rtol=0, atol=0)
+        torch.testing.assert_close(v_out, -expected_k, rtol=0, atol=0)
+        attn_out = scaled_dot_product_attention(q_out, k_out, v_out)
+        assert attn_out.dtype == dtype
+
+        source = tmp_path / "source"
+        source.mkdir()
+        output = tmp_path / "export"
+        output.mkdir()
+        save_adapter = BaseModelAdapter("FA3C4A8Toy", source)
+        saver = AscendV1Saver(model, AscendV1Config(save_directory=str(output), part_file_size=0), save_adapter)
+        saver.postprocess(BatchProcessRequest(name="", module=model))
+        saver.post_run()
+
+        store = AscendV1TensorStore(str(output))
+        with (output / ASCENDV1_DESC_JSON_NAME).open(encoding="utf-8") as stream:
+            description = json.load(stream)
+        prefix = "layers.0.attn"
+        assert description["fa_quant_type"] == "FAQuant"
+        assert store.has(f"{prefix}.fa_q.scale")
+        assert description[f"{prefix}.quant_type"] == f"Q_FP8_PER_TENSOR_KV_{descriptor}"
+        assert description[f"{prefix}.fa_q.scale"] == "FAQuant"
+        assert store.get_shape(f"{prefix}.fa_q.scale") == (1,)
+        offset_key = f"{prefix}.fa_q.offset"
+        assert description[offset_key] == "FAQuant"
+        torch.testing.assert_close(store.get(offset_key), torch.zeros(1))
+        for branch in ("fa_k", "fa_v"):
+            assert not store.has(f"{prefix}.{branch}.scale")
+            assert not store.has(f"{prefix}.{branch}.offset")
 
 
 class TestHelpers:

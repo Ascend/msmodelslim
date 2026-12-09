@@ -36,6 +36,7 @@ msModelSlim 支持多种先进的量化算法，涵盖了从离群值抑制到�
 | **Histogram** | 激活量化 | 分析直方图分布，搜索最优截断区间 | 过滤离群值，提高精度 | [Histogram 词条](histogram_activation_quantization/term_histogram_activation_quantization.md) | [Histogram 使用指南](histogram_activation_quantization/usage_histogram_activation_quantization.md) |
 | **MinMax** | 基础量化 | 统计最大最小值确定量化范围 | 基础量化场景，计算开销低 | [MinMax 词条](minmax/term_minmax.md) | [MinMax 使用指南](minmax/usage_minmax.md) |
 | **HQQ** | 权重量化 | 半二次分裂迭代优化量化 offset，免校准 | 免校准 W8A16 权重量化，无需校准数据 | [HQQ 词条](hqq/term_hqq.md) | [HQQ 使用指南](hqq/usage_hqq.md) |
+| **HiF4 Sweep** | 权重量化 | 按 block 搜索缩放参数，降低 HiF4 权重重构误差 | HiF4 权重量化 | [HiF4 Sweep 词条](hif4_sweep/term_hif4_sweep.md) | [HiF4 Sweep 使用指南](hif4_sweep/usage_hif4_sweep.md) |
 | **SSZ** | 权重量化 | 迭代搜索最优缩放因子和偏移量 | 权重分布不均的精度优化 | [SSZ 词条](ssz/term_ssz.md) | [SSZ 使用指南](ssz/usage_ssz.md) |
 | **LAOS** | 联合方案（LLM） | Adapt Rotation + AutoRound，面向大语言模型 W4A4 等极低比特 | LLM 极致压缩 | [LAOS 词条](laos/term_laos.md) | [LAOS 使用指南](laos/usage_laos.md) |
 | **DAOS** | 联合方案（多模态生成） | OASQ + TLQ；可配合 FA3 做 FA 量化加速推理 | 多模态生成低比特 | [DAOS 词条](daos/term_daos.md) | [DAOS 使用指南](daos/usage_daos.md) |

@@ -21,21 +21,16 @@ See the Mulan PSL v2 for more details.
 
 import torch
 
-from msmodelslim.core.quantization_schema.api import fake_quantize
-from msmodelslim.core.quantization_schema.qal import QABCRegistry, QScope, QDType, QParam, QStorage
-from msmodelslim.core.quantization_schema.api import calculate_qparam
 from msmodelslim.utils.logging import logger_setter
-from .auto import AutoFakeQuantActivation
-from .const import fp8_e4m3_per_token_sym, int8_per_token_sym, mxfp4_per_block_sym, mxfp8_per_block_sym
-from msmodelslim.core.observer import MsMinMaxBlockObserver, MinMaxBlockObserverConfig
-from msmodelslim.core.quantization_schema.utils import reshape_to_blocks, undo_reshape_to_blocks
+
+from ..api import calculate_qparam, fake_quantize
+from ..auto import AutoFakeQuantActivation
+from ..const import fp4_e2m1_per_token_sym, fp8_e4m3_per_token_sym, int8_per_token_sym
+from ..qal import QABCRegistry, QDType, QParam, QScope, QStorage
 
 
 @QABCRegistry.multi_register(
-    dispatch_key=[
-        fp8_e4m3_per_token_sym,
-        int8_per_token_sym,
-    ],
+    dispatch_key=[fp8_e4m3_per_token_sym, int8_per_token_sym, fp4_e2m1_per_token_sym],
     abc_type=AutoFakeQuantActivation,
 )
 @logger_setter()
@@ -75,46 +70,3 @@ class FakeQuantActivationPerToken(AutoFakeQuantActivation):
         # 恢复原始形状和数据类型
         x_out = x_q_dq.value.reshape(original_shape).to(x)
         return x_out
-
-
-@QABCRegistry.multi_register(
-    dispatch_key=[
-        mxfp4_per_block_sym,
-        mxfp8_per_block_sym,
-    ],
-    abc_type=AutoFakeQuantActivation,
-)
-@logger_setter()
-class FakeQuantActivationPerBlock(AutoFakeQuantActivation):
-    """MXFP4 per-block 动态伪量化/反量化。
-
-    输入形状: (batch_size, num_head, seq_len, head_dim)，按 block_size=32 分块，
-    每 block 计算共享指数（E8M0 shared exponent），进行 MXFP4 量化反量化。
-    """
-
-    def __init__(self, x_q_param: QParam):
-        super().__init__()
-        self.x_q_scheme = x_q_param.scheme
-        self.mx_finfo = x_q_param.scheme.dtype.mx_finfo
-        self.x_minmax_block_observer = MsMinMaxBlockObserver(MinMaxBlockObserverConfig(axes=-1))
-
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        original_shape = x.shape
-        # 沿最后一维 (head_dim) 分块, block_size=32
-        x_reshaped, axes, _, padded_shape = reshape_to_blocks(x, [-1], self.mx_finfo.block_size)
-        # 计算 per-block min/max
-        shared_exp_axes = [a + 1 for a in axes]
-        self.x_minmax_block_observer.update(x_reshaped, shared_exp_axes=shared_exp_axes)
-        x_min_val, x_max_val = self.x_minmax_block_observer.get_min_max()
-
-        x_q_param = calculate_qparam(
-            min_val=x_min_val,
-            max_val=x_max_val,
-            q_dtype=self.x_q_scheme.dtype,
-            q_scope=QScope.PER_BLOCK,
-            symmetric=self.x_q_scheme.symmetric,
-        )
-
-        x_q_dq = fake_quantize(QStorage(QDType.FLOAT, x_reshaped), x_q_param)
-        x_q_dq.value = undo_reshape_to_blocks(x_q_dq.value, padded_shape, original_shape, axes)
-        return x_q_dq.value.to(x)

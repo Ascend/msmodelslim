@@ -218,6 +218,13 @@ def discover_fa3_targets(description: Mapping[str, object]) -> List[Fa3BranchTar
             continue
         if not isinstance(value, str):
             continue
+        # The saver also writes an attention-layer descriptor for INT8 C8.
+        if description.get("kv_cache_type") == "C8" and value in {
+            "K_INT8_PER_CHANNEL",
+            "V_INT8_PER_CHANNEL",
+            "KV_INT8_PER_CHANNEL",
+        }:
+            continue
         attn_prefix = key[: -len(QUANT_TYPE_SUFFIX)]
         parsed_by_attn[attn_prefix] = _parse_fa_quant_type(value)
 
