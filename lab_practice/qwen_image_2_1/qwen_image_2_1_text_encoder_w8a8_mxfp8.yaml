@@ -1,0 +1,44 @@
+apiversion: multimodal_vlm_modelslim_v1
+
+metadata:
+  config_id: qwen_image_2_1_text_encoder_w8a8_mxfp8
+  score: 90
+  verified_model_types:
+    - Qwen3-VL-8B-Instruct
+  verified_tags:
+    Qwen3-VL-8B-Instruct:
+      - - MindIE-SD
+        - Ascend_950
+  label:
+    w_bit: 8
+    a_bit: 8
+    is_sparse: false
+    kv_cache: false
+    fa_quant: false
+
+default_w8a8_mxfp8: &default_w8a8_mxfp8
+  act:
+    scope: "per_block"
+    dtype: "mxfp8"
+    symmetric: true
+    method: "minmax"
+  weight:
+    scope: "per_block"
+    dtype: "mxfp8"
+    symmetric: true
+    method: "minmax"
+
+spec:
+  process:
+    - type: "linear_quant"
+      qconfig: *default_w8a8_mxfp8
+      include:
+        - "*"
+      exclude:
+        - "model.visual.*"
+        - "lm_head"
+  save:
+    - type: "ascendv1_saver"
+      part_file_size: 0
+  dataset: "calibImages"
+  default_text: "Describe this image in detail."
