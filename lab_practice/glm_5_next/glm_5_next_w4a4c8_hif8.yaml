@@ -1,0 +1,90 @@
+apiversion: modelslim_v1
+metadata:
+  config_id: glm_5_next_w4a4c8_hif8
+  score: 90
+  verified_tags:
+    GLM-5.3-Flash:
+      - - vLLM-Ascend
+        - Ascend_950
+  label:
+    w_bit: 4
+    a_bit: 4
+    is_sparse: false
+    kv_cache: true
+
+default_w8a8_mxfp8: &default_w8a8_mxfp8
+  act:
+    scope: 'per_block'
+    dtype: 'mxfp8'
+    symmetric: true
+    method: 'minmax'
+  weight:
+    scope: 'per_block'
+    dtype: 'mxfp8'
+    symmetric: true
+    method: 'mse_round'
+
+default_w4a4_mxfp4: &default_w4a4_mxfp4
+  act:
+    scope: 'per_block'
+    dtype: 'mxfp4'
+    symmetric: true
+    method: 'minmax'
+    ext:
+      axes: -1
+  weight:
+    scope: 'per_block'
+    dtype: 'mxfp4'
+    symmetric: true
+    method: 'ceil_x'
+    ext:
+      axes: -1
+
+spec:
+  process:
+    - type: 'flex_smooth_quant'
+      enable_subgraph_type:
+        - 'norm-linear'
+      include:
+        - '*'
+
+    - type: 'fa3_quant'
+      qconfig:
+        dtype: 'hif8'
+        scope: 'per_tensor'
+        symmetric: true
+        method: 'minmax'
+      include:
+        - '*self_attn'
+      # The indexer uses an FP8 KV cache during inference.
+      exclude:
+        - '*indexer*'
+
+    - type: 'linear_quant'
+      qconfig: *default_w8a8_mxfp8
+      include:
+        - '*self_attn.q_a_proj'
+        - '*self_attn.q_b_proj'
+        - '*self_attn.kv_a_proj_with_mqa'
+        - '*layers.{3,7,11,15,19,23,27,31,35,39,43,45}.self_attn.o_proj'
+      exclude:
+        - '*kv_b_proj'
+        - '*indexer*'
+
+    - type: 'linear_quant'
+      qconfig: *default_w8a8_mxfp8
+      include:
+        - '*mlp*'
+      exclude:
+        - '*gate'
+        - '*mlp.experts.*'
+
+    - type: 'linear_quant'
+      qconfig: *default_w4a4_mxfp4
+      include:
+        - '*mlp.experts.*'
+
+  dataset: 'qwen3_cot_w4a4.json'
+  save:
+    - type: 'ascendv1_saver'
+      part_file_size: 4

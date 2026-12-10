@@ -814,7 +814,7 @@ The format of the quantization mode name is `W{weight_bit}A{activation_bit}[C{ca
       <td>-</td>
       <td>-</td>
       <td>-</td>
-      <td>-</td>
+      <td>√ (one-click quantization, vLLM-Ascend + Ascend_950)</td>
     </tr>
     <tr>
       <td rowspan="1"><strong><a href="https://gitcode.com/Ascend/msmodelslim/blob/master/example/GLM/README.md">GLM series</a></strong></td>
@@ -1086,7 +1086,7 @@ The format of the quantization mode name is `W{weight_bit}A{activation_bit}[C{ca
 **Notes**:
 
 - <sup>1</sup> The w8a16 quantization mode is supported only by MindIE.
-- <sup>2</sup> Both KVCache and FA3 quantization are categorized under c8, as both quantize the K and V caches in the LLM. Only MindIE supports c8 quantization modes, including w8a8c8, w4a8c8, and w4a4c8.
+- <sup>2</sup> The c8 suffix covers KV cache or FA3 quantization in w8a8c8, w4a8c8, and w4a4c8. The inference framework is MindIE unless the model entry or its table note specifies another framework.
 - <sup>3</sup> For better results, use the decompression feature of Atlas inference products after compression. Only MindIE supports sparse quantization modes, including w8a8s and w16a16s.
 - <sup>4</sup> Only MindIE supports best practices that use the PDMIX quantization scheme.
 - <sup>5</sup> For DeepSeek-V4-Flash-0731 and DeepSeek-V4-Pro-0813, the w4a4c8 column is a W4A4C8 mixed-precision scheme: MXFP4 for routed experts, MXFP8 for attention and shared experts, and the official FP8 reused for KV. Use `--quant_type w4a4c8` during quantization. The verified scenarios are vLLM-Ascend + Ascend_950 and vLLM-Ascend + Atlas_350. For details, see the [DeepSeek quantization guide](https://gitcode.com/Ascend/msmodelslim/blob/master/example/DeepSeek/README.md).

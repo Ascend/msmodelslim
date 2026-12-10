@@ -39,7 +39,7 @@
 | **GLM5-MOE** | GLM-5.1 | <https://huggingface.co/zai-org/GLM-5.1> | ✅ | ✅ |  | ✅ | ✅ |        | ✅ |  |   |   | [W8A8](#glm-51-w8a8量化) / [W4A8](#glm-51-w4a8量化) / [W8A8C8](#glm-51-w8a8c8量化) / [W4A8C8](#glm-51-w4a8c8量化) / [W4A4C8](#glm-51-w4a4c8-mxfp4量化) |
 | **GLM5-MOE** | GLM-5.2 | <https://huggingface.co/zai-org/GLM-5.2> | ✅ | ✅ |  |  |  |        | ✅ |  |   |   | [W8A8](#glm-52-w8a8量化) / [W8A8C8](#glm-52-w8a8c8量化) / [W8A8C8 MXFP8](#glm-52-w8a8c8-mxfp8量化) / [W4A4](#glm-52-w4a4-mxfp4量化) / [W4A4C8](#glm-52-w4a4c8-mxfp4量化) |
 | **GLM5-MOE** | GLM-5.3 | <https://huggingface.co/zai-org/GLM-5.3> | ✅ | ✅ |  |  |  |        | ✅ |  |   |   | [W8A8](#glm-53-w8a8量化) / [W8A8 MXFP8](#glm-53-w8a8-mxfp8量化) / [W8A8C8](#glm-53-w8a8c8量化) / [W8A8C8 MXFP8](#glm-53-w8a8c8-mxfp8量化) / [W4A4C8](#glm-53-w4a4c8-mxfp4量化) |
-| **GLM5-MOE** | GLM-5.3-Flash | <https://huggingface.co/zai-org/GLM-5.3-Flash> | ✅ | ✅ |  |  |  |        |   |  |   |   | [W8A8](#glm-53-flash-w8a8量化) / [W8A8C8](#glm-53-flash-w8a8量化) / [浮点权重 转 MXFP8](#glm-53-flash-浮点权重-转-mxfp8) |
+| **GLM5-MOE** | GLM-5.3-Flash | <https://huggingface.co/zai-org/GLM-5.3-Flash> | ✅ | ✅ |  |  |  |        | ✅ |  |   |   | [W8A8](#glm-53-flash-w8a8量化) / [W8A8C8](#glm-53-flash-w8a8量化) / [W4A4C8 HiF8](#glm-53-flash-w4a4c8-hif8量化) / [浮点权重 转 MXFP8](#glm-53-flash-浮点权重-转-mxfp8) |
 
 **说明：**
 
@@ -362,6 +362,24 @@ msmodelslim quant \
 - QuaRot、FlexSmoothQuant（`norm-linear`）、校准集 `mix_calib.jsonl` 与 AscendV1 保存格式保持不变。
 
 **说明：** GLM-5.3-Flash 同样支持 W8A8C8 量化。由于 C8（KV Cache）由框架侧在部署时使能，精度损失相对较小，权重侧无需做额外弥补（如针对 KV Cache 的校准选层），因此在不需要选层的情况下，W8A8C8 与 W8A8 的量化方式一致，可直接复用上述同一份量化命令与配置文件；W8A8C8 的权重侧量化范围也与上述 W8A8 策略一致。
+
+#### GLM-5.3-Flash W4A4C8 HiF8量化
+
+该方案在Ascend 950上对MoE路由专家使用MXFP4，对共享专家、稠密MLP和选定的注意力投影使用MXFP8。主注意力的FA3 Q、K分别使用校准集的最小值和最大值计算每个张量的HiF8 scale，导出为AscendV1权重。[量化配置](../../lab_practice/glm_5_next/glm_5_next_w4a4c8_hif8.yaml)
+
+将`MODEL_PATH`设为原始模型目录，`SAVE_PATH`设为量化权重输出目录，`CONFIG_PATH`设为msModelSlim的`lab_practice`目录的绝对路径。
+
+```bash
+msmodelslim quant \
+  --model_path "$MODEL_PATH" \
+  --save_path "$SAVE_PATH" \
+  --device npu --device_id 0 1 2 3 \
+  --model_type GLM-5.3-Flash \
+  --config "${CONFIG_PATH}/glm_5_next/glm_5_next_w4a4c8_hif8.yaml" \
+  --trust_remote_code true
+```
+
+采用vLLM-Ascend四卡张量并行推理，主注意力设置`--kv-cache-dtype hif8`，Indexer设置`--attention-config.indexer_kv_dtype fp8`。
 
 #### GLM-5.3-Flash 浮点权重 转 MXFP8
 
