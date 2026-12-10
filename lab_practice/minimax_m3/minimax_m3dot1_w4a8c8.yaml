@@ -1,0 +1,159 @@
+apiversion: modelslim_v1
+metadata:
+  config_id: minimax_m3dot1_w4a8c8
+  score: 88
+  label:
+    w_bit: 4
+    a_bit: 8
+    is_sparse: False
+    kv_cache: True
+
+# ============================================================================
+# 基于 W4A8 Flex-AWQ-SSZ 主基线的 13 层回退缩减配置。
+# 相对主基线仅两处变化：
+#   1. 路由专家回退 13 层 -> 3 层：仅 57/58/59 回退 W8A8，
+#      其余 54 个 MoE 层（含 layer 53）全部 W4A8；
+#   2. attention 线性层整体回退 BF16：self_attn 的 q/k/v/o 与 indexer 的
+#      q/k（index_q_proj / index_k_proj 的模型侧命名）不再量化，
+#      从 W8A8 catch-all 中排除，保持 BF16。
+# 其余全部不变：
+#   - fa3_quant（C8）原样保留：只管送入 FA3 kernel / KV cache 的 Q/K/V 激活，
+#     与线性投影层的权重精度互不影响；KV cache 仍为 INT8，
+#     serving 侧 --kv-cache-dtype int8 不变；
+#   - QuaRot、flex_awq_ssz（include *post_attention_layernorm*）不变；
+#   - dense MLP（layers 0-2）与 shared experts 仍走 W8A8 catch-all；
+#   - router（mlp.gate）、norm、embedding、lm_head、vision/projector 保持浮点。
+# 依据：
+#   - msmodelslim analyze layer --metrics mse_layer_wise（MXFP4 per-block 代理）
+#     的专家逐层敏感度 Top3 正是 59/58/57；GLM-5 W4A8 实践保留末层不量化到 4bit；
+#   - serving 侧本就配置 --kv-cache-dtype-skip-layers 0 1 2 57 58 59，
+#     末 3 层专家 W8A8 回退带与 KV BF16 带对齐；
+#   - 原 13 层清单（前 3 + 49-52/54-59，去 53）来自未平滑权重的代理 MSE，
+#     从未与更少回退做过端到端对比。
+# 注意：
+#   - 本配置相对 13 回退基线同时改了两个变量（回退数、attention 权重精度），
+#     结果不能单独归因；
+#   - attention 权重 BF16 不抵消 C8 误差：Q/K/V 进 kernel 仍 INT8；
+#     fa_v 的 per-channel scale 在 serving 侧被丢弃（GBSA int8 V scale 恒 1.0），
+#     V 路径误差以 serving 行为为准；
+#   - 量化完成后检查日志 Successfully applied FlexAWQSSZ 的逐层覆盖
+#     （dp4-142 仅 11/60 层生效，见 QUANT_ENV_142.md）。
+# 预计权重大小：约 232 GiB（全 W4A8 0 回退 216 + 3 层回退约 10 +
+# attention/indexer W8A8->BF16 约 6.3），较 13 回退版 260 GiB 省约 28 GiB。
+# 验证：3 轮 GPQA 逐题配对（基线均值 86.36%）+ MMMU-Pro（1761 题，主判据，
+# 下限 78.13）；serving flags 与 dp4-142 完全一致再启动对比。
+# ============================================================================
+
+default_w8a8_dynamic: &default_w8a8_dynamic
+  act:
+    scope: "per_token"
+    dtype: "int8"
+    symmetric: True
+    method: "minmax"
+  weight:
+    scope: "per_channel"
+    dtype: "int8"
+    symmetric: True
+    method: "minmax"
+
+default_w4a8_dynamic: &default_w4a8_dynamic
+  act:
+    scope: "per_token"
+    dtype: "int8"
+    symmetric: True
+    method: "minmax"
+  weight:
+    scope: "per_channel"
+    dtype: "int4"
+    symmetric: True
+    method: "ssz"
+
+spec:
+  runner: auto
+  process:
+    - type: quarot
+      export_extra_info: true
+    - type: flex_awq_ssz
+      qconfig:
+        act:
+          scope: "per_token"
+          dtype: "int8"
+          symmetric: True
+          method: "minmax"
+        weight:
+          scope: "per_channel"
+          dtype: "int4"
+          symmetric: True
+          method: "ssz"
+          ext:
+            step: 10
+      enable_subgraph_type:
+        - "norm-linear"
+      include:
+        - "*post_attention_layernorm*"
+    - type: group
+      configs:
+        # 路由专家 W4A8；仅 57/58/59 回退 W8A8（排除后落入下方 catch-all）。
+        # 组内按顺序匹配，先命中先生效，与主基线结构一致。
+        - type: linear_quant
+          qconfig: *default_w4a8_dynamic
+          include:
+            - "*mlp.experts*"
+          exclude:
+            - "*layers.57.mlp.experts*"
+            - "*layers.58.mlp.experts*"
+            - "*layers.59.mlp.experts*"
+        # 其余量化层 W8A8：57/58/59 回退专家、dense MLP、shared experts。
+        # attention（q/k/v/o）与 indexer（q/k）回退 BF16，不量化。
+        # indexer 的模型侧命名为 self_attn.indexer.q_proj / .k_proj
+        # （checkpoint 侧为 index_q_proj / index_k_proj，
+        # 见 model_adapter 的重映射），此处按模型侧命名匹配。
+        - type: linear_quant
+          qconfig: *default_w8a8_dynamic
+          include:
+            - "*"
+          exclude:
+            - "*norm*"
+            - "*embed_tokens*"
+            - "*lm_head*"
+            - "*vision_tower*"
+            - "*multi_modal_projector*"
+            - "*patch_merge_mlp*"
+            - "*mlp.gate"
+            - "*self_attn.q_proj"
+            - "*self_attn.k_proj"
+            - "*self_attn.v_proj"
+            - "*self_attn.o_proj"
+            - "*self_attn.indexer.q_proj"
+            - "*self_attn.indexer.k_proj"
+    # C8 接入 Q/K/V：Q/K 动态 per-token（实际为 per-head/per-token），V 静态 per-channel。
+    # 与 attention 线性层 BF16 互不影响：本段只量化送入 attention kernel 的
+    # Q/K/V（即 KV cache INT8），线性投影层本身保持 BF16。
+    # MiniMax-M3.1 的 indexer 是纯选择分支，仅包含 Q/K、没有 V 路径；
+    # 同名 fa_q/fa_k 配置同时作用于主 attention 和 indexer 的 Q/K。
+    - type: fa3_quant
+      details:
+        fa_q:
+          dtype: "int8"
+          scope: "per_token"
+          symmetric: True
+          method: "minmax"
+        fa_k:
+          dtype: "int8"
+          scope: "per_token"
+          symmetric: True
+          method: "minmax"
+        fa_v:
+          dtype: "int8"
+          scope: "per_channel"
+          symmetric: True
+          method: "minmax"
+      include:
+        - "*self_attn*"
+      exclude:
+        - "*vision_tower*"
+
+  save:
+    - type: "ascendv1_saver"
+      part_file_size: 4
+  dataset: "mix_calib.jsonl"

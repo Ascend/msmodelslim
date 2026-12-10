@@ -18,7 +18,7 @@ MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
 See the Mulan PSL v2 for more details.
 -------------------------------------------------------------------------
 """
-# pylint: disable=redefined-outer-name
+# pylint: disable=redefined-outer-name,too-many-lines
 
 import os
 import shutil
@@ -225,6 +225,18 @@ def _make_int8_per_head_module(input_scale=None, dtype='int8', scope='STATIC'):
     return module
 
 
+def _make_int8_per_channel_module(input_scale=None):
+    module = MagicMock(spec=qir.INT8FakeQuantActivationPerChannel)
+    if input_scale is None:
+        module.input_scale = torch.tensor([0.15, 0.25], dtype=torch.float32)
+    else:
+        module.input_scale = torch.tensor(input_scale, dtype=torch.float32)
+    module.x_q_scheme = MagicMock()
+    module.x_q_scheme.dtype = QDType.INT8
+    module.x_q_scheme.scope = QScope.PER_CHANNEL
+    return module
+
+
 def _make_fp8_per_head_module(input_scale=None, dtype='fp8_e4m3', scope='STATIC'):
     module = MagicMock(spec=qir.FP8FakeQuantActivationPerHead)
     if input_scale is None:
@@ -276,6 +288,35 @@ class TestOnInt8ActivationPerHead:
 
         # json_append 中应设置 'fa_quant_type': 'FAKQuant'
         assert saver.json_append.get('fa_quant_type') == "FAKQuant"
+
+
+class TestOnInt8ActivationPerChannel:
+    """on_int8_activation_per_channel: FA V 路 INT8 per-channel 静态导出。"""
+
+    def test_writes_float32_scale_and_zero_int8_offset(self):
+        saver = _make_mock_saver()
+        prefix = "model.layers.0.self_attn.fa_v"
+        module = _make_int8_per_channel_module(input_scale=[0.15, 0.25])
+
+        saver.on_int8_activation_per_channel(prefix, module)
+
+        assert saver.write_tensor.call_count == 2
+        scale_args = saver.write_tensor.call_args_list[0][0]
+        assert scale_args[0] == prefix + ".scale"
+        assert scale_args[1] == "FAQuant"
+        assert scale_args[2].dtype == torch.float32
+        assert scale_args[2].shape == (2, 1)
+        assert torch.equal(scale_args[2].reshape(-1), torch.tensor([0.15, 0.25]))
+
+        offset_args = saver.write_tensor.call_args_list[1][0]
+        assert offset_args[0] == prefix + ".offset"
+        assert offset_args[1] == "FAQuant"
+        assert offset_args[2].dtype == torch.int8
+        assert offset_args[2].shape == (2, 1)
+        assert (offset_args[2] == 0).all()
+
+        saver.json_writer.write.assert_called_with("model.layers.0.self_attn.quant_type", "V_INT8_PER_CHANNEL")
+        assert saver.json_append.get("fa_quant_type") == "FAKQuant"
 
 
 class TestOnFp8ActivationPerHead:
@@ -602,6 +643,14 @@ class TestAssembleFaQuantType:
         states = {"Q": ["INT8", "STATIC", ""], "K": ["INT8", "STATIC", ""], "V": ["INT8", "STATIC", ""]}
         assert AscendV1Saver.assemble_fa_quant_type(states) == "INT8"
 
+    def test_assembles_V_int8_per_channel_when_V_uses_int8(self):
+        states = {
+            "Q": ["MXFP8", "DYNAMIC", ""],
+            "K": ["MXFP8", "DYNAMIC", ""],
+            "V": ["INT8", "STATIC", "PER_CHANNEL"],
+        }
+        assert AscendV1Saver.assemble_fa_quant_type(states) == "QK_MXFP8_DYNAMIC_V_INT8_PER_CHANNEL"
+
     def test_assembles_partial_scope_keeps_act_prefix(self):
         states = {"V": ["MXFP8", "STATIC", "PER_CHANNEL"]}
         assert AscendV1Saver.assemble_fa_quant_type(states) == "V_MXFP8_PER_CHANNEL"
@@ -728,6 +777,43 @@ class TestSingleVsMergedFaQuantTypeConsistent:
         per_rank_layer_states.setdefault(parent, {})["V"] = list(v_cfg)
         AscendV1Saver.merge_fa_layer_states(merged_meta, per_rank_layer_states)
         assert merged_meta[f"{parent}.quant_type"] == expected
+
+    def test_single_and_merged_paths_both_emit_v_int8_per_channel(self):
+        parent = "model.layers.4.self_attn"
+        qk_cfg = ("MXFP8", "DYNAMIC", "")
+        v_cfg = ("INT8", "STATIC", "PER_CHANNEL")
+        expected = "QK_MXFP8_DYNAMIC_V_INT8_PER_CHANNEL"
+
+        single = _make_mock_saver()
+        single.update_fa_quant_type(f"{parent}.fa_q", self._make_module(QDType.MXFP8, QScope.PER_BLOCK))
+        single.update_fa_quant_type(f"{parent}.fa_k", self._make_module(QDType.MXFP8, QScope.PER_BLOCK))
+        single.update_fa_quant_type(f"{parent}.fa_v", self._make_module(QDType.INT8, QScope.PER_CHANNEL))
+        single_value = [c[0][1] for c in single.json_writer.write.call_args_list if c[0][0] == f"{parent}.quant_type"][
+            -1
+        ]
+        assert single_value == expected
+
+        merged_meta = {}
+        per_rank_layer_states = {parent: {"Q": list(qk_cfg), "K": list(qk_cfg), "V": list(v_cfg)}}
+        AscendV1Saver.merge_fa_layer_states(merged_meta, per_rank_layer_states)
+        assert merged_meta[f"{parent}.quant_type"] == expected
+
+
+def test_copy_files_should_skip_source_quant_description(tmp_path):
+    """AscendV1 FLOAT 作为输入时，源目录的 quant_model_description.json 不能被拷进产物。"""
+    src = tmp_path / "src"
+    dst = tmp_path / "dst"
+    src.mkdir()
+    dst.mkdir()
+    (src / "config.json").write_text("{}", encoding="utf-8")
+    (src / "quant_model_description.json").write_text('{"a.weight": "FLOAT"}', encoding="utf-8")
+    (src / "model.safetensors.index.json").write_text('{"weight_map": {}}', encoding="utf-8")
+
+    copy_files(str(src), str(dst))
+
+    assert (dst / "config.json").exists()
+    assert not (dst / "quant_model_description.json").exists()
+    assert not (dst / "model.safetensors.index.json").exists()
 
     def test_fp4_dynamic_label_distinguishes_per_block_from_existing_per_token(self):
         saver = _make_mock_saver()

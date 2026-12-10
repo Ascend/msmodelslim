@@ -1476,8 +1476,19 @@ msmodelslim quant --model_path ${MODEL_PATH} --save_path ${SAVE_PATH} --device n
     <td>-</td>
     </tr>
     <tr>
-      <td rowspan="1"><strong><a href="../../../../example/multimodal_vlm/MiniMax-M3/README.md">MiniMax-M3系列</a></strong></td>
+      <td rowspan="2"><strong><a href="../../../../example/multimodal_vlm/MiniMax-M3/README.md">MiniMax-M3系列</a></strong></td>
       <td>MiniMax-M3-preview</td>
+      <td>transformers==5.12.0</td>
+      <td>√(一键量化)</td>
+      <td>-</td>
+      <td>-</td>
+      <td>-</td>
+      <td>-</td>
+      <td>-</td>
+    <td>-</td>
+    </tr>
+    <tr>
+      <td>MiniMax-M3.1-Flash</td>
       <td>transformers==5.12.0</td>
       <td>√(一键量化)</td>
       <td>-</td>

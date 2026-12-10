@@ -34,6 +34,7 @@ from msmodelslim.core.quantization_schema import (
     FakeQuantActivationPerToken,
     HIF8FakeQuantActivationPerHead,
     HIF8FakeQuantActivationPerTensor,
+    INT8FakeQuantActivationPerChannel,
 )
 from msmodelslim.core.quantization_algorithm.quant.fa3 import (
     FA3QuantProcessor,
@@ -374,7 +375,7 @@ class TestFA3QuantProcessor(unittest.TestCase):
     def test_postprocess_raises_UnsupportedError_when_unsupported_scope(self):
         model = create_simple_model()
         config = create_processor_config(
-            include=["layer.fa_q"], qconfig=create_qconfig(QDType.INT8, QScope.PER_CHANNEL, symmetric=True)
+            include=["layer.fa_q"], qconfig=create_qconfig(QDType.INT8, QScope.PER_GROUP, symmetric=True)
         )
         processor = FA3QuantProcessor(model, config, self.adapter)
 
@@ -550,6 +551,31 @@ class TestFA3QuantProcessor(unittest.TestCase):
         request = BatchProcessRequest(name="layer", module=layer, datas=None, outputs=None)
         processor.postprocess(request)
         self.assertIsInstance(layer.fa_v, MXFP8FakeQuantActivationPerChannel)
+        self.assertEqual(tuple(layer.fa_v.input_scale.shape), (64,))
+        out = layer.fa_v(torch.randn(1, 4, 3, 16))
+        self.assertEqual(out.shape, (1, 4, 3, 16))
+
+    def test_postprocess_replaces_observer_with_int8_ir_when_per_channel_calibrated(self):
+        from msmodelslim.core.quantization_algorithm.quant.fa3.processor import _FA3PerChannelObserver
+
+        details = {
+            "fa_v": create_qconfig(QDType.INT8, QScope.PER_CHANNEL).model_dump(),
+        }
+        model = create_simple_model()
+        config = create_processor_config(include=["layer.fa_v"], details=details)
+        processor = FA3QuantProcessor(model, config, self.adapter)
+
+        layer = nn.Module()
+        observer = _FA3PerChannelObserver(name="layer.fa_v")
+        layer.fa_v = observer
+        model.layer = layer
+        observer(torch.randn(2, 4, 10, 16))  # 通道 = H*D = 4*16 = 64
+
+        request = BatchProcessRequest(name="layer", module=layer, datas=None, outputs=None)
+        processor.postprocess(request)
+        self.assertIsInstance(layer.fa_v, INT8FakeQuantActivationPerChannel)
+        self.assertEqual(layer.fa_v.x_q_scheme.dtype, QDType.INT8)
+        self.assertEqual(layer.fa_v.x_q_scheme.scope, QScope.PER_CHANNEL)
         self.assertEqual(tuple(layer.fa_v.input_scale.shape), (64,))
         out = layer.fa_v(torch.randn(1, 4, 3, 16))
         self.assertEqual(out.shape, (1, 4, 3, 16))

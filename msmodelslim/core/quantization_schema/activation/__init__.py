@@ -28,7 +28,7 @@ from .fp8_per_head import FP8FakeQuantActivationPerHead
 from .fp8_per_tensor import FP8FakeQuantActivationPerTensor
 from .hif8_per_head import HIF8FakeQuantActivationPerHead
 from .hif8_per_tensor import HIF8FakeQuantActivationPerTensor
-from .int8_per_head import INT8FakeQuantActivationPerHead
+from .int8_per_head import INT8FakeQuantActivationPerChannel, INT8FakeQuantActivationPerHead
 from .mxfp8_per_channel import MXFP8FakeQuantActivationPerChannel
 
 __all__ = [
@@ -42,5 +42,6 @@ __all__ = [
     "HIF8FakeQuantActivationPerHead",
     "HIF8FakeQuantActivationPerTensor",
     "INT8FakeQuantActivationPerHead",
+    "INT8FakeQuantActivationPerChannel",
     "MXFP8FakeQuantActivationPerChannel",
 ]

@@ -1,0 +1,62 @@
+apiversion: modelslim_v1
+
+metadata:
+  config_id: minimax_m3_w8a8_mxfp8
+  score: 90
+  verified_tags:
+    MiniMax-M3.1:
+      - - vLLM-Ascend
+        - Ascend_950
+  label:
+    w_bit: 8
+    a_bit: 8
+    is_sparse: False
+    kv_cache: False
+
+# MXFP8（per_block，1x32 E8M0）全模型量化方案。
+# 输入可直接使用原生 BF16、MXFP8_CT 或 NVFP4_CT 混合权重；adapter 在逐层加载时
+# 在线把 MXFP8_CT/NVFP4_CT 反量化为 bf16，再走 QuaRot / IterSmooth / 量化。
+# 纯 BF16 输入没有量化 sidecar，会自动跳过在线反量化。
+# 仅排除非量化结构：norm、embed、lm_head、视觉塔、多模态投影、router gate。
+default_w8a8_mxfp8_dynamic: &default_w8a8_mxfp8_dynamic
+  act:
+    scope: "per_block"
+    dtype: "mxfp8"
+    symmetric: True
+    method: "minmax"
+  weight:
+    scope: "per_block"
+    dtype: "mxfp8"
+    symmetric: True
+    method: "minmax"
+
+spec:
+  process:
+    # QuaRot：32 分块的 Hadamard 旋转，导出 global_rotation 供部署使用。
+    # DSpark draft 不参与旋转，保存阶段仅按 bf16 复制/反量化 dspark。
+    - type: quarot
+      block_size: 32
+      max_tp_size: 4
+      export_extra_info: true
+    - type: iter_smooth
+      alpha: 0.5
+      scale_min: 1e-5
+      symmetric: True
+      enable_subgraph_type:
+        - 'norm-linear'
+    - type: linear_quant
+      qconfig: *default_w8a8_mxfp8_dynamic
+      include:
+        - "*"
+      exclude:
+        - "*norm*"
+        - "*embed_tokens*"
+        - "*lm_head*"
+        - "*vision_tower*"
+        - "*multi_modal_projector*"
+        - "*patch_merge_mlp*"
+        - "*mlp.gate"
+  save:
+    - type: "ascendv1_saver"
+      part_file_size: 4
+  dataset: "mix_calib.jsonl"

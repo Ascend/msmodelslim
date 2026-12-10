@@ -409,7 +409,7 @@ class FA3QuantProcessor(AutoSessionProcessor):
             q_scope=fa_config.scope,
             symmetric=fa_config.symmetric,
         )
-        # FA3 per-tensor 协议要求 scale 形状为 (1,)，标定产出的 scale 为 0-d 标量，此处归一
+        # FA3 per-tensor protocol requires a shape-(1,) scale.
         q_param.ext["scale"] = q_param.ext["scale"].reshape(1)
         fa_quantizer = qir.AutoFakeQuantActivation.create(q_param)
         self.model.set_submodule(name, fa_quantizer)

@@ -20,13 +20,19 @@ See the Mulan PSL v2 for more details.
 """
 
 import gc
-from typing import Optional
+from typing import Optional, Tuple
 
 import torch
+import torch.distributed as dist
 from torch import nn
 import torch.nn.functional as F
 
-from msmodelslim.pytorch.llm_ptq.accelerate_adapter.hook_adapter import PrepareWeight
+from msmodelslim.model.common.utils import resolve_expert_ep_range
+from msmodelslim.pytorch.llm_ptq.accelerate_adapter.hook_adapter import (  # pylint: disable=no-name-in-module
+    PrepareWeight,
+)
+from msmodelslim.utils.exception import SchemaValidateError
+from msmodelslim.utils.logging import get_logger
 
 __all__ = [
     "UnstackedM3MoeExpert",
@@ -104,6 +110,12 @@ class UnstackedM3MoeBlock(nn.Module):
 
     The router (`gate`, an `nn.Linear`) and the shared experts
     (`shared_experts`, an `UnstackedM3DenseMLP`) are also unstacked.
+
+    When expert parallelism (EP) is active (``world_size > 1``), only experts
+    in the local contiguous range ``[start, end)`` are materialized; the other
+    slots of the full-length ``ModuleList`` stay ``None`` so that per-rank
+    memory scales with ``1 / world_size``. Single-process runs automatically
+    fall back to the full expert range.
     """
 
     def __init__(
@@ -111,6 +123,9 @@ class UnstackedM3MoeBlock(nn.Module):
         config,
         original_moe_block: Optional[nn.Module] = None,
         copy_weights: bool = False,
+        expert_range: Optional[Tuple[int, int]] = None,
+        dtype: Optional[torch.dtype] = None,
+        layer_idx: Optional[int] = None,
     ):
         super().__init__()
         if hasattr(config, "text_config"):
@@ -127,7 +142,26 @@ class UnstackedM3MoeBlock(nn.Module):
         self.swiglu_limit = getattr(text_config, "swiglu_limit", 7.0)
         self.routed_scaling_factor = getattr(text_config, "routed_scaling_factor", 1.0)
 
-        dtype = next(original_moe_block.parameters()).dtype if original_moe_block is not None else None
+        # Expert Parallelism: local contiguous expert range for this rank.
+        if expert_range is None:
+            ep_size, ep_rank, experts_start, experts_end = resolve_expert_ep_range(self.num_experts)
+        else:
+            experts_start, experts_end = int(expert_range[0]), int(expert_range[1])
+            if not 0 <= experts_start <= experts_end <= self.num_experts:
+                raise SchemaValidateError(
+                    f"Invalid local expert range [{experts_start}, {experts_end}) for {self.num_experts} experts."
+                )
+            if dist.is_initialized():
+                ep_size, ep_rank = dist.get_world_size(), dist.get_rank()
+            else:
+                ep_size, ep_rank = 1, 0
+        self.ep_size = ep_size
+        self.ep_rank = ep_rank
+        self.experts_start_idx = experts_start
+        self.experts_end_idx = experts_end
+
+        if dtype is None and original_moe_block is not None:
+            dtype = next(original_moe_block.parameters()).dtype
 
         self.gate = nn.Linear(self.hidden_size, self.num_experts, bias=False, dtype=dtype)
         self.experts = nn.ModuleList(
@@ -139,7 +173,9 @@ class UnstackedM3MoeBlock(nn.Module):
                     self.swiglu_limit,
                     dtype=dtype,
                 )
-                for _ in range(self.num_experts)
+                if experts_start <= i < experts_end
+                else None
+                for i in range(self.num_experts)
             ]
         )
         self.shared_experts = UnstackedM3DenseMLP(
@@ -151,14 +187,89 @@ class UnstackedM3MoeBlock(nn.Module):
         )
         self.register_buffer("e_score_correction_bias", torch.zeros(self.num_experts))
 
+        self._log_ep_check(layer_idx)
+
         if original_moe_block is not None and copy_weights:
             self._transform_weights_from_original(original_moe_block, in_place=False)
 
+    def _log_ep_check(self, layer_idx: Optional[int]) -> None:
+        if self.ep_size <= 1:
+            return
+        rank = dist.get_rank() if dist.is_initialized() else self.ep_rank
+        get_logger().info(
+            "[EP_CHECK] rank=%s ep_rank=%s ep_size=%s layer=%s total_experts=%s local_experts=%s "
+            "expert_range=[%s,%s) non_local_experts=%s",
+            rank,
+            self.ep_rank,
+            self.ep_size,
+            layer_idx,
+            self.num_experts,
+            self.experts_end_idx - self.experts_start_idx,
+            self.experts_start_idx,
+            self.experts_end_idx,
+            self.num_experts - (self.experts_end_idx - self.experts_start_idx),
+        )
+
+    def get_expert_range(self) -> Tuple[int, int]:
+        """Return the local expert half-open range ``(start, end)`` for this rank."""
+        return self.experts_start_idx, self.experts_end_idx
+
+    def _infer_routed_experts(
+        self,
+        flat: torch.Tensor,
+        top_k_index: torch.Tensor,
+        top_k_weights: torch.Tensor,
+        expert_start: int,
+        expert_end: int,
+        out_dtype: torch.dtype,
+    ) -> torch.Tensor:
+        """Sum the contributions of experts in ``[expert_start, expert_end)``."""
+        output = torch.zeros(flat.shape[0], flat.shape[-1], dtype=out_dtype, device=flat.device)
+        for expert_idx in range(expert_start, expert_end):
+            expert = self.experts[expert_idx]
+            if expert is None:
+                continue
+            token_idx, slot_idx = torch.where(top_k_index == expert_idx)
+            if token_idx.numel() == 0:
+                continue
+            expert_out = expert(flat[token_idx]).to(out_dtype)
+            output[token_idx] += expert_out * top_k_weights[token_idx, slot_idx].to(out_dtype).unsqueeze(-1)
+        return output
+
     def forward(self, hidden_states: torch.Tensor) -> torch.Tensor:
         batch_size, sequence_length, hidden_dim = hidden_states.shape
-        flat = hidden_states.view(-1, hidden_dim)
 
-        shared_output = self.shared_experts(flat)
+        local_flat = hidden_states.reshape(-1, hidden_dim)
+        # Shared experts have no cross-token interaction: compute them on this
+        # rank's own tokens only, even under EP.
+        shared_output = self.shared_experts(local_flat)
+
+        use_dp_ep = self.ep_size > 1 and dist.is_initialized() and dist.get_world_size() > 1
+        if use_dp_ep:
+            from msmodelslim.utils.distributed import DistHelper
+
+            # MoE is token-wise, so flatten batch into the token axis and let
+            # all ranks agree on one contiguous token layout.
+            local_tokens = hidden_states.reshape(1, -1, hidden_dim)
+            num_local_tokens = local_tokens.shape[1]
+            token_count = torch.tensor([num_local_tokens], dtype=torch.long, device=hidden_states.device)
+            token_count_list = [torch.zeros_like(token_count) for _ in range(dist.get_world_size())]
+            dist.all_gather(token_count_list, token_count)
+            token_counts = [int(c.item()) for c in token_count_list]
+            rank = dist.get_rank()
+            start_pos = sum(token_counts[:rank])
+            end_pos = start_pos + num_local_tokens
+
+            # Gather every rank's tokens so that routing (top-k) is identical
+            # on all ranks; each rank then only runs its local experts.
+            flat = torch.cat(DistHelper.gather_variable_shapes(local_tokens), dim=1).reshape(-1, hidden_dim)
+            # Accumulate in fp32 across experts and ranks for numerical stability.
+            out_dtype = torch.float32
+            expert_start, expert_end = self.experts_start_idx, self.experts_end_idx
+        else:
+            flat = local_flat
+            out_dtype = flat.dtype
+            expert_start, expert_end = 0, self.num_experts
 
         router_logits = F.linear(flat.to(self.gate.weight.dtype), self.gate.weight)
         scores = torch.sigmoid(router_logits.float())
@@ -167,13 +278,12 @@ class UnstackedM3MoeBlock(nn.Module):
         top_k_weights = scores.gather(1, top_k_index)
         top_k_weights = top_k_weights / top_k_weights.sum(dim=-1, keepdim=True)
 
-        output = torch.zeros_like(flat)
-        for expert_idx in range(self.num_experts):
-            token_idx, slot_idx = torch.where(top_k_index == expert_idx)
-            if token_idx.numel() == 0:
-                continue
-            expert_out = self.experts[expert_idx](flat[token_idx])
-            output[token_idx] += expert_out * top_k_weights[token_idx, slot_idx].to(expert_out.dtype).unsqueeze(-1)
+        output = self._infer_routed_experts(flat, top_k_index, top_k_weights, expert_start, expert_end, out_dtype)
+
+        if use_dp_ep:
+            dist.all_reduce(output)
+            output = output.to(flat.dtype)
+            output = output.view(1, -1, hidden_dim)[:, start_pos:end_pos, :].reshape(-1, hidden_dim)
 
         output = output * self.routed_scaling_factor
         output = output + shared_output

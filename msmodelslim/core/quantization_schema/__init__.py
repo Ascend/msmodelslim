@@ -62,6 +62,7 @@ __all__ = [
     "OnlineRotationOutputHookIR",
     "W16A16sLinear",
     "INT8FakeQuantActivationPerHead",
+    "INT8FakeQuantActivationPerChannel",
     "FP8FakeQuantActivationPerHead",
     "FP8FakeQuantActivationPerTensor",
     "FakeQuantActivationPerHead",
@@ -118,6 +119,7 @@ __all__ = [
 ]
 
 from .activation import (
+    INT8FakeQuantActivationPerChannel,
     INT8FakeQuantActivationPerHead,
     FP8FakeQuantActivationPerHead,
     FP8FakeQuantActivationPerTensor,

@@ -98,6 +98,7 @@ class AutoSaverProcessor(AutoSessionProcessor):
             qir.FakeQuantCacheFP8PerChannel: self.on_dynamic_cache_fp8_per_channel,
             qir.FakeQuantCacheFP4PerChannel: self.on_dynamic_cache_fp4_per_channel,
             qir.INT8FakeQuantActivationPerHead: self.on_int8_activation_per_head,
+            qir.INT8FakeQuantActivationPerChannel: self.on_int8_activation_per_channel,
             qir.FP8FakeQuantActivationPerHead: self.on_fp8_activation_per_head,
             qir.HIF8FakeQuantActivationPerHead: self.on_hif8_activation_per_head,
             qir.HIF8FakeQuantActivationPerTensor: self.on_hif8_activation_per_tensor,
@@ -272,6 +273,11 @@ class AutoSaverProcessor(AutoSessionProcessor):
     def on_int8_activation_per_head(self, prefix: str, module: qir.INT8FakeQuantActivationPerHead):
         raise NotImplementedError(
             f"You should implement the on_int8_activation_per_head method for {self.__class__.__name__}"
+        )
+
+    def on_int8_activation_per_channel(self, prefix: str, module: qir.INT8FakeQuantActivationPerChannel):
+        raise NotImplementedError(
+            f"You should implement the on_int8_activation_per_channel method for {self.__class__.__name__}"
         )
 
     def on_fp8_activation_per_head(self, prefix: str, module: qir.FP8FakeQuantActivationPerHead):

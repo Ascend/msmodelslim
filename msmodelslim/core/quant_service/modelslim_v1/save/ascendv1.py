@@ -955,6 +955,17 @@ class AscendV1Saver(AutoSaverProcessor):
         # FA3 MXFP4/MXFP8/HiF4/FP4 per-block 动态量化保存策略
         self.update_fa_quant_type(prefix, module)
 
+    def on_int8_activation_per_channel(self, prefix: str, module: qir.INT8FakeQuantActivationPerChannel):
+        # FA INT8 per-channel 静态：scale 为 float32，offset 为全零 int8
+        scale = module.input_scale.to(torch.float32).unsqueeze(-1)
+        if scale.dim() == 1:
+            scale = scale.unsqueeze(-1)
+        offset = torch.zeros_like(scale, dtype=torch.int8)
+        self.write_tensor(prefix + ".scale", "FAQuant", scale)
+        self.write_tensor(prefix + ".offset", "FAQuant", offset)
+        self.update_fa_quant_type(prefix, module)
+        self.update_global_fa_quant_type("FAKQuant")
+
     def on_mxfp8_activation_per_channel(self, prefix: str, module: qir.MXFP8FakeQuantActivationPerChannel):
         # FA MXFP8 per-channel 静态：scale 为 E8M0 shared_exp，导出为 uint8(exp + 127)
         shared_exp = module.input_scale.to(torch.float32)

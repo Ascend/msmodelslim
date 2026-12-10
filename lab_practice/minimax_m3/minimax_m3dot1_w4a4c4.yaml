@@ -1,0 +1,69 @@
+apiversion: modelslim_v1
+metadata:
+  config_id: minimax_m3dot1_w4a4c4
+  score: 88
+  label:
+    w_bit: 4
+    a_bit: 4
+    is_sparse: False
+    kv_cache: False
+default_w8a8_mxfp8_dynamic: &default_w8a8_mxfp8_dynamic
+  act:
+    scope: "per_block"
+    dtype: "mxfp8"
+    symmetric: True
+    method: "minmax"
+  weight:
+    scope: "per_block"
+    dtype: "mxfp8"
+    symmetric: True
+    method: "minmax"
+
+default_w4a4_mxfp4_ceil_x_dynamic: &default_w4a4_mxfp4_ceil_x_dynamic
+  act:
+    scope: "per_block"
+    dtype: "mxfp4"
+    symmetric: True
+    method: "minmax"
+  weight:
+    scope: "per_block"
+    dtype: "mxfp4"
+    symmetric: True
+    method: "ceil_x"
+    ext:
+      ceil_x_value: 7.25
+      enable_search: true
+      search_min: 6.0
+      search_max: 12.0
+      search_step: 0.25
+
+spec:
+  # 多卡时 auto 会选择 dp_layer_wise；单卡时仍使用 layer_wise。
+  runner: auto
+  process:
+    # group 让两套 linear_quant 复用同一次校准前向。
+    - type: group
+      configs:
+        # 非路由专家层：attention、indexer、dense/shared MLP 使用 W8A8 MXFP8。
+        - type: linear_quant
+          qconfig: *default_w8a8_mxfp8_dynamic
+          include:
+            - "*"
+          exclude:
+            - "*norm*"
+            - "*embed_tokens*"
+            - "*lm_head*"
+            - "*vision_tower*"
+            - "*multi_modal_projector*"
+            - "*patch_merge_mlp*"
+            - "*mlp.gate"
+            - "*mlp.experts*"
+        # 路由专家：W4A4 MXFP4，权重使用 Ceil-X。
+        - type: linear_quant
+          qconfig: *default_w4a4_mxfp4_ceil_x_dynamic
+          include:
+            - "*mlp.experts*"
+  save:
+    - type: "ascendv1_saver"
+      part_file_size: 4
+  dataset: "mix_calib.jsonl"
