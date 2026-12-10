@@ -99,6 +99,69 @@ from msmodelslim.utils.exception import SchemaValidateError, UnsupportedError
 from msmodelslim.utils.logging import get_logger, logger_setter
 
 
+#: FA3 K/V branches installed on every latent boundary.  ``fa_q`` is deliberately absent: this
+#: model shares one latent between K and V and the recipe asks for KV only.
+_FA3_KV_BRANCHES = ("fa_k", "fa_v")
+#: Recall window used by the FA3 observers (same value the Indexer wiring uses).
+_FA3_RATIO = 0.9999
+
+
+def _install_fa3_kv_branches(module: nn.Module, placeholder_cls) -> None:
+    """Install missing K/V placeholders and preserve existing observers or quantizers."""
+    for branch in _FA3_KV_BRANCHES:
+        if not hasattr(module, branch):
+            module.add_module(branch, placeholder_cls(ratio=_FA3_RATIO))
+
+
+def _run_fa3_kv_branches(module: nn.Module, tensor: torch.Tensor) -> torch.Tensor:
+    """Push ``tensor`` through whichever K/V branches the processor replaced with real IR.
+
+    An unconfigured branch is still the pass-through placeholder, so this is a no-op for it:
+    the YAML (``details.fa_k`` / ``details.fa_v``) decides what actually gets quantized.
+
+    The FA3 observers read their per-head statistics off ``(B, H, S, D)``; this model keeps one
+    shared latent per token, so a 3-D latent is viewed as a single head for the call and restored
+    afterwards.
+    """
+    branches = [getattr(module, branch, None) for branch in _FA3_KV_BRANCHES]
+    if all(branch is None for branch in branches):
+        return tensor
+
+    shared_head = tensor.dim() == 3
+    if shared_head:
+        tensor = tensor.unsqueeze(1)
+    for branch in branches:
+        if branch is not None:
+            tensor = branch(tensor)
+    return tensor.squeeze(1) if shared_head else tensor
+
+
+def _patch_fa3_boundary(cls, attr: str) -> None:
+    """Wrap ``cls.<attr>`` once so its return value crosses the K/V placeholders.
+
+    ``_window_kv`` returns ``(kv, topk)``; the compressor returns the latent (or ``None`` while a
+    group is still filling).  Wrap rather than copy the body: the model code stays the single source
+    of truth, and installing twice is a no-op.
+    """
+    marker = f"_fa3_patched_{attr}"
+    if getattr(cls, marker, False):
+        return
+    original = getattr(cls, attr)
+
+    @wraps(original)
+    def patched(self, *args, **kwargs):
+        out = original(self, *args, **kwargs)
+        if out is None:
+            return out
+        if attr == "_window_kv":
+            kv, topk = out
+            return _run_fa3_kv_branches(self, kv), topk
+        return _run_fa3_kv_branches(self, out)
+
+    setattr(cls, attr, patched)
+    setattr(cls, marker, True)
+
+
 class DeepSeekV41FlashModelConfig(BaseModel):
     """Control parameters declared in the practice ``spec.model_adapter``.
 
@@ -1303,15 +1366,15 @@ class DeepSeekV41FlashModelAdapter(
         root_module: nn.Module,
         should_inject: Callable[[str], bool],
     ) -> None:
-        """为 DeepSeek-V4.1 Indexer 安装 FA3 占位并包裹 forward。
+        """Install FA3 placeholders on selected SWA/CSA KV or Indexer Q/K paths.
 
-        与 DeepSeek-V4 的 FA3 实现对齐：在 Indexer 的 Q 路径（wq_b + RoPE 后）
-        和 K 路径（wk + k_norm + RoPE 后、写入 k_cache 前）插入 fa_q / fa_k 占位。
-        V4.1 的 Indexer 没有 V 分支，因此不注入 fa_v；部署侧读取
-        ``<indexer>.quant_type`` 即可拿到 Q/K 分支的 C4A4 配置。
+        Attention and Compressor expose the shared K/V latents for SWA and CSA.
+        Indexer exposes Q and K at its existing activation boundaries.
+        The processor selects each site by its full module name.
         """
         from importlib import import_module
         from msmodelslim.core.quantization_algorithm.quant.fa3 import FA3QuantPlaceHolder
+        from msmodelslim.model.deepseek_v4_1_flash.inference.model import Attention, Compressor
 
         def _wrap_indexer_forward(indexer_mod: nn.Module) -> None:
             if getattr(indexer_mod, '_dsv41_fa3_wrapped', False):
@@ -1393,17 +1456,27 @@ class DeepSeekV41FlashModelAdapter(
             indexer_mod.forward = MethodType(new_indexer_forward, indexer_mod)
             indexer_mod._dsv41_fa3_wrapped = True
 
-        for name, module in root_module.named_modules():
-            if module.__class__.__name__ != 'Indexer':
+        kv_sites = []
+        for name, module in root_module.named_modules(prefix=root_name):
+            if not should_inject(name):
                 continue
-            full_name = f"{root_name}.{name}" if root_name else name
-            if not should_inject(full_name):
-                continue
-            if not hasattr(module, 'fa_q'):
-                root_module.set_submodule(f"{name}.fa_q", FA3QuantPlaceHolder(ratio=0.9999))
-            if not hasattr(module, 'fa_k'):
-                root_module.set_submodule(f"{name}.fa_k", FA3QuantPlaceHolder(ratio=0.9999))
-            _wrap_indexer_forward(module)
+            if isinstance(module, Attention):
+                _install_fa3_kv_branches(module, FA3QuantPlaceHolder)
+                _patch_fa3_boundary(Attention, "_window_kv")
+                kv_sites.append(name)
+            elif isinstance(module, Compressor):
+                _install_fa3_kv_branches(module, FA3QuantPlaceHolder)
+                _patch_fa3_boundary(Compressor, "forward")
+                kv_sites.append(name)
+            elif module.__class__.__name__ == 'Indexer':
+                if not hasattr(module, 'fa_q'):
+                    module.add_module('fa_q', FA3QuantPlaceHolder(ratio=_FA3_RATIO))
+                if not hasattr(module, 'fa_k'):
+                    module.add_module('fa_k', FA3QuantPlaceHolder(ratio=_FA3_RATIO))
+                _wrap_indexer_forward(module)
+
+        if kv_sites:
+            get_logger().info('DeepSeek-V4.1-Flash FA3 K/V placeholders installed at %s', ', '.join(kv_sites))
 
     # ==================== DynamicCacheAdapterInterface ====================
     def inject_kvcache_placeholders(

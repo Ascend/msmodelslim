@@ -1,0 +1,164 @@
+# DeepSeek-V4.1-Flash  W4A8 + C8（FA3 动态 per-token KV 量化）
+#
+# 流水线：quarot(32) -> flex_awq_ssz -> flex_smooth_quant -> fa3_quant -> linear_quant x3
+#   * 权重仍是 W4A8（路由专家 int4 per-channel SSZ / attention 与共享专家 W8A8）
+#   * FA3: SWA/CSA K/V and Indexer Q/K use dynamic per-token INT8.
+#   * 本版**不做回退**：fa3_quant 与各 linear_quant 的 exclude 里都不再放具体层
+#
+apiversion: modelslim_v1
+metadata:
+  config_id: deepseek_v4_1_flash_w4a8c8_fa3
+  score: 0.0
+  label:
+    w_bit: 4
+    a_bit: 8
+    is_sparse: false
+    kv_cache: true
+  verified_model_types:
+    - DeepSeek-V4.1-Flash
+  verified_tags:
+    DeepSeek-V4.1-Flash:
+      - - vLLM-Ascend
+        - Atlas_A2_Inference
+      - - vLLM-Ascend
+        - Atlas_A3_Inference
+
+default_w4a8_dynamic: &default_w4a8_dynamic
+  act:
+    scope: "per_token"
+    dtype: "int8"
+    symmetric: True
+    method: "minmax"
+  weight:
+    scope: "per_channel"
+    dtype: "int4"
+    symmetric: True
+    method: "ssz"
+
+default_w8a8_dynamic: &default_w8a8_dynamic
+  act:
+    scope: "per_token"
+    dtype: "int8"
+    symmetric: True
+    method: "minmax"
+  weight:
+    scope: "per_channel"
+    dtype: "int8"
+    symmetric: True
+    method: "minmax"
+
+spec:
+  runner: auto
+  dataset: "mix_calib.jsonl"
+  save:
+    - type: "ascendv1_saver"
+      part_file_size: 4
+  process:
+    - type: "quarot"
+      block_size: 32
+
+    - type: "flex_awq_ssz"
+      qconfig:
+        act:
+          scope: "per_token"
+          dtype: "int8"
+          symmetric: True
+          method: "minmax"
+        weight:
+          scope: "per_channel"
+          dtype: "int4"
+          symmetric: True
+          method: "ssz"
+          ext:
+            step: 10
+      enable_subgraph_type:
+        - "up-down"
+      include:
+        - "*"
+      exclude:
+        - "*.ffn.shared_experts.*"
+        - "mtp*"
+        - "*engram*"
+        - "*vision*"
+        - "*aligner*"
+
+    - type: "flex_smooth_quant"
+      enable_subgraph_type:
+        - "norm-linear"
+      include:
+        - "*"
+      exclude:
+        - "*ffn_norm*"
+        - "mtp*"
+        - "*engram*"
+        - "*vision*"
+        - "*aligner*"
+
+    # ===== FA3: SWA/CSA K/V and Indexer Q/K, INT8 per-token =====
+    - type: "fa3_quant"
+      details:
+        fa_q:
+          dtype: "int8"
+          scope: "per_token"
+          symmetric: True
+          method: "minmax"
+        fa_k:
+          dtype: "int8"
+          scope: "per_token"
+          symmetric: True
+          method: "minmax"
+        fa_v:
+          dtype: "int8"
+          scope: "per_token"
+          symmetric: True
+          method: "minmax"
+      include:
+        - "*.attn"
+        - "*.attn.compressor"
+        - "*.attn.indexer"
+      exclude:
+        - "mtp*"
+
+    # attention 投影 -> W8A8
+    - type: "linear_quant"
+      qconfig: *default_w8a8_dynamic
+      include:
+        - "*attn*"
+      exclude:
+        - "*attn.wq_a"
+        - "*attn.wkv"
+        - "*wo_a"
+        - "*wo_b"
+        - "*compressor.wgate"
+        - "*compressor.wkv"
+        - "*indexer.weights_proj"
+        - "*indexer.wk"
+        - "*indexer.wq_a"
+        - "mtp*"
+        - "*engram*"
+        - "*vision*"
+        - "*aligner*"
+
+    # 路由专家 -> W4A8
+    - type: "linear_quant"
+      qconfig: *default_w4a8_dynamic
+      include:
+        - "*ffn*"
+      exclude:
+        - "*gate"
+        - "*shared_experts*"
+        - "mtp*"
+        - "*engram*"
+        - "*vision*"
+        - "*aligner*"
+
+    # 共享专家 -> W8A8
+    - type: "linear_quant"
+      qconfig: *default_w8a8_dynamic
+      include:
+        - "*ffn.shared_experts*"
+      exclude:
+        - "mtp*"
+        - "*engram*"
+        - "*vision*"
+        - "*aligner*"
