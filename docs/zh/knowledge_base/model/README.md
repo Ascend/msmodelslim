@@ -533,6 +533,21 @@ msmodelslim quant --model_path ${MODEL_PATH} --save_path ${SAVE_PATH} --device n
       <td>-</td>
     </tr>
     <tr>
+      <td rowspan="1"><strong><a href="../../../../example/Qwen3.8-Flash-Next/README.md">Qwen3.8-Flash-Next系列</a></strong></td>
+      <td>Qwen3.8-Flash-Next</td>
+      <td>transformers==5.19.0</td>
+      <td>-</td>
+      <td>-</td>
+      <td>-</td>
+      <td>-</td>
+      <td>-</td>
+      <td>√(一键量化)</td>
+      <td>-</td>
+      <td>-</td>
+      <td>-</td>
+      <td>-</td>
+    </tr>
+    <tr>
       <td rowspan="1"><strong><a href="../../../../example/Qwen3-Next/README.md">Qwen3-Next系列</a></strong></td>
       <td>Qwen3-Next-80B-A3B-Instruct</td>
       <td>transformers>=4.57.0</td>

@@ -27,8 +27,8 @@ lives in host memory as a whole.
 
 Special handling:
 - MTP (`mtp.*`) is rebuilt as a real module and quantized by the same linear
-  processors as the backbone; only data-free recipes are supported because the
-  MTP block has no calibration forward.
+  processors as the backbone with data-free recipes. A teacher-forced V-only
+  forward also supports static FA3 V calibration for a single MTP layer.
 - PLE (`*.ple.*` / ngram_embedding) is skipped during calibration and streamed
   into the export after the layer-wise save pass. Its huge n-gram tables may be
   exported as BF16 (default), symmetric INT8, or MXFP8.
@@ -64,6 +64,7 @@ from torch import nn, distributed as dist
 from msmodelslim.core.base.protocol import ProcessRequest
 from msmodelslim.core.const import DeviceType
 from msmodelslim.core.graph import AdapterConfig, MappingConfig
+from msmodelslim.core.quantization_schema.auto import AutoFakeQuantActivation
 from msmodelslim.core.quant_service.modelslim_v1.save.interface import (
     AscendV1SaveInterface,
 )
@@ -281,7 +282,8 @@ def _generated_forward_with_blocks(
     the in-memory skeleton; the rest are materialized on demand from
     safetensors.  This local variant accepts that generator directly so the
     calibration pass can run every layer without materializing all of them at
-    once.  MTP has no forward and must not be passed here.
+    once. The MTP container receives the original token embeddings for its
+    teacher-forced V calibration, independently of the backbone hidden states.
     """
     transformer_blocks = iter(transformer_blocks)
     try:
@@ -319,12 +321,20 @@ def _generated_forward_with_blocks(
             action="Please check the model and input.",
         )
 
+    first_args, first_kwargs = first_block_input  # pylint: disable=unpacking-non-sequence
+    first_hidden = first_args[0] if first_args else first_kwargs["hidden_states"]
+    # HC repeats the token embedding across streams. Keep one original stream
+    # on CPU before the layer-wise processors modify or offload backbone data.
+    hidden_size = int(_text_config(model.config).hidden_size)
+    token_embeddings = first_hidden[..., :hidden_size].detach().cpu().clone()
     current_inputs = first_block_input
     if dist.is_initialized():
         dist.barrier()
 
     for name, block in itertools.chain(((first_name, first_block),), transformer_blocks):
         args, kwargs = current_inputs  # pylint: disable=unpacking-non-sequence
+        if name == "mtp":
+            kwargs = dict(kwargs, mtp_token_embeddings=token_embeddings)
         outputs = yield ProcessRequest(name, block, args, kwargs)
         hidden_states = outputs[0] if isinstance(outputs, tuple) else outputs
         current_inputs = ((hidden_states,), current_inputs[1])  # pylint: disable=unsubscriptable-object
@@ -1804,9 +1814,9 @@ class _Qwen4ExpMtpContainer(nn.Module):
     the original ``mtp.*`` names. The decoder blocks subclass
     ``Qwen4ExpTextDecoderLayer`` under a class name without "decoderlayer";
     the generic forward helpers match on that substring and must not route the
-    draft through the backbone forward. The container forward is an export-only
-    passthrough so calibration recipes can still visit and save the draft
-    tensors as FLOAT; no real MTP inference is implemented.
+    draft through the backbone forward. The container only evaluates the
+    teacher-forced V path when FA3 V calibration is enabled; otherwise it is a
+    passthrough. No real MTP inference is implemented.
     """
 
     def __init__(self, mtp_config, num_mtp_layers: int):
@@ -1830,18 +1840,58 @@ class _Qwen4ExpMtpContainer(nn.Module):
             self.hyper_connection_mixer = Qwen4ExpTextGatedResidual(mtp_config, use_combine=False)
             self.layers = nn.ModuleList([_MtpBlock(mtp_config, idx) for idx in range(num_mtp_layers)])
 
+    @torch.no_grad()
     # pylint: disable-next=keyword-arg-before-vararg
-    def forward(self, hidden_states=None, *args, **kwargs):  # pragma: no cover - export only
-        """Export-only passthrough.
+    def forward(self, hidden_states=None, *args, mtp_token_embeddings=None, **kwargs):
+        """Calibrate V from target hidden(t) and the real token embedding(t+1).
 
-        The calibration pipeline still has to visit ``mtp.*`` so the saver
-        writes its unquantized tensors (including the unpacked per-expert
-        Linears) as FLOAT.  This container is never used for real inference,
-        so returning the incoming hidden states is sufficient and keeps the
-        layer-wise scheduler able to advance to the end of the generator.
+        FA3 replaces a V placeholder with an observer for static calibration.
+        Dynamic and unconfigured V branches keep the export-only passthrough.
+        Q/K, attention, and the MLP are deliberately not evaluated here, so MTP
+        Q/K and Linear recipes must remain data-free. Return the original
+        hidden states to preserve the layer-wise scheduler contract.
         """
         if hidden_states is None and args:
             hidden_states = args[0]
+        active_v = [
+            getattr(layer.self_attn, "fa_v", None)
+            for layer in self.layers
+            if getattr(layer.self_attn, "fa_v", None) is not None
+            and not isinstance(layer.self_attn.fa_v, (FA3QuantPlaceHolder, AutoFakeQuantActivation))
+        ]
+        if not active_v:
+            return hidden_states
+        if len(self.layers) != 1:
+            raise InvalidModelError("MTP static V calibration requires exactly one MTP layer.")
+        if mtp_token_embeddings is None:
+            raise InvalidModelError("MTP static V calibration requires the original token embeddings.")
+        width = self.fc_hidden.in_features
+        if (
+            hidden_states is None
+            or hidden_states.ndim != 3
+            or hidden_states.shape[1] < 2
+            or hidden_states.shape[-1] % width != 0
+        ):
+            raise InvalidModelError("MTP static V calibration requires [batch, sequence >= 2, HC * hidden_size].")
+        if tuple(mtp_token_embeddings.shape) != (*hidden_states.shape[:2], width):
+            raise InvalidModelError("MTP token embeddings must match the hidden-state batch and sequence.")
+
+        hidden = hidden_states[:, :-1]
+        embedding = mtp_token_embeddings[:, 1:].to(device=hidden.device, dtype=hidden.dtype)
+        embedding = self.fc_embedding(self.pre_fc_norm_embedding(embedding))
+        hc_count = hidden_states.shape[-1] // width
+        hidden = self.pre_fc_norm_hidden(hidden).unflatten(-1, (hc_count, width))
+        hidden = (self.fc_hidden(hidden) + embedding.unsqueeze(-2)).flatten(-2)
+        block = self.layers[0]
+        attn_input, _, _ = block.attn_hyper_connection(hidden)
+        value = block.self_attn.v_proj(attn_input)
+        value = value.view(
+            *value.shape[:-1], block.self_attn.config.num_key_value_heads, block.self_attn.head_dim
+        ).transpose(1, 2)
+        if not torch.isfinite(value).all():
+            raise InvalidModelError("MTP static V calibration produced non-finite values.")
+        active_v[0](value)
+        get_logger().info("MTP_V_CALIB teacher_forced=true shape=%s", tuple(value.shape))
         return hidden_states
 
 

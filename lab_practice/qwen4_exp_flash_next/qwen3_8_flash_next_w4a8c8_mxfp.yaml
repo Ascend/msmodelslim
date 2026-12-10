@@ -1,0 +1,198 @@
+# Qwen3.8-Flash-Next A5（MXFP）+ FA3 混合精度配方（专家 W4A8 + 注意力/共享专家 W8A8）
+#
+# 线性层（未列出的线性层保持浮点：GDN out_proj/conv、mlp.gate、
+# shared_expert_gate、hyper-connection，以及 PLE 的小投影与范数）：
+#   - backbone 路由专家 -> W4A8 MXFP（mxfp4 per-block 权重 + mxfp8 per-block 激活），
+#     并对 up_proj -> down_proj 做 AWQ 平滑
+#   - backbone 共享专家 -> W8A8 MXFP8 per-block，同样补一段 up_proj -> down_proj AWQ 平滑
+#   - MTP 路由专家 -> W4A8 MXFP（MTP 无完整校准前向，只做 data-free 量化，不做 AWQ）
+#   - QSA / MTP 的 self_attn（含 indexer 权重）-> W8A8 MXFP8 per-block
+#   - GDN linear_attn.in_proj_qkv / in_proj_z -> W8A8 MXFP8 per-block
+#   - PLE ngram_embedding -> MXFP8（E4M3 权重 + 每 32 列 uint8 E8M0 scale）
+#
+# C8（FA3 8bit）：
+#   - QSA 的 fa_q / fa_k -> mxfp8 per-block 动态（免校准）；
+#     fa_v -> mxfp8 per-channel 静态（head 并入通道，(head, dim) 共享 E8M0 指数）
+#   - LI（self_attn.indexer，只有 fa_q / fa_k）-> FP8 E4M3 per-token 动态
+#   - MTP 不做 FA3（两段 FA3 均 exclude mtp*），MTP 注意力只做 W8A8 线性量化
+#
+# AWQ 只作用于 backbone：适配器只为 backbone MoE 层提供 up-down 子图。
+#
+# fa_v 为 per-channel 静态量化（FA3 因此非 data-free），校准时会跑前向，
+# 按 (head, dim) 通道采集 min/max，postprocess 固化为 E8M0 scale；
+# per-channel 把 head 并入通道，避免 per-block 按 32 分块在 head_dim 非 32 倍数时的尾块问题。
+apiversion: modelslim_v1
+metadata:
+  config_id: qwen3_8_flash_next_w4a8c8_mxfp
+  score: 90
+  verified_tags:
+    Qwen3.8-Flash-Next:
+      - - vLLM-Ascend
+        - Ascend_950
+  label:
+    w_bit: 4
+    a_bit: 8
+    is_sparse: False
+    kv_cache: True
+
+# 路由专家：W4A8 MXFP（mxfp4 权重 + mxfp8 激活，per-block）
+default_w4a8_mxfp: &default_w4a8_mxfp
+  act:
+    scope: "per_block"
+    dtype: "mxfp8"
+    symmetric: True
+    method: "minmax"
+  weight:
+    scope: "per_block"
+    dtype: "mxfp4"
+    symmetric: True
+    method: "minmax"
+
+# QSA / 共享专家 / MTP / GDN 线性层：W8A8 MXFP8（per-block）
+default_w8a8_mxfp: &default_w8a8_mxfp
+  act:
+    scope: "per_block"
+    dtype: "mxfp8"
+    symmetric: True
+    method: "minmax"
+  weight:
+    scope: "per_block"
+    dtype: "mxfp8"
+    symmetric: True
+    method: "minmax"
+
+spec:
+  process:
+    # backbone 路由专家 up_proj -> down_proj 做 AWQ 平滑。
+    # 共享专家单独一段；MTP 没有完整校准前向，整体排除。
+    - type: "flex_awq_ssz"
+      qconfig:
+        act:
+          scope: "per_block"
+          dtype: "mxfp8"
+          symmetric: True
+          method: "minmax"
+        weight:
+          scope: "per_block"
+          dtype: "mxfp4"
+          symmetric: True
+          method: "minmax"
+          ext:
+            step: 10
+      enable_subgraph_type:
+        - "up-down"
+      include:
+        - "*"
+      exclude:
+        - "*shared_expert*"
+        - "mtp*"
+
+    # backbone 共享专家 up_proj -> down_proj 补 AWQ 平滑（适配器只为 backbone 提供该子图）。
+    # qconfig 用共享专家实际量化格式 W8A8 MXFP8，AWQ 的 alpha 搜索会用该量化器评估误差。
+    - type: "flex_awq_ssz"
+      qconfig: *default_w8a8_mxfp
+      enable_subgraph_type:
+        - "up-down"
+      include:
+        - "*mlp.shared_expert.*"
+      exclude:
+        - "*mlp.shared_expert_gate*"
+
+    # FA3 - LI（self_attn.indexer）：fa_q / fa_k 做 FP8 E4M3 per-token 动态量化。
+    # 先于 QSA FA3 执行，使 QSA 主注意力校准时 indexer 已经处于 FP8 状态；MTP 排除。
+    - type: "fa3_quant"
+      qconfig:
+        dtype: "fp8_e4m3"
+        scope: "per_token"
+        symmetric: True
+        method: "minmax"
+      include:
+        - "*indexer*"
+      exclude:
+        - "mtp*"
+
+    # FA3 - QSA（full_attention 的 self_attn）：Q/K 动态、V 静态 per-channel。
+    #   fa_q / fa_k: mxfp8 per-block 动态，head_dim 按 32 分块共享 E8M0 指数；
+    #   fa_v:        mxfp8 per-channel 静态，(head, dim) 通道共享 E8M0 指数，
+    #                校准时统计、离线固化，避免 32 分块的尾块问题。
+    # 显式排除 indexer，indexer 由上面的 LI FA3 单独控制。
+    - type: "fa3_quant"
+      details:
+        fa_q:
+          dtype: "mxfp8"
+          scope: "per_block"
+          symmetric: True
+          method: "minmax"
+        fa_k:
+          dtype: "mxfp8"
+          scope: "per_block"
+          symmetric: True
+          method: "minmax"
+        fa_v:
+          dtype: "mxfp8"
+          scope: "per_channel"
+          symmetric: True
+          method: "minmax"
+      include:
+        - "*self_attn*"
+      exclude:
+        - "*indexer*"
+        - "mtp*"
+
+    # MTP self_attn 的 q/k/v/o 投影与 indexer -> W8A8 MXFP8
+    # （MTP 不做 FA3 / AWQ，只做 data-free 量化）
+    - type: "linear_quant"
+      qconfig: *default_w8a8_mxfp
+      include:
+        - "mtp.layers.*.self_attn.q_proj"
+        - "mtp.layers.*.self_attn.k_proj"
+        - "mtp.layers.*.self_attn.v_proj"
+        - "mtp.layers.*.self_attn.o_proj"
+        - "mtp.layers.*.self_attn.indexer.*"
+
+    # backbone 与 MTP 的共享专家 -> W8A8 MXFP8（shared_expert_gate 保持浮点）
+    - type: "linear_quant"
+      qconfig: *default_w8a8_mxfp
+      include:
+        - "*mlp.shared_expert.*"
+      exclude:
+        - "*mlp.shared_expert_gate*"
+
+    # backbone self_attn（含 indexer 权重）-> W8A8 MXFP8；MTP 已由上面处理。
+    - type: "linear_quant"
+      qconfig: *default_w8a8_mxfp
+      include:
+        - "*self_attn.*"
+      exclude:
+        - "mtp*"
+
+    # GDN linear_attn.in_proj_qkv / in_proj_z -> W8A8 MXFP8
+    # （GDN out_proj/conv 等其余线性层保持浮点）
+    - type: "linear_quant"
+      qconfig: *default_w8a8_mxfp
+      include:
+        - "*linear_attn.in_proj_qkv"
+        - "*linear_attn.in_proj_z"
+
+    # MTP 路由专家 -> W4A8 MXFP（仅 data-free 量化，不做 AWQ）
+    - type: "linear_quant"
+      qconfig: *default_w4a8_mxfp
+      include:
+        - "mtp.layers.*.mlp.experts.*"
+
+    # backbone 路由专家 -> W4A8 MXFP（MTP 已由上面处理）
+    - type: "linear_quant"
+      qconfig: *default_w4a8_mxfp
+      include:
+        - "*mlp.experts.*"
+      exclude:
+        - "mtp*"
+
+  dataset: "mix_calib.jsonl"
+  model_adapter:
+    # PLE n-gram 表做 MXFP8：E4M3 weight + 每 32 列 U8 E8M0 scale
+    # （PLE 的小投影与范数仍保持 BF16）。
+    ple_quant_type: mxfp8
+  save:
+    - type: "ascendv1_saver"
+      part_file_size: 4
