@@ -25,7 +25,7 @@ import json
 import os
 import shutil
 import tempfile
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pytest
 import torch
@@ -56,14 +56,21 @@ from msmodelslim.core.quantization_schema.const import (
     hif8_per_tensor_sym,
     hif4_per_block_sym,
     int8_per_channel_sym,
+    int8_per_group_sym,
     int8_per_head_sym,
     int8_per_token_sym,
 )
 from msmodelslim.core.quantization_schema.activation import INT8FakeQuantActivationPerHead
-from msmodelslim.core.quantization_schema.qal import QParam
+from msmodelslim.core.quantization_schema.qal import QDType, QParam, QStorage
+from msmodelslim.core.quantization_schema.w8a8_dynamic import (
+    W8A8DynamicPerChannelFakeQuantLinear,
+    W8A8DynamicPerGroupFakeQuantLinear,
+)
+from msmodelslim.core.quantization_schema.w8a8_mx_dynamic import W8A8MXDynamicPerBlockFakeQuantLinear
 from msmodelslim.core.quantization_schema.w8a8_static import W8A8StaticFakeQuantLinear
 from msmodelslim.model.base import BaseModelAdapter
 from msmodelslim.core.quantization_algorithm.quant.fa3.interface import FA3QuantAdapterInterface
+from msmodelslim.model import IModel
 from msmodelslim.utils.exception import SchemaValidateError, UnsupportedError
 
 
@@ -159,6 +166,17 @@ def _fill_w8a8(store, prefix, weight_shape=(2, 3), deq=2.0, input_scale=1.0):
     return store
 
 
+def _make_dynamic_linear(group_size):
+    activation = QParam(int8_per_token_sym)
+    weights = QStorage(QDType.INT8, torch.ones((2, 64), dtype=torch.int8))
+    if group_size == 0:
+        scales = QParam(int8_per_channel_sym, {"scale": torch.ones(2)})
+        return W8A8DynamicPerChannelFakeQuantLinear(activation, scales, weights, None)
+    scale = torch.arange(1, 2 * (64 // group_size) + 1, dtype=torch.float32).reshape(2, -1)
+    scales = QParam(int8_per_group_sym, {"group_size": group_size, "scale": scale, "offset": torch.zeros_like(scale)})
+    return W8A8DynamicPerGroupFakeQuantLinear(activation, scales, weights, None)
+
+
 class TestAscendV1FormatInit:
     """对应 AscendV1Format 构造与 _load_description。"""
 
@@ -186,9 +204,69 @@ class TestAscendV1FormatInit:
 class TestApplyLinearIrAndHydrate:
     """对应 apply_ir/hydrate 的 Linear + FLOAT 主流程。"""
 
-    def test_apply_ir_replaces_only_described_linear(self, fake_store_cls):
+    @pytest.mark.parametrize("bad_size", [None, -1, 32.0, True, "32", "FLOAT"])
+    def test_load_rejects_invalid_group_size_on_described_linear(self, fake_store_cls, bad_size):
+        with pytest.raises(SchemaValidateError, match="non-negative integer group size"):
+            _make_format({"fc.weight": "W8A8_DYNAMIC", "fc.group_size": bad_size}, fake_store_cls())
+
+    @pytest.mark.parametrize("with_tensor", [False, True])
+    def test_missing_group_size_rejected_for_dynamic_layer_in_mixed_export(self, fake_store_cls, with_tensor):
+        description = {
+            "fc.weight": "W8A8_DYNAMIC",
+            "other.weight": "W8A8_DYNAMIC",
+            "other.group_size": 32,
+            "group_size": 0,
+        }
+        store = fake_store_cls()
+        grouped_linear = _make_dynamic_linear(64)
+        store.put("fc.weight", grouped_linear.weight)
+        store.put("fc.weight_scale", grouped_linear.weight_scale)
+        if with_tensor:
+            description["fc.group_size"] = "FLOAT"
+            store.put("fc.group_size", torch.tensor([7.0]))
+
+        model = nn.ModuleDict({"fc": nn.Linear(64, 2, bias=False)})
+        fmt = _make_format(description, store)
+        error = r"Missing 'fc\.group_size' for a Linear in a mixed group size export"
+        with pytest.raises(SchemaValidateError, match=error):
+            fmt.apply_ir(model)
+
+        # A prepared IR shell can also be hydrated directly.
+        model.fc = grouped_linear
+        with pytest.raises(SchemaValidateError, match=error):
+            fmt.hydrate(model)
+
+    @pytest.mark.parametrize("groupsize_tensor", ["absent", "present", "missing"])
+    def test_legacy_group_size_fallback(self, tmp_path, groupsize_tensor):
+        tensors = {"fc.weight": torch.ones((2, 64), dtype=torch.int8), "fc.weight_scale": torch.ones((2, 1))}
+        description = {"fc.weight": "W8A8_DYNAMIC", "group_size": 64, "unused.group_size": None}
+        description["metadata"] = {"weight_group_sizes": {"fc": 32}}
+        if groupsize_tensor != "absent":
+            description["fc.group_size"] = "FLOAT"
+        if groupsize_tensor == "present":
+            tensors["fc.group_size"] = torch.tensor([7.0])
+        save_file(tensors, str(tmp_path / ASCENDV1_SAFETENSORS_NAME))
+        (tmp_path / ASCENDV1_DESC_JSON_NAME).write_text(json.dumps(description), encoding="utf-8")
+        model = nn.ModuleDict({"fc": nn.Linear(64, 2, bias=False)})
+        if groupsize_tensor == "missing":
+            with pytest.raises(SchemaValidateError, match=r"Missing tensor 'fc\.group_size' in safetensors"):
+                AscendV1Format(str(tmp_path))
+            return
+        fmt = AscendV1Format(str(tmp_path))
+        fmt.apply_ir(model)
+        fmt.hydrate(model)
+        assert model.fc.group_size == 64
+        torch.testing.assert_close(model.fc.weight, tensors["fc.weight"])
+        if groupsize_tensor == "present":
+            float_model = nn.ModuleDict({"fc": nn.Module()})
+            float_model.fc.register_buffer("group_size", torch.zeros(1))
+            fmt.hydrate(float_model)
+            torch.testing.assert_close(float_model.fc.group_size, tensors["fc.group_size"])
+
+    @pytest.mark.parametrize("fields", [{}, {"other.group_size": 32}])
+    def test_apply_ir_replaces_only_described_linear(self, fake_store_cls, fields):
         store = _fill_w8a8(fake_store_cls(), "fc")
-        fmt = _make_format({"fc.weight": "W8A8"}, store)
+        fmt = _make_format({"fc.weight": "W8A8", **fields}, store)
         model = _TwoLinear()
 
         fmt.apply_ir(model)
@@ -196,6 +274,71 @@ class TestApplyLinearIrAndHydrate:
         assert isinstance(model.fc, W8A8StaticFakeQuantLinear)
         assert isinstance(model.head, nn.Linear)  # 未描述，保持不变
         assert model.fc.weight.device.type == "meta"
+
+    @pytest.mark.parametrize("size", [0, 64])
+    def test_uniform_group_size_roundtrip_uses_only_header(self, tmp_path, size):
+        source = nn.ModuleDict({"fc": _make_dynamic_linear(size)})
+        config = AscendV1Config(save_directory=str(tmp_path), part_file_size=0)
+        AscendV1Saver(source, config, Mock(spec=IModel, model_path=str(tmp_path))).post_run()
+
+        fmt = AscendV1Format(str(tmp_path))
+        assert fmt.group_size == size
+        assert not any(key.endswith(".group_size") for key in fmt.description)
+        model = nn.ModuleDict({"fc": nn.Linear(64, 2, bias=False)})
+        fmt.apply_ir(model)
+        fmt.hydrate(model)
+        assert isinstance(model.fc, type(source.fc))
+        if size:
+            assert model.fc.group_size == size
+        torch.testing.assert_close(model.fc.weight, source.fc.weight)
+
+    @pytest.mark.parametrize("layout", ["current", "missing_fixed_size", "previous_field"])
+    def test_module_group_sizes_roundtrip_each_grouped_layer(self, tmp_path, layout):
+        source = nn.ModuleDict()
+        source.mx = W8A8MXDynamicPerBlockFakeQuantLinear.from_deploy_state_dict(
+            {
+                "weight": torch.ones((2, 64), dtype=torch.float8_e4m3fn),
+                "weight_scale": torch.zeros((2, 2, 1)),
+                "weight_offset": torch.zeros((2, 2, 1)),
+            }
+        )
+        source.vision = nn.ModuleDict({"proj": _make_dynamic_linear(32)})
+        source.expert = nn.ModuleDict({"proj": _make_dynamic_linear(64)})
+        source.per_channel = _make_dynamic_linear(0)
+        adapter = Mock(spec=IModel, model_path=str(tmp_path))
+        config = AscendV1Config(save_directory=str(tmp_path), part_file_size=0)
+        AscendV1Saver(source, config, adapter).post_run()
+
+        path = tmp_path / ASCENDV1_DESC_JSON_NAME
+        description = json.loads(path.read_text(encoding="utf-8"))
+        expected = {"mx": 32, "vision.proj": 32, "expert.proj": 64, "per_channel": 0}
+        flat_fields = {key: value for key, value in description.items() if key.endswith(".group_size")}
+        expected_fields = {f"{name}.group_size": size for name, size in expected.items()}
+        assert flat_fields == expected_fields
+        keys = list(description)
+        assert keys.index("expert.proj.group_size") == keys.index("expert.proj.weight_offset") + 1
+        assert keys.index("vision.proj.group_size") == keys.index("vision.proj.weight_offset") + 1
+        if layout == "missing_fixed_size":
+            del description["mx.group_size"]
+        elif layout == "previous_field":
+            for name in expected:
+                description[f"{name}.groupsize"] = description.pop(f"{name}.group_size")
+        if layout != "current":
+            path.write_text(json.dumps(description), encoding="utf-8")
+
+        fmt = AscendV1Format(str(tmp_path))
+        assert fmt.group_size == 64
+        model = nn.ModuleDict({name: nn.Linear(64, 2, bias=False) for name in ("mx", "per_channel")})
+        for branch in ("vision", "expert"):
+            model[branch] = nn.ModuleDict({"proj": nn.Linear(64, 2, bias=False)})
+        fmt.apply_ir(model)
+        fmt.hydrate(model)
+        assert model.mx.group_size == 32
+        assert isinstance(model.per_channel, W8A8DynamicPerChannelFakeQuantLinear)
+        x = torch.arange(64, dtype=torch.float32).unsqueeze(0)
+        for branch in ("vision", "expert"):
+            assert model[branch].proj.group_size == source[branch].proj.group_size
+            torch.testing.assert_close(model[branch].proj(x), source[branch].proj(x), rtol=0, atol=0)
 
     def test_apply_ir_skips_float_and_unlisted(self, fake_store_cls):
         store = _fill_w8a8(fake_store_cls(), "fc")

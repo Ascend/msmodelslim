@@ -68,7 +68,6 @@ def _capture_saver():
     tmp = tempfile.mkdtemp()
     with patch("msmodelslim.core.quant_service.modelslim_v1.save.ascendv1.dist.is_initialized", return_value=False):
         saver = AscendV1Saver(nn.Linear(_IN, _OUT), AscendV1Config(save_directory=tmp, part_file_size=0), _Adapter(tmp))
-    saver.json_writer = MagicMock()
     saver.safetensors_writer = MagicMock()
     saved = {}
 

@@ -45,6 +45,7 @@ from .decoder import (
     branch_from_submodule,
     fa3_scheme_from_module,
 )
+from .decoders.base import LinearIrDecoder
 from ..common.ir_builder import IrBuilder, try_get_builder_for_module
 from ..interface import IFormatLoader
 
@@ -101,6 +102,7 @@ class AscendV1Format(IFormatLoader):
 
         self.store = AscendV1TensorStore(self.model_path)
         self.group_size = int(self.description.get("group_size", 0) or 0)
+        self._weight_group_sizes = self._load_weight_group_sizes()
         self._decoder = AscendV1FormatDecoder(self.store)
         self._adapter: Optional[object] = None
 
@@ -108,6 +110,39 @@ class AscendV1Format(IFormatLoader):
 
     def bind_adapter(self, adapter: object) -> None:
         self._adapter = adapter
+
+    def _load_weight_group_sizes(self) -> Dict[str, int]:
+        """Decode per-layer sizes once, keeping top-level tensor labels intact."""
+        sizes = {}
+        for key, value in self.description.items():
+            if not key.endswith((".group_size", ".groupsize")):
+                continue
+            name, _, field = key.rpartition(".")
+            if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+                if field == "group_size":
+                    sizes[name] = value
+                else:
+                    sizes.setdefault(name, value)  # Read artifacts exported before the field was renamed.
+            elif field == "group_size" and self.description.get(f"{name}.weight") not in (None, FLOAT_LABEL):
+                if isinstance(value, str):
+                    if self.store.has(key):
+                        continue  # The tensor owns this key.
+                    raise SchemaValidateError(
+                        f"Missing tensor {key!r} in safetensors for description value {value!r}",
+                        action="Check the tensor reference or provide a non-negative integer group size.",
+                    )
+                sizes[name] = value
+        for name, size in sizes.items():
+            if not name or not isinstance(size, int) or isinstance(size, bool) or size < 0:
+                raise SchemaValidateError(
+                    f"Expected a module name and a non-negative integer group size, got {name!r}: {size!r}"
+                )
+        return sizes
+
+    def _weight_group_size(self, name: str, decoder: LinearIrDecoder) -> int:
+        if self._weight_group_sizes and decoder.uses_weight_group_size and name not in self._weight_group_sizes:
+            raise SchemaValidateError(f"Missing '{name}.group_size' for a Linear in a mixed group size export")
+        return self._weight_group_sizes.get(name, self.group_size)
 
     def apply_ir(self, model: nn.Module) -> None:
         """Apply FakeQuant IR to every described Linear / FA3 / KV-cache in the full tree."""
@@ -160,8 +195,9 @@ class AscendV1Format(IFormatLoader):
             if quant_type == FLOAT_LABEL:
                 continue
             decoder = self._decoder.linear(quant_type)
-            ir_type = decoder.ir_type(self.group_size)
-            spec = decoder.structure(name, self.group_size)
+            group_size = self._weight_group_size(name, decoder)
+            ir_type = decoder.ir_type(group_size)
+            spec = decoder.structure(name, group_size)
             builder = IrBuilder.create(ir_type)
             result = builder.transform_shell(model, name, module, structure=spec)
             if result.mode.value != "skip":
@@ -326,7 +362,7 @@ class AscendV1Format(IFormatLoader):
         if isinstance(module, AutoFakeQuantLinear):
             label = self.layer_quant_type(name)
             decoder = self._decoder.linear(label)
-            param_set = decoder.params(name, self.device, self.group_size)
+            param_set = decoder.params(name, self.device, self._weight_group_size(name, decoder))
             builder = try_get_builder_for_module(module)
             if builder is None:
                 raise SchemaValidateError(

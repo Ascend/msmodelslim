@@ -51,6 +51,7 @@ class LinearIrDecoder(IrDecoder):
     """Decoder for a Linear FakeQuant IR, dispatched by quant_type label string."""
 
     label: str
+    uses_weight_group_size = False
 
     @abstractmethod
     def ir_type(self, group_size: int = 0) -> Type[nn.Module]:

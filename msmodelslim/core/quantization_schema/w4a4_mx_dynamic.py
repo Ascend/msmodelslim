@@ -42,6 +42,7 @@ class W4A4MXDynamicPerBlockFakeQuantLinear(AutoFakeQuantLinear):
         super().__init__()
         self.w_scheme = w_q_param.scheme
         self.w_mx_finfo = w_q_param.scheme.dtype.mx_finfo
+        self.group_size = self.w_mx_finfo.block_size
         self.w_axes = w_q_param.ext.get("axes")
 
         self.x_scheme = x_q_param.scheme

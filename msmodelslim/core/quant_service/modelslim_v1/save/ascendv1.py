@@ -22,7 +22,7 @@ See the Mulan PSL v2 for more details.
 # pylint: disable=too-many-lines
 
 import os
-from typing import Dict, Any, Optional, List, Literal, Annotated
+from typing import Dict, Any, Optional, List, Literal, Annotated, Callable
 from unittest.mock import patch
 
 import torch
@@ -165,6 +165,8 @@ def _w4a8_mxfp_uint8(tensor: torch.Tensor) -> torch.Tensor:
 
 ASCENDV1_DESC_JSON_NAME = "quant_model_description.json"
 ASCENDV1_SAFETENSORS_NAME = "quant_model_weights.safetensors"
+# Rank/worker records. A tensor name cannot have an empty final component.
+WEIGHT_GROUP_SIZES_KEY = "weight_group_sizes."
 DTYPE_PREFIX_MAP = {}
 for _dtype in QDType:
     if _dtype == QDType.PLACEHOLDER:
@@ -188,6 +190,66 @@ def _kv_branch(name):
     if "value_states" in name or name == "fa_v":
         return "V"
     return None
+
+
+def merge_weight_group_sizes(
+    group_sizes: Dict[str, int],
+    records: object,
+    source: str,
+    action: str,
+    *,
+    include: Optional[Callable[[str], bool]] = None,
+) -> None:
+    """Validate one rank or stage's records and merge the selected weights."""
+    if not isinstance(records, dict):
+        raise SchemaValidateError(
+            f"Invalid {source} weight group sizes: expected a mapping",
+            action=action,
+        )
+    for prefix, size in records.items():
+        if include is not None and not include(prefix):
+            continue
+        if not isinstance(prefix, str) or not prefix or not isinstance(size, int) or isinstance(size, bool) or size < 0:
+            raise SchemaValidateError(
+                f"Invalid {source} weight group size for {prefix!r}: expected a module name and a non-negative integer",
+                action=action,
+            )
+        if group_sizes.setdefault(prefix, size) != size:
+            raise SchemaValidateError(f"Conflicting {source} weight group size: {prefix}", action=action)
+
+
+def add_weight_group_size_fields(group_sizes: Dict[str, int], description: Dict[str, Any]) -> Dict[str, Any]:
+    """Add group sizes to the final description, keeping existing tensor order."""
+    sizes = set(group_sizes.values())
+    if len(sizes) == 1:
+        description["group_size"] = sizes.pop()
+        return description
+    fields: Dict[str, int] = {}
+    for prefix, size in group_sizes.items():
+        key = f"{prefix}.group_size"
+        if isinstance(description.get(key), str):
+            raise SchemaValidateError(f"Cannot export mixed group sizes: {key!r} is already used by a tensor")
+        fields[key] = size
+    if not fields:
+        return description
+
+    last_tensor_keys: Dict[str, str] = {}
+    for key, value in description.items():
+        prefix, _, field = key.rpartition(".")
+        group_key = f"{prefix}.group_size"
+        if group_key in fields and isinstance(value, str) and field != "quant_type":
+            last_tensor_keys[group_key] = key
+    fields_after = {key: group_key for group_key, key in last_tensor_keys.items()}
+
+    ordered: Dict[str, Any] = {}
+    for key, value in description.items():
+        if key not in fields:
+            ordered[key] = value
+        group_key = fields_after.get(key)
+        if group_key is not None:
+            ordered[group_key] = fields[group_key]
+    ordered.update(fields)
+    return ordered
 
 
 @QABCRegistry.register(dispatch_key=AscendV1Config, abc_class=AutoSessionProcessor)
@@ -275,7 +337,16 @@ class AscendV1Saver(AutoSaverProcessor):
             {scope: scope_info.model_dump(mode='json') for scope, scope_info in self.json_optional_infos.items()},
         )
 
-        self.json_writer.close()
+        # Convert reads the partition's original records after the final description is written.
+        partition = self.json_writer.value_map
+        if WEIGHT_GROUP_SIZES_KEY in partition:
+            description = partition.copy()
+            sizes = description.pop(WEIGHT_GROUP_SIZES_KEY)
+            self.json_writer.value_map = add_weight_group_size_fields(sizes, description)
+        try:
+            self.json_writer.close()
+        finally:
+            self.json_writer.value_map = partition
         self.safetensors_writer.close()
 
         if not isinstance(self.adapter, IModel):
@@ -329,6 +400,21 @@ class AscendV1Saver(AutoSaverProcessor):
         self.json_writer.write(prefix, desc)
         self.safetensors_writer.write(prefix, tensor)
 
+    def write_quantized_weight(self, name: str, desc: str, tensor: torch.Tensor, group_size: int) -> None:
+        """Write a weight and record its group size under the owning module."""
+        group_size_type = type(group_size)
+        if group_size_type is not int or group_size < 0:
+            raise SchemaValidateError('Weight group size must be a non-negative integer')
+        prefix = name.rpartition(".")[0]
+        sizes = self.json_writer.value_map.setdefault(WEIGHT_GROUP_SIZES_KEY, {})
+        if prefix and sizes.get(prefix, group_size) != group_size:
+            raise SchemaValidateError(f'Conflicting weight group size: {prefix}')
+        self.write_tensor(name, desc, tensor)
+        if prefix:
+            sizes[prefix] = group_size
+        if group_size:
+            self.group_size = group_size
+
     def on_w8a8_static(self, prefix: str, module: qir.W8A8StaticFakeQuantLinear):
         self.update_quant_type("W8A8")
 
@@ -346,7 +432,7 @@ class AscendV1Saver(AutoSaverProcessor):
             correction = correction.unsqueeze(1) if deq_scale.ndim > 1 else correction
             quant_bias = torch.round(fp_weight_bias / deq_scale - correction).to(torch.int32)
             deq_scale_to_write = deqscale2int64_by_dtype(deq_scale.to(torch.float32), self._global_torch_dtype_is_bf16)
-            self.write_tensor(prefix + ".weight", "W8A8", quant_weight.to(torch.int8))
+            self.write_quantized_weight(prefix + ".weight", "W8A8", quant_weight.to(torch.int8), 0)
             self.write_tensor(prefix + ".quant_bias", "W8A8", quant_bias.to(torch.int32))
             self.write_tensor(prefix + ".input_scale", "W8A8", input_scale.to(torch.float32))
             self.write_tensor(prefix + ".input_offset", "W8A8", input_offset.to(torch.float32))
@@ -362,7 +448,7 @@ class AscendV1Saver(AutoSaverProcessor):
             weight_offset = (
                 module.weight_offset.unsqueeze(-1) if module.weight_offset.ndim == 1 else module.weight_offset
             )
-            self.write_tensor(prefix + ".weight", "W8A16", module.weight.to(torch.int8))
+            self.write_quantized_weight(prefix + ".weight", "W8A16", module.weight.to(torch.int8), 0)
             self.write_tensor(prefix + ".weight_scale", "W8A16", weight_scale.to(torch.float32))
             self.write_tensor(prefix + ".weight_offset", "W8A16", weight_offset.to(torch.float32))
             if module.bias is not None:
@@ -370,14 +456,13 @@ class AscendV1Saver(AutoSaverProcessor):
 
     def on_w8a16_static_per_group(self, prefix: str, module: qir.W8A16StaticPerGroupFakeQuantLinear):
         self.update_quant_type("W8A16")
-        self.group_size = module.group_size
 
         with torch.device(module.weight.device):
             weight_scale = module.weight_scale.unsqueeze(-1) if module.weight_scale.ndim == 1 else module.weight_scale
             weight_offset = (
                 module.weight_offset.unsqueeze(-1) if module.weight_offset.ndim == 1 else module.weight_offset
             )
-            self.write_tensor(prefix + ".weight", "W8A16", module.weight.to(torch.int8))
+            self.write_quantized_weight(prefix + ".weight", "W8A16", module.weight.to(torch.int8), module.group_size)
             self.write_tensor(prefix + ".weight_scale", "W8A16", weight_scale.to(torch.float32))
             self.write_tensor(prefix + ".weight_offset", "W8A16", weight_offset.to(torch.float32))
             if module.bias is not None:
@@ -388,7 +473,7 @@ class AscendV1Saver(AutoSaverProcessor):
 
         with torch.device(module.weight.device):
             weight_scale = module.weight_scale.unsqueeze(-1)
-            self.write_tensor(prefix + ".weight", "W8A8_DYNAMIC", module.weight.to(torch.int8))
+            self.write_quantized_weight(prefix + ".weight", "W8A8_DYNAMIC", module.weight.to(torch.int8), 0)
             self.write_tensor(prefix + ".weight_scale", "W8A8_DYNAMIC", weight_scale.to(torch.float32))
             self.write_tensor(
                 prefix + ".weight_offset", "W8A8_DYNAMIC", torch.zeros_like(weight_scale).to(torch.float32)
@@ -413,7 +498,7 @@ class AscendV1Saver(AutoSaverProcessor):
             correction = correction.unsqueeze(1) if deq_scale.ndim > 1 else correction
             quant_bias = torch.round(fp_weight_bias / deq_scale - correction).to(torch.int32)
             deq_scale_to_write = deqscale2int64_by_dtype(deq_scale.to(torch.float32), self._global_torch_dtype_is_bf16)
-            self.write_tensor(prefix + ".weight", "W8A8_MIX", quant_weight.to(torch.int8))
+            self.write_quantized_weight(prefix + ".weight", "W8A8_MIX", quant_weight.to(torch.int8), 0)
             self.write_tensor(prefix + ".quant_bias", "W8A8_MIX", quant_bias.to(torch.int32))
             self.write_tensor(prefix + ".input_scale", "W8A8_MIX", input_scale.to(torch.float32))
             self.write_tensor(prefix + ".input_offset", "W8A8_MIX", input_offset.to(torch.float32))
@@ -427,11 +512,12 @@ class AscendV1Saver(AutoSaverProcessor):
 
     def on_w8a8_dynamic_per_group(self, prefix: str, module: qir.W8A8DynamicPerGroupFakeQuantLinear):
         self.update_quant_type("W8A8_DYNAMIC")
-        self.group_size = module.group_size
 
         with torch.device(module.weight.device):
             weight_scale = module.weight_scale
-            self.write_tensor(prefix + ".weight", "W8A8_DYNAMIC", module.weight.to(torch.int8))
+            self.write_quantized_weight(
+                prefix + ".weight", "W8A8_DYNAMIC", module.weight.to(torch.int8), module.group_size
+            )
             self.write_tensor(prefix + ".weight_scale", "W8A8_DYNAMIC", weight_scale.to(torch.float32))
             self.write_tensor(
                 prefix + ".weight_offset", "W8A8_DYNAMIC", torch.zeros_like(weight_scale).to(torch.float32)
@@ -443,7 +529,9 @@ class AscendV1Saver(AutoSaverProcessor):
         self.update_quant_type("WFP8AFP8_DYNAMIC")
         with torch.device(module.weight.device):
             weight_scale = module.weight_scale.unsqueeze(-1)
-            self.write_tensor(prefix + ".weight", "WFP8AFP8_DYNAMIC", module.weight.cpu().to(torch.float8_e4m3fn))
+            self.write_quantized_weight(
+                prefix + ".weight", "WFP8AFP8_DYNAMIC", module.weight.cpu().to(torch.float8_e4m3fn), 0
+            )
             self.write_tensor(prefix + ".weight_scale", "WFP8AFP8_DYNAMIC", weight_scale.to(torch.float32))
             self.write_tensor(
                 prefix + ".weight_offset", "WFP8AFP8_DYNAMIC", torch.zeros_like(weight_scale).to(torch.float32)
@@ -458,8 +546,9 @@ class AscendV1Saver(AutoSaverProcessor):
             if not (isinstance(module.w_axes, (int, list))):
                 raise SchemaValidateError("w_axes must be int or list[int].")
             weight_scale = module.weight_scale
-            self.group_size = 32
-            self.write_tensor(prefix + ".weight", "W8A8_MXFP8", module.weight.cpu().to(torch.float8_e4m3fn))
+            self.write_quantized_weight(
+                prefix + ".weight", "W8A8_MXFP8", module.weight.cpu().to(torch.float8_e4m3fn), module.group_size
+            )
             self.write_tensor(
                 prefix + ".weight_scale",
                 "W8A8_MXFP8",
@@ -477,7 +566,9 @@ class AscendV1Saver(AutoSaverProcessor):
             weight = module.weight.to(torch.float32)
             deq_weight = weight.T * module.weight_scale
             scale_bias = process_scale(prefix, deq_weight.T, 16)
-            self.write_tensor(prefix + ".weight", "W4A8_DYNAMIC", w4a8_pack_int4(module.weight.cpu().to(torch.int8)))
+            self.write_quantized_weight(
+                prefix + ".weight", "W4A8_DYNAMIC", w4a8_pack_int4(module.weight.cpu().to(torch.int8)), 0
+            )
             self.write_tensor(prefix + ".weight_scale", "W4A8_DYNAMIC", weight_scale.to(torch.float32))
             self.write_tensor(
                 prefix + ".weight_offset", "W4A8_DYNAMIC", torch.zeros_like(weight_scale).to(torch.float32)
@@ -492,7 +583,7 @@ class AscendV1Saver(AutoSaverProcessor):
         with torch.device(module.weight.device):
             weight_scale = module.weight_scale.unsqueeze(-1)
             weight_offset = module.weight_offset.unsqueeze(-1)
-            self.write_tensor(prefix + ".weight", "W4A4_DYNAMIC", module.weight.to(torch.int8))
+            self.write_quantized_weight(prefix + ".weight", "W4A4_DYNAMIC", module.weight.to(torch.int8), 0)
             self.write_tensor(prefix + ".weight_scale", "W4A4_DYNAMIC", weight_scale.to(torch.float32))
             self.write_tensor(prefix + ".weight_offset", "W4A4_DYNAMIC", weight_offset.to(torch.float32))
             if module.bias is not None:
@@ -500,10 +591,11 @@ class AscendV1Saver(AutoSaverProcessor):
 
     def on_w4a4_dynamic_per_group(self, prefix: str, module: qir.W4A4DynamicPerGroupFakeQuantLinear):
         self.update_quant_type("W4A4_DYNAMIC")
-        self.group_size = module.group_size
 
         with torch.device(module.weight.device):
-            self.write_tensor(prefix + ".weight", "W4A4_DYNAMIC", module.weight.to(torch.int8))
+            self.write_quantized_weight(
+                prefix + ".weight", "W4A4_DYNAMIC", module.weight.to(torch.int8), module.group_size
+            )
             self.write_tensor(prefix + ".weight_scale", "W4A4_DYNAMIC", module.weight_scale.to(torch.float32))
             self.write_tensor(prefix + ".weight_offset", "W4A4_DYNAMIC", module.weight_offset.to(torch.float32))
             if module.bias is not None:
@@ -516,8 +608,9 @@ class AscendV1Saver(AutoSaverProcessor):
             if not (isinstance(module.w_axes, (int, list))):
                 raise SchemaValidateError("w_axes must be int or list[int].")
             weight_scale = module.weight_scale
-            self.group_size = 32
-            self.write_tensor(prefix + ".weight", "W4A4_MXFP4", pack_fp4_to_uint8(module.weight.cpu()))
+            self.write_quantized_weight(
+                prefix + ".weight", "W4A4_MXFP4", pack_fp4_to_uint8(module.weight.cpu()), module.group_size
+            )
             self.write_tensor(
                 prefix + ".weight_scale",
                 "W4A4_MXFP4",
@@ -535,8 +628,9 @@ class AscendV1Saver(AutoSaverProcessor):
                 raise SchemaValidateError("w_axes must be int or list[int].")
             weight_scale = module.weight_scale
             weight_dual_scale = module.weight_dual_scale
-            self.group_size = 32
-            self.write_tensor(prefix + ".weight", "W4A4_MXFP4_DUALSCALE", pack_fp4_to_uint8(module.weight.cpu()))
+            self.write_quantized_weight(
+                prefix + ".weight", "W4A4_MXFP4_DUALSCALE", pack_fp4_to_uint8(module.weight.cpu()), module.group_size
+            )
             self.write_tensor(
                 prefix + ".weight_scale",
                 "W4A4_MXFP4_DUALSCALE",
@@ -556,8 +650,9 @@ class AscendV1Saver(AutoSaverProcessor):
             if not (isinstance(module.w_axes, (int, list))):
                 raise SchemaValidateError("w_axes must be int or list[int].")
             weight_scale = module.weight_scale
-            self.group_size = 32
-            self.write_tensor(prefix + ".weight", "W4A8_MXFP", pack_fp4_to_uint8(module.weight.cpu()))
+            self.write_quantized_weight(
+                prefix + ".weight", "W4A8_MXFP", pack_fp4_to_uint8(module.weight.cpu()), module.group_size
+            )
             self.write_tensor(
                 prefix + ".weight_scale",
                 "W4A8_MXFP",
@@ -570,17 +665,29 @@ class AscendV1Saver(AutoSaverProcessor):
     def on_packed_w4a8_mx_dynamic_per_block(self, prefix: str, module: qir.PackedW4A8MXDynamicPerBlockFakeQuantLinear):
         """已打包字节按 checkpoint 叶子名落盘，描述符为 W4A8_MXFP。"""
         desc = "W4A8_MXFP"
-        self.group_size = 32
+        # A checkpoint tensor named group_size is passthrough data. The format defines the MX block size.
+        group_size = QDType.MXFP4.mx_finfo.block_size
         self.update_quant_type(desc)
         for name, param in module.named_parameters(recurse=False, prefix=prefix):
-            self.write_tensor(name, desc, _w4a8_mxfp_uint8(param))
+            # Split passthrough nodes use the full tensor name as their prefix.
+            tensor = _w4a8_mxfp_uint8(param)
+            if name.rpartition(".")[2] in ("weight", "weight_packed"):
+                self.write_quantized_weight(name, desc, tensor, group_size)
+            else:
+                self.write_tensor(name, desc, tensor)
+        # A scale-only split still carries the legacy file-level MXFP group size.
+        self.group_size = group_size
 
     def on_w4a8_hif4_mxfp8_dynamic_per_block(self, prefix: str, module: qir.W4A8HiFxMXDynamicPerBlockFakeQuantLinear):
         self.update_quant_type("W4A8_HIFP4_MXFP8")
 
         with torch.device(module.weight.device):
-            self.group_size = 64
-            self.write_tensor(prefix + ".weight", "W4A8_HIFP4_MXFP8", pack_hif4_weight_to_uint8(module.weight.cpu()))
+            self.write_quantized_weight(
+                prefix + ".weight",
+                "W4A8_HIFP4_MXFP8",
+                pack_hif4_weight_to_uint8(module.weight.cpu()),
+                QDType.HiF4.hifx_finfo.block_size,
+            )
 
             self.write_tensor(
                 prefix + ".weight_scale",
@@ -597,8 +704,12 @@ class AscendV1Saver(AutoSaverProcessor):
     def on_w4a4_hif4_dynamic_per_block(self, prefix: str, module: qir.W4A4Hif4DynamicPerBlockFakeQuantLinear):
         self.update_quant_type("W4A4_HIFP4")
         with torch.device(module.weight.device):
-            self.group_size = 64
-            self.write_tensor(prefix + ".weight", "W4A4_HIFP4", pack_hif4_weight_to_uint8(module.weight.cpu()))
+            self.write_quantized_weight(
+                prefix + ".weight",
+                "W4A4_HIFP4",
+                pack_hif4_weight_to_uint8(module.weight.cpu()),
+                QDType.HiF4.hifx_finfo.block_size,
+            )
             self.write_tensor(
                 prefix + ".weight_scale",
                 "W4A4_HIFP4",

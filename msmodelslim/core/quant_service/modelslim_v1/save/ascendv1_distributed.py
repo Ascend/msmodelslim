@@ -40,7 +40,10 @@ from .ascendv1 import (
     AscendV1Saver,
     AscendV1Config,
     ASCENDV1_DESC_JSON_NAME,
+    WEIGHT_GROUP_SIZES_KEY,
+    add_weight_group_size_fields,
     copy_files,
+    merge_weight_group_sizes,
     remove_quantization_config,
 )
 from .interface import AscendV1SaveInterface
@@ -388,15 +391,22 @@ class DistributedAscendV1Saver(AscendV1Saver):
             # 合并json文件
             merged_meta = {}
             merged_optional = {}
+            weight_group_sizes = {}
             # 跨 rank 汇总的 FA/KV 层分支状态: {parent: {act/branch: cfg}}
             merged_fa_layer_states = {}
             merged_kv_layer_states = {}
             for json_file in json_files:
                 with open(json_file, "r", encoding="utf-8") as f:
                     meta = json.load(f)
+                rank_dir = os.path.basename(os.path.dirname(json_file))
+                retry_action = (
+                    f"Check the group size records in {rank_dir}/{self.json_writer.file_name} "
+                    "and rerun quantization with a fresh output directory."
+                )
                 # `optional` 是各 rank 独立导出的 aux 产物集合（如 quarot.global_rotation），
                 # 顶层 update 会让最后一个 rank 的空 optional 覆盖其他 rank 的内容，这里按 scope 取并集。
                 merged_optional.update(meta.get("optional", {}) or {})
+                merge_weight_group_sizes(weight_group_sizes, meta.pop(WEIGHT_GROUP_SIZES_KEY, {}), "rank", retry_action)
                 merged_meta.update(meta)
                 # 收集各 rank 的 FA 分支状态
                 for key, layer_states in meta.items():
@@ -423,7 +433,7 @@ class DistributedAscendV1Saver(AscendV1Saver):
                 elif key.startswith(f"{AscendV1Saver.KV_LAYER_STATE_PREFIX}/"):
                     del merged_meta[key]
 
-            return dict(sorted(merged_meta.items()))
+            return add_weight_group_size_fields(weight_group_sizes, dict(sorted(merged_meta.items())))
         return None
 
     def _cleanup_rank_dirs(self):

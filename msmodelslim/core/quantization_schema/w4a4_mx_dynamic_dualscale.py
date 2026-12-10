@@ -89,6 +89,7 @@ class W4A4MXDynamicDualScaleFakeQuantLinear(AutoFakeQuantLinear):
         super().__init__()
         self.w_scheme = w_q_param.scheme
         self.w_inner_block_size = w_q_param.scheme.dtype.mx_finfo.block_size
+        self.group_size = self.w_inner_block_size
         self.w_axes = w_q_param.ext.get("axes")
         self.w_dual_block_size = w_q_param.ext.get("dual_block_size")
 

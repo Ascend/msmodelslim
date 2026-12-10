@@ -35,6 +35,7 @@ from torch import nn
 from msmodelslim.core.quant_service.modelslim_v1.save.ascendv1 import (
     AscendV1Config,
     QuaRotOptionalScopeInfo,
+    merge_weight_group_sizes,
 )
 from msmodelslim.core.quant_service.modelslim_v1.save.ascendv1_distributed import (
     DistributedAscendV1Config,
@@ -45,6 +46,19 @@ from msmodelslim.core.quant_service.modelslim_v1.save.ascendv1_distributed impor
 )
 from msmodelslim.utils.exception import SchemaValidateError
 from testing_utils.mp_workers import ascendv1_distributed
+
+
+@pytest.mark.parametrize(
+    "record,error", [({"proj": 32}, None), ({"proj": 64}, "Conflicting"), ({"proj": True}, "Invalid")]
+)
+def test_merge_weight_group_sizes(record, error):
+    sizes = {"proj": 32}
+    if error:
+        with pytest.raises(SchemaValidateError, match=error):
+            merge_weight_group_sizes(sizes, record, "rank", "Check rank_1")
+    else:
+        merge_weight_group_sizes(sizes, record, "rank", "Check rank_1")
+    assert sizes == {"proj": 32}
 
 
 class MockAdapter:

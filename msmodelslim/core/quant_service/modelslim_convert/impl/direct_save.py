@@ -182,7 +182,10 @@ def merge_staged_output(
     from msmodelslim.core.quant_service.modelslim_v1.save.ascendv1 import (
         ASCENDV1_DESC_JSON_NAME,
         ASCENDV1_SAFETENSORS_NAME,
+        WEIGHT_GROUP_SIZES_KEY,
+        add_weight_group_size_fields,
         copy_files,
+        merge_weight_group_sizes,
         remove_quantization_config,
     )
 
@@ -192,6 +195,7 @@ def merge_staged_output(
 
     weight_map: dict[str, str] = {}
     desc_map: dict[str, Any] = {}
+    weight_group_sizes: dict[str, int] = {}
     # 待重命名：临时键 → (源文件路径, 该分片内包含的 tensor 键)
     shard_plan: dict[str, tuple[Path, list[str]]] = {}
 
@@ -203,11 +207,22 @@ def merge_staged_output(
             desc_map[key] = dm.get(key, "FLOAT")
             entry = shard_plan.setdefault(tmp, (staging / os.path.basename(fname), []))
             entry[1].append(key)
+        retry_action = (
+            f"Check the group sizes in staging directory {subdir!r} and rerun conversion with a fresh output directory."
+        )
+        merge_weight_group_sizes(
+            weight_group_sizes,
+            dm.get(WEIGHT_GROUP_SIZES_KEY, {}),
+            "staged",
+            retry_action,
+            include=lambda prefix: f"{prefix}.weight" in wm or f"{prefix}.weight_packed" in wm,
+        )
 
     for subdir, wm, dm in worker_metas:
         _collect(subdir, wm, dm)
     if main_meta is not None:
         _collect(main_staging_dir(save_path), main_meta[0], main_meta[1])
+    desc_map = add_weight_group_size_fields(weight_group_sizes, desc_map)
 
     total = len(shard_plan)
     final_name: dict[str, str] = {}

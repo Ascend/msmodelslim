@@ -101,6 +101,12 @@ After running one-click quantization with the AscendV1 write-to-disk format spec
 
 The remaining key-value pairs are `{tensor name}: {quantization type}`, for example `"model.layers.0.self_attn.q_proj.weight": "W8A8"`.
 
+**Weight group size**
+
+Artifacts with a single weight group size, including legacy exports, use the global `group_size`. Mixed-group artifacts keep the global field and store each recorded layer's size as a top-level integer `<layer>.group_size` in the description JSON. The value `0` means per-channel quantization.
+
+When loading a mixed-group artifact, each layer that depends on its group size requires a per-layer entry. If a tensor already uses that key, mixed-group export fails and reports the conflicting key.
+
 **<span id="quant-type-priority">`model_quant_type` Priority in Mixed Quantization</span>**
 
 The further back in the list, the higher the priority (lower bit widths take precedence; within the same bit width, `W8A8` takes precedence over `W8A8_DYNAMIC` / `W8A8_MIX`). `W4A8_DYNAMIC` does not participate in the selection. Priority from low to high:

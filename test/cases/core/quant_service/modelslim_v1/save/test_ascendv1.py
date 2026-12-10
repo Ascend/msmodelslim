@@ -37,6 +37,7 @@ from msmodelslim.core.quant_service.modelslim_v1.save.interface import AscendV1G
 from msmodelslim.core.convert.types import IRKind, SourceIR, TensorRef
 from msmodelslim.core.quant_service.modelslim_v1.save.ascendv1 import (
     ASCENDV1_DESC_JSON_NAME,
+    WEIGHT_GROUP_SIZES_KEY,
     AscendV1Config,
     AscendV1Saver,
     copy_files,
@@ -761,6 +762,7 @@ class TestSingleVsMergedFaQuantTypeConsistent:
 @pytest.mark.parametrize("bias", [None, torch.tensor([1.5, -2.25], dtype=torch.bfloat16)])
 def test_hif4_linear_writes_current_bias_if_present(handler, bias):
     saver = _make_mock_saver()
+    saver.json_writer.value_map = {}
     module = SimpleNamespace(
         weight=torch.ones(2, 64),
         bias=bias,
@@ -769,6 +771,7 @@ def test_hif4_linear_writes_current_bias_if_present(handler, bias):
         weight_scale_lv3=torch.ones(2, 1, 8, 2, 1),
     )
     handler(saver, "attn.to_v", module)
+    assert saver.json_writer.value_map[WEIGHT_GROUP_SIZES_KEY] == {"attn.to_v": 64}
     written = {key: (label, value) for (key, label, value), _ in saver.write_tensor.call_args_list}
     if bias is None:
         assert "attn.to_v.bias" not in written
@@ -778,7 +781,34 @@ def test_hif4_linear_writes_current_bias_if_present(handler, bias):
         torch.testing.assert_close(actual, bias.float(), rtol=0, atol=0)
 
 
+def test_group_conflict_preserves_existing_tensor_and_global_size(tmp_path):
+    saver = AscendV1Saver(nn.Module(), AscendV1Config(save_directory=str(tmp_path)), _MinimalIModel(str(tmp_path)))
+    weight = torch.ones(1, dtype=torch.int8)
+    saver.write_quantized_weight("grouped.weight", "W8A8_DYNAMIC", weight, 64)
+    saver.write_quantized_weight("proj.weight", "W8A8_DYNAMIC", weight, 0)
+    saver.write_tensor("proj.group_size", "FLOAT", torch.ones(1))
+    with patch.object(saver, "write_tensor") as write:
+        with pytest.raises(SchemaValidateError, match="Conflicting weight group size"):
+            saver.on_w8a8_dynamic_per_group("proj", MagicMock(group_size=32, weight=weight))
+        write.assert_not_called()
+    assert saver.json_writer.value_map["proj.group_size"] == "FLOAT"
+    assert saver.json_writer.value_map[WEIGHT_GROUP_SIZES_KEY] == {"grouped": 64, "proj": 0}
+    assert saver.group_size == 64
+
+
 class TestW4A8MxfpPassthroughSave:
+    def test_scale_only_split_preserves_global_size_without_registering_a_weight(self, tmp_path):
+        saver = AscendV1Saver(nn.Module(), AscendV1Config(save_directory=str(tmp_path)), _MinimalIModel(str(tmp_path)))
+        saver.group_size = 64
+        key = "proj.weight_scale"
+        module = qir.PackedW4A8MXDynamicPerBlockFakeQuantLinear(
+            full_name=key, tensor_bindings={"weight_scale": TensorRef("weight_scale", key, "s0", "uint8", (1,))}
+        )
+        module._register_logical("weight_scale", torch.tensor([127], dtype=torch.uint8))
+        saver.on_packed_w4a8_mx_dynamic_per_block(key, module)
+        assert saver.json_writer.value_map == {key: "W4A8_MXFP"}
+        assert saver.group_size == 32
+
     @patch("msmodelslim.core.quant_service.modelslim_v1.save.ascendv1.dist.is_initialized")
     def test_views_packed_int8_as_uint8_and_labels_w4a8_mxfp(self, mock_dist_init, tmp_path):
         mock_dist_init.return_value = False
@@ -796,11 +826,20 @@ class TestW4A8MxfpPassthroughSave:
             tensor_bindings={
                 "weight_packed": TensorRef("weight_packed", "layers.0.experts.0.w1.weight_packed", "s0", "int8", (2,)),
                 "weight_scale": TensorRef("weight_scale", "layers.0.experts.0.w1.weight_scale", "s0", "uint8", (1,)),
+                "group_size": TensorRef("group_size", "layers.0.experts.0.w1.group_size", "s0", "uint8", (1,)),
+                "w_mx_finfo": TensorRef("w_mx_finfo", "layers.0.experts.0.w1.w_mx_finfo", "s0", "uint8", (1,)),
             },
             source_ir=SourceIR(kind=IRKind.W4A8_MXFP, source_format="mxfp4"),
         )
-        module._register_logical("weight_packed", weight)
-        module._register_logical("weight_scale", torch.tensor([127], dtype=torch.uint8))
+        group_tensor = torch.tensor([16], dtype=torch.uint8)
+        reader = MagicMock()
+        reader.load_tensors.return_value = {
+            "layers.0.experts.0.w1.weight_packed": weight,
+            "layers.0.experts.0.w1.weight_scale": torch.tensor([127], dtype=torch.uint8),
+            "layers.0.experts.0.w1.group_size": group_tensor,
+            "layers.0.experts.0.w1.w_mx_finfo": torch.tensor([7], dtype=torch.uint8),
+        }
+        module.lazy_init(reader)
 
         written = []
         saver.write_tensor = lambda name, desc, tensor: written.append((name, desc, tensor.detach().clone()))
@@ -813,6 +852,10 @@ class TestW4A8MxfpPassthroughSave:
         assert torch.equal(saved_weight, weight.view(torch.uint8))
         assert "layers.0.experts.0.w1.weight" not in by_name
         assert by_name["layers.0.experts.0.w1.weight_scale"][1].dtype == torch.uint8
+        label, saved_group_tensor = by_name["layers.0.experts.0.w1.group_size"]
+        assert label == "W4A8_MXFP"
+        torch.testing.assert_close(saved_group_tensor, group_tensor)
+        torch.testing.assert_close(by_name["layers.0.experts.0.w1.w_mx_finfo"][1], torch.tensor([7], dtype=torch.uint8))
 
         scale_module = qir.PackedW4A8MXDynamicPerBlockFakeQuantLinear(
             full_name="layers.0.experts.1.w1",
@@ -832,6 +875,10 @@ class TestW4A8MxfpPassthroughSave:
 
         assert saver.model_quant_type == "W4A8_MXFP"
         assert saver.group_size == 32
+        assert saver.json_writer.value_map[WEIGHT_GROUP_SIZES_KEY] == {
+            "layers.0.experts.0.w1": 32,
+            "layers.0.experts.1.w1": 32,
+        }
 
 
 def _make_kv_mock_saver():

@@ -31,13 +31,16 @@ from unittest.mock import patch, Mock, MagicMock
 
 import pytest
 import torch
+from safetensors.torch import load_file
 from torch import nn
 
+from msmodelslim.core.quant_service.modelslim_v1.save.ascendv1 import WEIGHT_GROUP_SIZES_KEY
 from msmodelslim.core.quant_service.modelslim_v1.save.ascendv1_distributed import (
     DistributedAscendV1Config,
     DistributedAscendV1Saver,
 )
 from msmodelslim.core.quantization_schema.qal import QDType, QScope
+from msmodelslim.utils.exception import SchemaValidateError
 
 
 def _copy_file_stub(src_path, dest_path):
@@ -159,6 +162,7 @@ def _build_case(method_name: str):
                 weight=torch.randn(4, 4),
                 weight_scale=torch.zeros((4, 1), dtype=torch.int32),
                 w_axes=1,
+                group_size=32,
                 bias=torch.zeros(4),
             ),
             "model.layers.0.self_attn.q_proj.weight",
@@ -347,7 +351,7 @@ def _seed_rank1_artifacts(save_dir: Path) -> str:
         encoding="utf-8",
     )
     (rank1_dir / "quant_model_description.json").write_text(
-        json.dumps({"rank1.extra.weight": "FLOAT"}),
+        json.dumps({"rank1.extra.weight": "FLOAT", "group_size": 0}),
         encoding="utf-8",
     )
     return "rank1.extra.weight"
@@ -361,7 +365,132 @@ def mock_process_module(prefix, module, saver_instance):
     return saver_instance.write_tensor(f"{prefix}.weight", "W8A8_DYNAMIC", torch.ones(2, 2))
 
 
+@contextlib.contextmanager
+def _write_rank_exports(save_dir, exports):
+    """Write the rank shards and descriptions used by the merge tests."""
+    config = DistributedAscendV1Config(save_directory=str(save_dir), part_file_size=1)
+    adapter = _Bf16Adapter(str(save_dir))
+
+    def gather_counts(counts, local_count):
+        counts[:] = [local_count] * len(exports)
+
+    with (
+        patch("torch.distributed.is_initialized", return_value=True),
+        patch("torch.distributed.get_world_size", return_value=len(exports)),
+        patch("torch.distributed.get_rank") as get_rank,
+        patch("torch.distributed.barrier"),
+        patch("torch.distributed.all_gather_object", side_effect=gather_counts),
+    ):
+        savers = []
+        for rank, (tensors, description) in enumerate(exports):
+            get_rank.return_value = rank
+            saver = DistributedAscendV1Saver(nn.Module(), config, adapter)
+            savers.append(saver)
+            for name, label, tensor in tensors:
+                saver.write_tensor(name, label, tensor)
+            saver.json_writer.value_map.update(description)
+            saver.json_writer.close()
+            saver.safetensors_writer.close()
+        get_rank.return_value = 0
+        yield savers[0]
+
+
 class TestDistributedAscendV1ExportFormat:
+    @pytest.mark.parametrize(
+        "values,size_vals,error",
+        [
+            (("FLOAT", 32), (32, 32), None),
+            (("FLOAT", 32), (32, 64), "already used by a tensor"),
+            ((32, "FLOAT"), (32, 64), "already used by a tensor"),
+            ((32, 32, 32), (32, 64, 0), None),
+            ((0, 64), (32, 64), "Conflicting rank weight group size"),
+            ((32, "FLOAT", 64), (32, 64, 0), "Conflicting rank weight group size"),
+            (({"proj": -1}, 32), (32, 64), "Invalid rank weight group size"),
+            (([], 32), (32, 64), "Invalid rank weight group size"),
+        ],
+    )
+    def test_merge_groupsize_tensor_across_ranks(self, tmp_path, values, size_vals, error):
+        exports = []
+        for rank, (value, size) in enumerate(zip(values, size_vals)):
+            name = f"layers.{rank}.proj"
+            tensors = [(f"{name}.weight", "W8A8_DYNAMIC", torch.ones(1, 64, dtype=torch.int8))]
+            description = {"group_size": size, WEIGHT_GROUP_SIZES_KEY: {name: size}}
+            if isinstance(value, int):
+                tensors.append(("proj.weight", "W8A8_DYNAMIC", torch.ones(1)))
+                description[WEIGHT_GROUP_SIZES_KEY]["proj"] = value
+            else:
+                tensors.append(("proj.group_size", "FLOAT", torch.ones(1)))
+                if isinstance(value, dict):
+                    description[WEIGHT_GROUP_SIZES_KEY].update(value)
+                elif isinstance(value, list):
+                    description[WEIGHT_GROUP_SIZES_KEY] = value
+            exports.append((tensors, description))
+
+        with _write_rank_exports(tmp_path, exports) as saver:
+            if error:
+                with pytest.raises(SchemaValidateError, match=error):
+                    saver.merge_ranks()
+                assert not (tmp_path / "quant_model_description.json").exists()
+                return
+            saver.merge_ranks()
+
+        description = json.loads((tmp_path / "quant_model_description.json").read_text(encoding="utf-8"))
+        index = json.loads((tmp_path / "quant_model_weights.safetensors.index.json").read_text(encoding="utf-8"))
+        if len(set(size_vals)) > 1:
+            expected_fields = {f"layers.{idx}.proj.group_size": size for idx, size in enumerate(size_vals)}
+            expected_fields["proj.group_size"] = 32
+            assert "proj.group_size" not in index["weight_map"]
+        else:
+            expected_fields = {"proj.group_size": "FLOAT"}
+            shard = tmp_path / index["weight_map"]["proj.group_size"]
+            torch.testing.assert_close(load_file(shard)["proj.group_size"], torch.ones(1))
+        assert WEIGHT_GROUP_SIZES_KEY not in description
+        assert description["group_size"] == size_vals[-1]
+        assert {key: value for key, value in description.items() if key.endswith(".group_size")} == expected_fields
+        group_keys = {key for key, size in expected_fields.items() if isinstance(size, int)}
+        keys = list(description)
+        assert [key for key in keys if key not in group_keys] == sorted(set(keys) - group_keys)
+        for key in group_keys:
+            weight_key = key.removesuffix(".group_size") + ".weight"
+            assert keys[keys.index(weight_key) + 1] == key
+
+    @pytest.mark.parametrize(
+        "second_layer,error",
+        [("proj", "Conflicting rank weight group size: proj"), ("other", "already used by a tensor")],
+    )
+    def test_failed_description_merge_preserves_previous_distributed_export(self, tmp_path, second_layer, error):
+        def make_exports(sizes, value, second_layer="proj"):
+            return [
+                (
+                    [
+                        (f"{layer}.weight", "W8A8_DYNAMIC", torch.full((1, 64), value, dtype=torch.int8)),
+                        (f"extra{value}.{rank}", "FLOAT", torch.ones(1)),
+                    ],
+                    {WEIGHT_GROUP_SIZES_KEY: {layer: size}, "group_size": size},
+                )
+                for rank, (layer, size) in enumerate(zip(("proj", second_layer), sizes))
+            ]
+
+        with _write_rank_exports(tmp_path, make_exports((64, 64), 11)) as saver:
+            saver.merge_ranks()
+        previous = {path: path.read_bytes() for path in tmp_path.iterdir() if path.is_file()}
+        assert tmp_path / "quant_model_description.json" in previous
+        assert tmp_path / "quant_model_weights.safetensors.index.json" in previous
+        exports = make_exports((32, 64), 33, second_layer)
+        if second_layer != "proj":
+            tensors, _ = exports[1]
+            tensors.append(("proj.group_size", "FLOAT", torch.ones(1)))
+        with _write_rank_exports(tmp_path, exports) as saver:
+            pending = {path: path.read_bytes() for path in tmp_path.glob("rank_*/*.safetensors")}
+            assert len(pending) == 2
+            with pytest.raises(SchemaValidateError, match=error) as exc:
+                saver.merge_ranks()
+            if second_layer == "proj":
+                assert "rank_1/quant_model_description.json" in exc.value.action
+
+        assert {path: path.read_bytes() for path in tmp_path.iterdir() if path.is_file()} == previous
+        assert {path: path.read_bytes() for path in tmp_path.glob("rank_*/*.safetensors")} == pending
+
     @patch("msmodelslim.core.quant_service.modelslim_v1.save.ascendv1_distributed.dist.get_world_size", return_value=2)
     @patch("msmodelslim.core.quant_service.modelslim_v1.save.ascendv1_distributed.dist.get_rank", return_value=0)
     @patch(
@@ -434,6 +563,7 @@ class TestDistributedAscendV1ExportFormat:
         copied_config = json.loads((save_dir / "config.json").read_text(encoding="utf-8"))
         assert "quantization_config" not in copied_config
         assert desc.get("group_size") == expected_group_size
+        assert not any(key.endswith(".group_size") for key in desc)
 
         if method_name in ["on_int8_activation_per_head", "on_fp8_activation_per_head", "on_fp8_activation_per_head"]:
             assert desc.get("fa_quant_type") == "FAKQuant"

@@ -49,6 +49,7 @@ class W8A8DynamicDecoder(LinearIrDecoder):
     """Decode AscendV1 W8A8_DYNAMIC tensors; per-channel (gs=0) or per-group (gs>0)."""
 
     label = _LABEL
+    uses_weight_group_size = True
 
     def ir_type(self, group_size: int = 0) -> Type[nn.Module]:
         if group_size and group_size > 0:
