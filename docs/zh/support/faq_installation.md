@@ -70,3 +70,61 @@ pip install accelerate
 ### 2.4 关联文档
 
 安装的具体步骤与依赖要求请参见《[安装指南](../install_guide/install_guide.md)》。
+
+## 3. 为什么安装msModelSlim时出现SSL证书报错？
+
+### 3.1 问题现象
+
+安装时需要从mindstudio-pkg.obs.cn-north-4.myhuaweicloud.com下载so包，出现下述错误信息：
+
+```text
+INFO: Downloading archive SHA256 from https://mindstudio-pkg.obs.cn-north-4.myhuaweicloud.com/release/msmodelslim/prebuilt-binaries.tar.gz.sha256
+ERROR: Failed to prepare prebuilt binaries: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: self-signed certificate in certificate chain (_ssl.c:1010)>
+failed to prepare prebuilt binary artifacts
+```
+
+### 3.2 问题原因
+
+- 如果服务器需要配置代理才能连接网络，代理把OBS的证书用自己的自签根重新签发了一遍，自签发证书无法通过校验。
+- 该方法需要在执行 bash install.sh 安装时关闭证书校验，存在一定安全风险；3.3 解决方法的步骤 6–8 即用于在安装完成后恢复证书校验。
+- 建议优先尝试将代理根CA配到SSL_CRET_FILE或系统证书库，如使用下述解决方法，建议先备份检查已有文件sitecustomize.py，并安装完成后需执行 6–8 步保证安全性。
+
+### 3.3 解决方法
+
+针对以上问题，可先关闭证书校验，完成安装后再恢复证书校验，具体解决方式如下：
+
+```bash
+# 1. 自动定位 site-packages 目录
+SITE_PKG=$(python3 -c "import site; print(site.getsitepackages()[0])")
+echo "目标目录: $SITE_PKG"
+
+# 2. 写入 sitecustomize.py（覆盖写入）
+cat > "$SITE_PKG/sitecustomize.py" <<'EOF'
+import ssl
+ssl._create_default_https_context = ssl._create_unverified_context
+EOF
+
+# 3. 验证文件内容
+echo "--- 文件内容 ---"
+cat "$SITE_PKG/sitecustomize.py"
+
+# 4. 验证生效（应打印 unverified 相关字样，不再报证书错）
+python3 -c "import ssl; print('默认context工厂:', ssl._create_default_https_context)"
+
+# 5. 进入源码所在目录，安装msmodelslim
+bash install.sh
+
+# 6. 定位 site-packages 目录
+SITE_PKG=$(python3 -c "import site; print(site.getsitepackages()[0])")
+
+# 7. 删除刚才写入的 sitecustomize.py 文件
+rm -f "$SITE_PKG/sitecustomize.py"
+echo "已删除: $SITE_PKG/sitecustomize.py"
+
+# 8. 验证是否恢复（应打印 create_default_context 相关的地址，而不是 unverified）
+python3 -c "import ssl; print('当前默认context工厂:', ssl._create_default_https_context)"
+```
+
+### 3.4 关联文档
+
+安装的具体步骤与依赖要求请参见《[安装指南](../install_guide/install_guide.md)》。
