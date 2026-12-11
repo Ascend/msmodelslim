@@ -74,7 +74,7 @@ $$
 
 ### 2.6 使用限制
 
-- 仅面向线性层；`strategies` 中的 dtype/method 组合必须有对应 TLQ kernel，否则配置校验失败。
+- 仅面向线性层；`strategies` 中的 dtype/method 组合必须有对应 TLQ 内核，否则配置校验失败。
 - 包含块级训练，量化耗时与显存显著高于一次标定算法；当前实现不声明分布式训练支持。
 - `trainable_smooth` 依赖适配器可识别的子图类型；子图不匹配时不应强行扩大 `enable_subgraph_type`。
 - 低比特场景仍强烈依赖良好的前置离群值抑制，建议配合 [OASQ](../oasq/term_oasq.md)、[QuaRot](../quarot/term_quarot.md) 或 [Iterative Smooth](../iterative_smooth/term_iterative_smooth.md) 使用。

@@ -39,7 +39,7 @@ $$s = \frac{x_{\max} - x_{\min}}{2^b - 1}, \qquad z = \mathrm{round}\left(\frac{
 
 - $x_{\min}$、$x_{\max}$：统计区间的下界与上界。量化区间强制包含 $0$，以保证整数 zero-point 落在 $[q_{\min}, q_{\max}]$ 内。
 
-舍入采用 IEEE / OCP 必选的 `roundTiesToEven`；超范围饱和，并保留符号。
+舍入采用 IEEE / OCP（Open Compute Project） 必选的 `roundTiesToEven`；超范围饱和，并保留符号。
 
 ### 2.3 与相关格式的关系
 

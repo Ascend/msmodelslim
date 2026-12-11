@@ -40,7 +40,7 @@ $$e_c = \lfloor \log_2(\max_{i \in \mathrm{channel}}|x_i|) \rfloor, \qquad q_i =
 ### 2.3 设计动机与分工
 
 - **Q/K 走 per-block 动态**：Q/K 参与得分计算、随输入分布变化，动态免校准贴合实际分布，避免对 Q/K 的校准依赖；per-block 沿 head_dim 捕捉通道内部分布差异。
-- **V 走 per-channel 静态**：V 是三分支中承接缓存压缩的静态分支，per-channel 的核心动机是规避按 32 元素分块产生的尾块问题。MXFP8 块量化按 group size 32 沿 head_dim 分块，若 head_dim 不是 32 的倍数，每行末尾会留下不足 32 个元素的尾块。V 缓存随 decode 逐 token 追加、贯穿整个推理生命周期，对尾块反复 padding 或特判的代价高。因此 V 不再按 32 分组，而是将 head 并入通道维、以 `(head, dim)` 为通道跨整条序列共享 E8M0 指数，从根上消除尾块。V 的量化参数离线静态确定，在缓存生命周期内固定不变，也与 KVCache 量化的通道语义一致。
+- **V 走 per-channel 静态**：V 是三分支中承接缓存压缩的静态分支，per-channel 的核心动机是规避按 32 元素分块产生的尾块问题。MXFP8 块量化按 group size 32 沿 head_dim 分块，若 head_dim 不是 32 的倍数，每行末尾会留下不足 32 个元素的尾块。V 缓存随 decode 逐 token 追加、贯穿整个推理生命周期，对尾块反复 padding 或特判的代价高。因此 V 不再按 32 分组，而是将 head 并入通道维、以 `(head, dim)` 为通道跨整条序列共享 E8M0 指数，从根本上消除尾块。V 的量化参数离线静态确定，在缓存生命周期内固定不变，也与 KVCache 量化的通道语义一致。
 
 ### 2.4 与其他模式的关系
 

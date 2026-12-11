@@ -37,7 +37,7 @@
 | 类型 | 名称 | 来源或保存位置 | 格式或约束 | 验收方式 |
 | --- | --- | --- | --- | --- |
 | 输入 | 浮点模型目录 | `${MODEL_PATH}`（用户下载） | 含 `config.json`、`tokenizer.json`、模型权重文件（safetensors）；可被 Transformers 4.48.2 加载 | 使用 `transformers.AutoModel.from_pretrained` 加载无报错 |
-| 输入 | 校准数据集 | [混合校准数据集（mix_calib.jsonl）](../../../lab_calib/mix_calib.jsonl) | JSONL 格式，每行含 `inputs_pretokenized` 字段 | 校准集可以在量化流程被正常读取 |
+| 输入 | 校准数据集 | [混合校准数据集（mix_calib.jsonl）](../../../lab_calib/mix_calib.jsonl) | JSONL 格式，每行含 `inputs_pretokenized` 字段 | 校准集可以在量化流程中被正常读取 |
 | 交付件 | 量化权重目录 | `${SAVE_PATH}`（量化流程输出目录） | 含 `quant_model_description.json`、权重文件（safetensors 格式）、index、`config.json` 等 | 检查文件清单、safetensors 结构及模型结构与浮点模型一致，并可被 vLLM Ascend `--quantization ascend` 加载 |
 | 交付件 | 精度测试结果 | AISBench 输出目录（`${EVAL_WORK_DIR}`）及 `${CASE_ROOT}` 归档目录 | 含评测配置、服务日志、curl 响应、选定的精度基线分数、量化结果分数与验收计算记录 | 量化结果不低于选定的精度基线时直接通过；低于选定的精度基线时相对下降不超过 1% |
 

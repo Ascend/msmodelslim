@@ -35,7 +35,7 @@
 | 输入 | 浮点权重 | [Kimi-K3](https://huggingface.co/moonshotai/Kimi-K3) | 权重文件完整 | 下载完成且哈希值匹配 |
 | 交付件 | 模型适配器代码 | [`msmodelslim/model/kimi_k3/`](../../../msmodelslim/model/kimi_k3/) | 适配器需实现量化流水线所需接口 | 命令行指定 `--model_type Kimi-K3` 可命中适配器 |
 | 交付件 | 量化最佳实践 | [`lab_practice/kimi_k3/kimi_k3_w4a8.yaml`](../../../lab_practice/kimi_k3/kimi_k3_w4a8.yaml) | 遵循《[modelslim_v1 配置说明](../api_reference/config/quant/modelslim_v1.md)》 | 命令行参数 `--config` 指定量化配置文件 |
-| 交付件 | 量化权重目录 | 命令行参数 `--save_path` 指定保存位置 | 遵循[AscendV1 格式](../knowledge_base/quantization_format/ascendv1/ascendv1_usage.md) | 量化权重精度测试达标 |
+| 交付件 | 量化权重目录 | 命令行参数 `--save_path` 指定保存位置 | 遵循[AscendV1 格式](../knowledge_base/quantization_format/ascendv1/ascendv1_usage.md) | 量化权重精度测评达标 |
 
 ## 4. 操作步骤
 
@@ -84,7 +84,7 @@
 
 ### 步骤 2：量化方案设计
 
-**目标**：结合模型结构与原厂权重特性，设计 W4A8 量化方案。
+**目标**：结合模型结构与原生权重特性，设计 W4A8 量化方案。
 
 **输入**：步骤 1 确认的模型结构特性。
 
@@ -92,13 +92,13 @@
 
 1. 确定整体量化策略。
 
-   由于 Kimi-K3 的浮点权重已原生包含量化，量化方案设计时总体上遵循与原生权重的 bit 数一致的原则。浮点权重的共享专家（`shared_experts.{up,down,gate}_proj`）原生权重为 MXFP4，因而对共享专家做 W4A8 动态量化。
+   由于 Kimi-K3 的浮点权重已原生包含量化，量化方案设计时总体上遵循与原生权重的 bit 数一致的原则。路由专家（`experts.*.w1/w2/w3`）原生为MXFP4，因而对路由专家做 W4A8 动态量化。
 
 2. 局部调整量化策略。
 
-   路由专家（`experts.*.w1/w2/w3`）原生为 BF16，经验上对路由专家做 W4A8 动态量化精度可控，因而为提升量化后的性能，路由专家增加 W4A8 动态量化。
+   共享专家（`shared_experts.{up,down,gate}_proj`）原生为 BF16，经验上对共享专家做 W4A8 动态量化精度可控，因而为提升量化后的性能，对共享专家增加 W4A8 动态量化。
 
-   `routed_expert_up_proj` / `routed_expert_down_proj`原生也为 BF16，但由于这两层权重的 shape 较大，为取得显存收益，对这两层也增加 W8A8 动态量化。
+   `routed_expert_up_proj` / `routed_expert_down_proj`原生也为 BF16，但由于这两层权重的 shape 较大，为取得显存收益，对这两层增加 W8A8 动态量化。
 
 **输出**：
 

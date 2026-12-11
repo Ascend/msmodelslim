@@ -51,7 +51,7 @@ msmodelslim --version
 msmodelslim -h
 ```
 
-`-V`/`--version` 输出 `msmodelslim <版本> (<git hash>)` 与构建信息；`-h`/`--help` 输出子命令清单。两者均不依赖 model 与权重路径。
+`-V`/`--version` 输出 `msmodelslim <版本> (<git hash>)` 与构建信息；`-h`/`--help` 输出子命令清单。
 
 ### 5.2 查看某个子命令的帮助
 

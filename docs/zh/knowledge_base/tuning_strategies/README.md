@@ -4,7 +4,7 @@ msModelSlim 通过自动化策略搜索最优量化配置。下表总结了目�
 
 | 策略名称 | 核心思想 | 适用场景 | 详细说明 |
 | :--- | :--- | :--- | :--- |
-| **Standing High** | 结合离群值策略，在满足精度条件下基于二分法尽量减少回退层数 | 需精细控制模板与策略，需要提供完整量化配置 | [查看详情](standing_high/standing_high.md) |
+| **Standing High** | 结合离群值策略，在满足精度条件下基于二分搜索尽量减少回退层数 | 需精细控制模板与策略，需要提供完整量化配置 | [查看详情](standing_high/standing_high.md) |
 | **Standing High With Experience** | 仅需量化类型与结构配置，根据专家经验自动生成量化配置 | 熟悉模型结构，无需提供完整量化配置 | [查看详情](standing_high_with_experience/standing_high_with_experience.md) |
 | **Binary Fallback** | 仅二分搜索最小回退前缀，template 为完整 PracticeConfig | 离群值抑制固定在 template，需精细指定回退路径 | [查看详情](binary_fallback/binary_fallback.md) |
 

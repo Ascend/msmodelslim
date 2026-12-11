@@ -196,7 +196,7 @@ template:
 
 **作用**: 定义策略的元数据信息，用于标识和分类量化配置（如量化位宽标签），便于在“最佳实践库”中被检索与复用。
 
-当在启动自动调优前设置环境变量 `MSMODELSLIM_CUSTOM_PRACTICE_REPO` 时，调优在精度达标后会将最终量化配置写入该路径对应的实践库。后续执行一键量化（`msmodelslim quant`）时，只需在同一 `MSMODELSLIM_CUSTOM_PRACTICE_REPO` 环境下指定与调优一致的 `quant_type`，工具即可按一键量化的实践库检索规则，从该实践库中自动匹配并使用对应配置。
+当在启动自动调优前设置环境变量 `MSMODELSLIM_CUSTOM_PRACTICE_REPO` 时，调优在精度达标后会将最终量化配置写入该路径对应的最佳实践库。后续执行一键量化（`msmodelslim quant`）时，只需在同一 `MSMODELSLIM_CUSTOM_PRACTICE_REPO` 环境下指定与调优一致的 `quant_type`，工具即可按一键量化的最佳实践库检索规则，从该最佳实践库中自动匹配并使用对应配置。
 
 **字段说明**:
 

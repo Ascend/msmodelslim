@@ -6,7 +6,7 @@
 
 ## 1. 概述
 
-**FP8** 遵循 [OCP OFP8](https://www.opencompute.org/documents/ocp-8-bit-floating-point-specification-ofp8-revision-1-0-2023-12-01-pdf-1)：每个元素独立编码，没有块级共享指数。两种元素格式里，E4M3精度更高（上界 448），E5M2 动态范围更宽（上界 57344）。位宽与 [INT8](term_int8.md) 相同，但对离群值更稳。标准只定义对称路径（实数 scale、没有 zero-point）。函数用法见《[量化数据类型 ops 使用流程指南](usage_dtype_ops.md)》。
+**FP8** 遵循 [OCP OFP8](https://www.opencompute.org/documents/ocp-8-bit-floating-point-specification-ofp8-revision-1-0-2023-12-01-pdf-1)：每个元素独立编码，没有块级共享指数。两种元素格式中，E4M3精度更高（上界 448），E5M2 动态范围更宽（上界 57344）。位宽与 [INT8](term_int8.md) 相同，但对离群值更稳。标准只定义对称路径（实数 scale、没有 zero-point）。函数用法见《[量化数据类型 ops 使用流程指南](usage_dtype_ops.md)》。
 
 ---
 

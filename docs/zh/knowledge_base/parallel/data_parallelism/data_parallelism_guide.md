@@ -42,7 +42,7 @@ flowchart LR
 
 **操作**：
 
-1. 在 Processor 类中重写 `support_distributed()`（基类 [`BaseSessionProcessor`](../../../../../msmodelslim/core/quantization_algorithm/base.py) 默认返回 `False`）：
+1. 在 Processor 类中重写 `support_distributed()`（基类 [`AutoSessionProcessor`](../../../../../msmodelslim/core/quantization_algorithm/base.py) 默认返回 `False`）：
 
    ```python
    def support_distributed(self) -> bool:
@@ -202,7 +202,7 @@ flowchart LR
 
    | `spec.runner` 取值 | 设备列表 | 选择的 runner |
    | --- | --- | --- |
-   | `model_wise` | 任意 | `ModelWiseRunner` |
+   | `model_wise` | 任意 | `PPRunner` |
    | `layer_wise` | 任意 | `LayerWiseRunner` |
    | `dp_layer_wise` | 任意 | `DPLayerWiseRunner` |
    | `auto` | 多卡（> 1） | `DPLayerWiseRunner` |

@@ -62,7 +62,7 @@ import torch
 class MSEModelWiseAnalysisInterface(ABC):
     @abstractmethod
     def extract_hidden_states(self, value: Any) -> torch.Tensor:
-        """从 block 相关数据中提取用于 MSE 比较 / 层间链式传播的主 tensor。"""
+        """从 block 相关数据中提取用于 MSE 比较 / 层间链式传播的主 Tensor。"""
         ...
 ```
 
@@ -83,7 +83,7 @@ from msmodelslim.model.interface_hub import (
 class MyModelAdapter(TransformersModel, ModelInfoInterface, PipelineInterface,
                      MSEModelWiseAnalysisInterface):
     def extract_hidden_states(self, value):
-        # 从 block 输出中提取用于 MSE 比较的主 tensor
+        # 从 block 输出中提取用于 MSE 比较的主 Tensor
         ...
 ```
 
@@ -102,9 +102,9 @@ class MyModelAdapter(TransformersModel, ModelInfoInterface, PipelineInterface,
 - 分析范围：`layer`；
 - `--metrics`：`mse_model_wise`；
 - `--top_k`：先用 `15`；
-- `--quant_modules`：与实际量化计划保持一致，不确定时从 `"*"` 开始。
+- `--quant_modules`：先与实际量化计划保持一致，不确定时从 `"*"` 开始。
 
-**输出**：一组可复现的敏感性分析基线参数，用于生成第一版候选排序。
+**输出**：一组可复现的敏感度分析基线参数，用于生成第一版候选排序。
 
 ### 步骤 3：选择并调整参数
 
@@ -116,7 +116,7 @@ class MyModelAdapter(TransformersModel, ModelInfoInterface, PipelineInterface,
 | --- | --- | --- | --- |
 | 分析范围 `layer` | 逐层制造候选量化路径，再从模型最终输出端与浮点基线计算 MSE。 | 固定 `layer`。 | 更接近端到端影响，但执行/存储成本通常高于只比较 block 输出。 |
 | `--metrics` | 指定本指南对应的分析指标 `mse_model_wise`，决定 score 的定义和排序含义。 | 固定 `mse_model_wise`。 | 高分说明该层量化扰动更容易传播到模型最终输出；与其他指标的数值尺度/排序不同，不应混用阈值。 |
-| `--quant_modules` | 每个候选 Decoder block 内实际被量化的模块范围，须尽量复刻正式量化计划。 | 不确定时 `["*"]`；正式决策时对齐实际量化模块。 | 只有确认某类模块不会量化时才收窄；不同范围下的排名不要直接比较。 |
+| `--quant_modules` | 指定每个 Decoder block 内哪些子模块按分析模板参与量化对比；它应与计划中的 `linear_quant.include` 模块族一致。 | 不确定时从 `["*"]` 开始；正式决策时对齐实际量化模块。 | 只有确认某类模块不会量化时才收窄；不同范围下的排名不要直接比较。 |
 | `--calibration_dataset` | 用于前向收集输出的校准数据，JSON/JSONL 格式（LLM 文本样本文件，推荐 50 条）。 | 与后续正式量化相同或同分布的校准集。 | 排序在不同数据上明显变化时，先检查校准集是否覆盖真实长度与主题。 |
 | `--top_k` | 控制最终展示/导出的高分候选数量，默认 `15`；不改变 score 计算。 | 从 `15` 开始。 | 需要更多回退候选时增大，需要快速人工审查时减小；不要把 `top_k` 当作敏感度阈值。 |
 

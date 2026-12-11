@@ -196,7 +196,7 @@ def enable_kv_cache(self, model: nn.Module, need_kv_cache: bool) -> None:
      save:
        - type: ascendv1_saver
          part_file_size: 4
-     dataset: calib_images              # 校准图像目录或 index.jsonl
+     dataset: calibImages              # 校准图像目录或 index.jsonl
      default_text: "Describe this image in detail."
    ```
 

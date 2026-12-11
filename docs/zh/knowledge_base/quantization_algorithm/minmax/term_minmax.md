@@ -20,7 +20,7 @@ MinMax 是一种以张量观测到的最小值和最大值确定量化区间的�
 
 MinMax 的核心思想是“以极值定范围”：统计张量中的最小值和最大值作为量化边界，据此计算缩放因子与零点，将浮点数值线性映射到目标整数范围（如 INT8 的 $[-128, 127]$ 或 FP8 的表示范围）。
 
-MinMax 的优点是范围内不发生主动裁剪，因此当数据分布接近均匀、尾部不明显或权重较稳定时，它往往是强而简单的基线。
+MinMax 的优点是范围内不发生主动裁剪，因此当数据分布接近均匀、尾部不明显或权重较稳定时，它往往是强大而简单的基线。
 
 ### 2.2 工作机制
 
@@ -91,7 +91,7 @@ $$
 - [线性量化](../linear_quant/term_linear_quant.md)：应用对象，MinMax 是线性量化的基础量化方法。
 - [Histogram](../histogram_activation_quantization/term_histogram_activation_quantization.md)：对比算法，通过直方图截断过滤离群值，精度通常优于 MinMax。
 - [SSZ](../ssz/term_ssz.md)：对比算法，通过迭代搜索优化量化参数，适用于低比特权重量化。
-- [SmoothQuant](../smooth_quant/term_smooth_quant.md)：配套术语，可配合抑制离群值以提升 MinMax 精度。
+- [SmoothQuant](../smooth_quant/term_smooth_quant.md)：配套术语，可配合离群值抑制以提升 MinMax 精度。
 
 ---
 

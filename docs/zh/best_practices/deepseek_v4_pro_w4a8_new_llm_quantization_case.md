@@ -47,7 +47,7 @@
 | 类型 | 名称 | 来源或保存位置 | 格式或约束 | 验收方式 |
 | --- | --- | --- | --- | --- |
 | 输入 | 浮点模型目录 | `${MODEL_PATH}`（用户下载） | 含 `config.json`、`tokenizer.json`、模型权重文件（safetensors，可能为 FP8 权重）；可被 Transformers 4.48.2 加载 | 使用 `transformers.AutoModel.from_pretrained` 加载无报错 |
-| 输入 | 校准数据集 | [混合校准数据集（mix_calib.jsonl）](../../../lab_calib/mix_calib.jsonl) | JSONL 格式，每行含 `inputs_pretokenized` 字段 | 校准集可以在量化流程被正常读取 |
+| 输入 | 校准数据集 | [混合校准数据集（mix_calib.jsonl）](../../../lab_calib/mix_calib.jsonl) | JSONL 格式，每行含 `inputs_pretokenized` 字段 | 校准集可以在量化流程中被正常读取 |
 | 交付件 | 模型适配器代码 | [msmodelslim/model/deepseek_v4/](../../../msmodelslim/model/deepseek_v4/)（适配器 + 加载器） | 适配器需实现量化流水线所需接口（QuaRot、FlexSmoothQuant 等） | 安装 msmodelslim 工具后 entry point 注册生效，`--model_type DeepSeek-V4-Pro` 可命中适配器 |
 | 交付件 | 量化配置文件 | [lab_practice/deepseek_v4/deepseek_v4_pro_w4a8.yaml](../../../lab_practice/deepseek_v4/deepseek_v4_pro_w4a8.yaml) | 含量化策略、qconfig、校准数据集与保存器配置 | `msmodelslim quant --config ${CONFIG_PATH}` 可加载该配置 |
 | 交付件 | 量化权重目录 | `${SAVE_PATH}`（量化流程输出目录） | 含可解析的 `quant_model_description.json`、完整权重文件（safetensors 及必要的分片/index）、`config.json`、tokenizer 等辅助文件 | 量化权重可被 vLLM Ascend `--quantization ascend` 拉起服务化，并完成推理冒烟 |

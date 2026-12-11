@@ -7,7 +7,7 @@
 本指南说明串联顺序、阶段目标与约束。各算法的推荐起步配置与字段调参，请分别查阅《[OASQ 使用指南](../oasq/usage_oasq.md)》、《[TLQ 使用指南](../trainable_linear_quant/usage_trainable_linear_quant.md)》、《[FA3 Quant 使用指南](../fa3_quant/usage_fa3_quant.md)》，不在此重复展开。
 
 - **适用**：需要 OASQ + TLQ 联合恢复低比特精度；任务协议为 `multimodal_sd_modelslim_v1`（或对应多模态生成任务协议）。
-- **不适用**：一次标定已够用、无需 OASQ/TLQ；目标 dtype/scope/method 无对应 TLQ Kernel；适配器无法提供 OASQ 可融合子图且默认探测也不适用；或设备显存/时长无法支撑块级训练。
+- **不适用**：一次标定已够用、无需 OASQ/TLQ；目标 dtype/scope/method 无对应 TLQ 内核；适配器无法提供 OASQ 可融合子图且默认探测也不适用；或设备显存/时长无法支撑块级训练。
 
 > **资源提示**：DAOS 含 OASQ 平滑与 TLQ 块级训练，量化耗时与显存显著高于一次标定算法；显存是否够用通常要在启动量化后才能确认，见相关步骤。
 
@@ -102,7 +102,7 @@ flowchart LR
 2. 精度不达标时，按对应算法使用指南做单变量调整后重新量化，例如：
    - OASQ：作用范围、`enable_subgraph_type`、`max_iters` 等。
    - TLQ：`strategies` 混合位宽、`train_config`（`iters` / `lr` 等）、OP 相关开关。
-   - FA3：qconfig 与 Attention 作用范围（若已启用）。
+   - FA3：`qconfig` 与 Attention 作用范围（若已启用）。
 3. 上游 OASQ 或主目标位宽发生变化后，应重新执行整链，而不是拼接旧结果。
 4. 每次只改一项，并保留相对基线的调整记录。
 

@@ -20,7 +20,7 @@ Diffusion Transformer 量化（[Diffusion Transformer Quantization](./term_diffu
 Diffusion Transformer（DiT）使用 Transformer 结构完全替代传统扩散模型中的 U-Net 骨干，具备以下特征：
 
 - **多步迭代去噪机制**：生成单张图像或连续视频需执行数十步（如 20~50 步）去噪前向传播，每一步输入不同的噪声时间步（Timestep）嵌入。
-- **无自回归与 KV Cache**：DiT 为密集矩阵计算的纯前向网络，不存在自回归文本生成的 KV Cache 显存膨胀问题，推理延迟受限于高算力吞吐（Compute-bound）。
+- **无自回归与 KV Cache**：DiT 为密集矩阵计算的纯前向网络，不存在自回归文本生成的 KV Cache 显存膨胀问题，推理延迟受限于算力（Compute-bound）。
 - **多条件分支与专家混合**：先进 DiT 模型（如 Wan2.2、FLUX）常包含文本编码交叉注意力通道，或针对不同噪声阶段解耦的多专家（如 high-noise / low-noise expert）网络。
 
 ### 2.2 量化核心特点
@@ -44,7 +44,7 @@ Diffusion Transformer（DiT）使用 Transformer 结构完全替代传统扩散�
 ## 4. 关联词条
 
 - [PTQ](../term_ptq.md)：上位概念，Diffusion Transformer 量化属于训练后量化的具体应用。
-- [LLM 量化](../llm/term_large_language_model_quantization.md)：对比算法，自回归语言模型的量化（存在 KV Cache 与离群通道）。
+- [LLM 量化](../llm/term_large_language_model_quantization.md)：对比算法，大语言模型的量化（存在 KV Cache 与离群通道）。
 - [VLM 量化](../vlm/term_vision_transformer_quantization.md)：同类概念，多模态理解模型的量化。
 - [权重转换](../convert/term_weight_conversion.md)：配套术语，量化权重的离线重构与格式转换。
 

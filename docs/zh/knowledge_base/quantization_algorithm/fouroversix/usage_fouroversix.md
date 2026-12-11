@@ -2,11 +2,11 @@
 
 ## 1. 适用范围
 
-本指南面向需要使用 [FourOverSix 自适应块缩放量化算法](./term_fouroversix.md) 的用户。FourOverSix 作为 `linear_quant` 处理器的权重量化方法，通过 per-block 在 Scale-to-6 与 Scale-to-4 间 MSE 择优，提升 mxFP4 权重量化精度。
+本指南面向需要使用 [FourOverSix 自适应块缩放量化算法](./term_fouroversix.md) 的用户。FourOverSix 作为 `linear_quant` 处理器的权重量化方法，通过 per-block 在 Scale-to-6 与 Scale-to-4 间 MSE 择优，提升 MXFP4 权重量化精度。
 
 适用场景：
 
-- 需要在 mxFP4 权重量化场景下逐块比较 Scale-to-4 与 Scale-to-6，按重构 MSE 选择误差更小的方案；
+- 需要在 MXFP4 权重量化场景下逐块比较 Scale-to-4 与 Scale-to-6，按重构 MSE 选择误差更小的方案；
 - 需要在使用 MXFP4 per-block 布局约束的同时，提升低比特权重量化精度。
 
 模型是否在官方预验证列表中请参考《[大模型支持矩阵](../../model/README.md)》；如需快速了解 CLI 基础用法可参阅《[一键量化使用指南](../../../user_guide/usage_one_click_quantization.md)》。
@@ -35,7 +35,7 @@ flowchart LR
 各阶段的关键细节如下：
 
 - **前置条件：模型适配**：量化前需先完成模型适配，适配器实现 `PipelineInterface`（基础流水线接口）等接口，详见《[LLM 模型接入量化流程指南](../../ptq/llm/integration_guide_large_language_model_quantization.md)》。模型适配必须先完成，才能执行量化流程。
-- **确定 MXFP4 per-block 方案**：先锁定部署目标与当前量化器实际注册的 `dtype + scope + symmetric + method` 组合；当前实现只注册 mxFP4 per-block 对称量化。
+- **确定 MXFP4 per-block 方案**：先锁定部署目标与当前量化器实际注册的 `dtype + scope + symmetric + method` 组合；当前实现只注册 MXFP4 per-block 对称量化。
 - **逐块比较 Scale-to-4/6**：算法对每个 MXFP4 block 分别尝试 scale-to-6 与 scale-to-4 两种尺度方案。
 - **选择误差更小尺度**：按重构 MSE 在每个 block 内选择误差更小的方案，是 FourOverSix 相对单一尺度的核心收益来源。
 - **量化权重**：按选定尺度应用最终量化；通过 `ext.axes` 控制 MXFP4 block 的划分轴。

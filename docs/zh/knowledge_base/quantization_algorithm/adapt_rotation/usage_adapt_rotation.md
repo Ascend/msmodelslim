@@ -1,8 +1,8 @@
-# Adapt Rotation 自适应旋转量化算法使用指南
+# Adapt Rotation 自适应旋转优化算法使用指南
 
 ## 1. 适用范围
 
-本指南面向需要使用 [Adapt Rotation 自适应旋转量化算法](./term_adapt_rotation.md) 的用户。Adapt Rotation 作为离群值抑制算法，在 [QuaRot](../quarot/term_quarot.md) 的基础上通过校准数据驱动优化正交旋转矩阵，用于进一步平滑激活离群值，提升低比特量化精度。
+本指南面向需要使用 [Adapt Rotation 自适应旋转优化算法](./term_adapt_rotation.md) 的用户。Adapt Rotation 作为离群值抑制算法，在 [QuaRot](../quarot/term_quarot.md) 的基础上通过校准数据驱动优化正交旋转矩阵，用于进一步平滑激活离群值，提升低比特量化精度。
 
 适用场景：
 

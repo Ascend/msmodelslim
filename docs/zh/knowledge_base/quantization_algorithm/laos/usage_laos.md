@@ -2,7 +2,7 @@
 
 ## 1. 适用范围
 
-本指南面向需要使用 [LAOS 低比特量化方案](./term_laos.md) 的用户。LAOS 是 W4A4 低比特**联合**量化方案（面向大语言模型），通过组合 `adapt_rotation`（旋转优化）与 `autoround_quant`（低比特量化）处理器，用于 Qwen3 稠密系列等 LLM 的超低比特量化。
+本指南面向需要使用 [LAOS 低比特量化方案](./term_laos.md) 的用户。LAOS 是 W4A4 低比特**联合**量化方案（面向大语言模型），通过组合 `adapt_rotation`（自适应旋转优化）与 `autoround_quant`（低比特量化）处理器，用于 Qwen3 稠密系列等 LLM 的超低比特量化。
 
 适用场景：
 

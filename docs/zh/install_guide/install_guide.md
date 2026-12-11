@@ -100,7 +100,7 @@ Successfully installed msmodelslim-{version}
    [100%] Built target compress_excutor
    ```
 
-3. 上一步编译操作会得到build文件夹，给build文件夹相关权限。
+3. 上一步编译操作会得到build文件夹，给build文件夹赋予相关权限。
 
    `chmod -R 550 build`
 

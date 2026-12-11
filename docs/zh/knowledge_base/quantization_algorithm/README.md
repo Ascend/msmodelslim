@@ -38,7 +38,7 @@ msModelSlim 支持多种先进的量化算法，涵盖了从离群值抑制到�
 | **HQQ** | 权重量化 | 半二次分裂迭代优化量化 offset，免校准 | 免校准 W8A16 权重量化，无需校准数据 | [HQQ 词条](hqq/term_hqq.md) | [HQQ 使用指南](hqq/usage_hqq.md) |
 | **SSZ** | 权重量化 | 迭代搜索最优缩放因子和偏移量 | 权重分布不均的精度优化 | [SSZ 词条](ssz/term_ssz.md) | [SSZ 使用指南](ssz/usage_ssz.md) |
 | **LAOS** | 联合方案（LLM） | Adapt Rotation + AutoRound，面向大语言模型 W4A4 等极低比特 | LLM 极致压缩 | [LAOS 词条](laos/term_laos.md) | [LAOS 使用指南](laos/usage_laos.md) |
-| **DAOS** | 联合方案（多模态生成） | OASQ + TLQ；可配合 FA3 做 FA 量化加速推理 | 多模态生成低比特 | [DAOS 词条](daos/term_daos.md) | [DAOS 使用指南](daos/usage_daos.md) |
+| **DAOS** | 联合方案（多模态生成） | OASQ + TLQ（Trainable Linear Quant）；可配合 FA3 做 FA 量化加速推理 | 多模态生成低比特 | [DAOS 词条](daos/term_daos.md) | [DAOS 使用指南](daos/usage_daos.md) |
 | **Float Sparse** | 稀疏化 | 基于 ADMM 算法实现模型浮点稀疏化 | 高压缩率需求 | [Float Sparse 词条](float_sparse/term_float_sparse.md) | [Float Sparse 使用指南](float_sparse/usage_float_sparse.md) |
 | **SVDQuant** | 综合方案 | 离群值迁移 + SVD 低秩残差 + 残差量化 | 扩散模型等低比特量化 | [SVDQuant 词条](svdquant/term_svdquant.md) | [SVDQuant 使用指南](svdquant/usage_svdquant.md) |
 | **MSE_Round** | 权重量化 | 按 block 在 ceil/floor shared exponent 间按 MSE 择优 | MXFP8 权重量化精度优化 | [MSE_Round 词条](mse_round/term_mse_round.md) | [MSE_Round 使用指南](mse_round/usage_mse_round.md) |
@@ -61,11 +61,11 @@ msModelSlim 支持多种先进的量化算法，涵盖了从离群值抑制到�
 
 ## 4. 注意力头分析算法
 
-注意力头分析通过 `msmodelslim analyze` 在算法自建的重复段输入上度量注意力头的跨段行为，输出需保留的 KV 头清单（`head.pt`），交付给 MindIE 推理框架用于长序列 KV Cache 压缩。
+注意力头分析通过 `msmodelslim analyze` 在算法自建的重复段输入上度量注意力头的跨段行为，输出需保留的KV head清单（`head.pt`），交付给 MindIE 推理框架用于长序列 KV Cache 压缩。
 
 | 算法名称 | 分析范围 | 核心思想 | 适用场景 | 词条 | 使用指南 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **RA Compress** | attn_head（注意力头） | 基于重复段结构度量归纳头/回声头的跨段注意力强度，筛选关键 KV head | 长序列 KV Cache 压缩前筛选需保留的 KV head | [RA Compress 词条](ra_compress/term_ra_compress.md) | [RA Compress 使用指南](ra_compress/usage_ra_compress.md) |
+| **RA Compress** | attn_head（注意力头） | 基于重复段结构度量归纳头/回声头的跨段注意力强度，筛选关键KV head| 长序列 KV Cache 压缩前筛选需保留的KV head| [RA Compress 词条](ra_compress/term_ra_compress.md) | [RA Compress 使用指南](ra_compress/usage_ra_compress.md) |
 
 ## 5. 算法选择建议
 

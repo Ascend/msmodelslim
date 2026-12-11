@@ -64,7 +64,7 @@ $$
 - $r_{\min},r_{\max}$：observer 或动态统计得到的实数范围。
 - $q$、$\hat x$：整数表示与其反量化近似。
 
-对不发生 clipping 的值，若舍入到最近格点，则误差 $e=x-\hat x$ 满足近似 $|e|\le S/2$。在“格点内误差近似均匀且与信号独立”的经典高分辨率假设下：
+对不发生 clipping 的值，若舍入到最近格点，则误差 $e=x-\hat x$ 近似满足 $|e|\le S/2$。在“格点内误差近似均匀且与信号独立”的经典高分辨率假设下：
 
 $$
 \mathbb E[e]\approx0,\qquad \mathbb E[e^2]\approx\frac{S^2}{12}.

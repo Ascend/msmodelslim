@@ -37,7 +37,7 @@ $$q = \mathrm{round}(x / s), \qquad \hat{x} = q \cdot s, \qquad s = \frac{\max(|
 ### 2.3 与其他模式的关系
 
 - **与 [FA INT8 动态量化](term_fa_int8_dynamic.md)（同为统一 per-token 动态，数据类型不同）**
-  - 本模式为 FP8（E4M3）浮点格式；INT8 动态为 INT8 整数格式。FP8 浮点动态范围更大、对离群值相对更耐受，但 E4M3 精度尾数仅3bit；两者按部署算子与精度取舍。
+  - 本模式为 FP8（E4M3）浮点格式；INT8 动态为 INT8 整数格式。FP8 浮点动态范围更大、对离群值相对更耐受，但 E4M3 尾数仅3bit；两者按部署算子与精度取舍。
 - **与 [FA Q-FP8 动态 K/V-FP8 静态量化](term_fa_q_fp8_dynamic_kv_fp8.md)（同为 FP8 家族，分支量化方式不同）**
   - 本模式三分支统一 per-token 动态；混合模式将 K/V 改为 per-head 静态，用 K/V 的校准换取更低的在线开销。
 - **与 [W8A8 FP8 动态量化](../linear_layer_quantization/term_w8a8_fp8_dynamic.md)（同类 FP8 per-token 动态思路）**

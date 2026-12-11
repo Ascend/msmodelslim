@@ -145,9 +145,9 @@ class MyQuantFormat(QuantFormatBase):
 
 ### 步骤 4：注册格式绑定与 YAML 联合类型
 
-**目标**：使 YAML spec.save[].type 能按 type 反序列化为新 Config。
+**目标**：使 YAML `spec.save[].type` 能按 `type` 反序列化为新 Config。
 
-**操作**：在 [msmodelslim/core/quantization_format/registry.py](../../../../msmodelslim/core/quantization_format/registry.py) 中 import 新 Config，并加入 QuantFormatConfigUnion：
+**操作**：在 [msmodelslim/core/quantization_format/registry.py](../../../../msmodelslim/core/quantization_format/registry.py) 中 import 新 Config，并加入 `QuantFormatConfigUnion`：
 
 ```python
 from msmodelslim.core.quantization_format.my_format.my_format import MyQuantFormatConfig
@@ -163,7 +163,7 @@ QuantFormatConfigUnion = Annotated[
 ]
 ```
 
-加入后，parse_format_config 与一键量化 spec.save 即可识别 type: "my_format"。
+加入后，`parse_format_config` 与一键量化 `spec.save` 即可识别 type: "my_format"。
 
 **输出**：可被 Pydantic 按 `type` 反序列化的配置绑定。
 
