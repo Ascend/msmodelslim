@@ -113,7 +113,7 @@ class SubgraphRegistry:
         "up-down": "_apply_up_down_smooth",
     }
 
-    SUPPORTED_TYPES = ["norm-linear", "linear-linear", "ov", "up-down"]
+    SUPPORTED_TYPES = ["norm-linear", "linear-linear", "ov", "up-down", "non-fusion"]
 
     @classmethod
     def get_name(cls, subgraph_type: type) -> str:

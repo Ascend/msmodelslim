@@ -1,22 +1,23 @@
+#!/usr/bin/env python
 # -*- coding: UTF-8 -*-
-
 """
 Copyright (c) 2026 Huawei Technologies Co., Ltd.
 msmodelslim is licensed under Mulan PSL v2.
 You can use this software according to the terms and conditions of the Mulan PSL v2.
 You may obtain a copy of Mulan PSL v2 at:
-         http://license.coscl.org.cn/MulanPSL2
+        http://license.coscl.org.cn/MulanPSL2
 THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
 EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
 MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
 See the Mulan PSL v2 for more details.
 
-Unified MiniMax-H3 model adapter.
-
-This module combines the original DiT, TextEncoder, VideoVAE, and AudioVAE
-adapters. ``MiniMaxH3ModelAdapter`` dispatches to the appropriate
-component adapter from ``model_type`` or the component directory name.
 """
+
+# Unified MiniMax-H3 model adapter.
+
+# This module combines the original DiT, TextEncoder, VideoVAE, and AudioVAE
+# adapters. ``MiniMaxH3ModelAdapter`` dispatches to the appropriate
+# component adapter from ``model_type`` or the component directory name.
 
 from __future__ import annotations
 
@@ -107,6 +108,7 @@ class MiniMaxH3CalibrationConfig(BaseModel):
     height: int = Field(default=256, gt=0)
     width: int = Field(default=256, gt=0)
     num_frames: int = Field(default=22, gt=0)
+    num_inference_steps: int = Field(default=20, gt=0)
     max_prompt_chars: int = Field(default=256, gt=0)
     vae_input_mode: Literal["reference", "real_latent"] = Field(default="reference")
     real_latent_path: str | None = Field(default=None)
@@ -146,7 +148,17 @@ class MiniMaxH3ExpertAdapter(
         self.finalizer_called = False
 
     def __getattr__(self, name: str) -> Any:
-        return getattr(self.component_adapter, name)
+        # 反序列化（mp.spawn）期间 component_adapter 可能尚未恢复，直接访问会无限递归。
+        component = self.__dict__.get("component_adapter")
+        if component is None:
+            raise AttributeError(name)
+        return getattr(component, name)
+
+    def __getstate__(self) -> dict:
+        return self.__dict__.copy()
+
+    def __setstate__(self, state: dict) -> None:
+        self.__dict__.update(state)
 
     def quantization_context(self):
         """Reset the shared data-loader cache before each MiniMax-H3 expert.

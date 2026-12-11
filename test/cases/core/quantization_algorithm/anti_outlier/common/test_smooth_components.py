@@ -93,14 +93,14 @@ class TestSubgraphRegistry(unittest.TestCase):
 
     def test_is_supported(self):
         self.assertTrue(SubgraphRegistry.is_supported("ov"))
-        self.assertFalse(SubgraphRegistry.is_supported("non-fusion"))
+        self.assertTrue(SubgraphRegistry.is_supported("non-fusion"))
 
     def test_get_all_supported_types_returns_copy(self):
         first = SubgraphRegistry.get_all_supported_types()
         first.append("mutated")
         self.assertEqual(
             SubgraphRegistry.get_all_supported_types(),
-            ["norm-linear", "linear-linear", "ov", "up-down"],
+            ["norm-linear", "linear-linear", "ov", "up-down", "non-fusion"],
         )
 
 

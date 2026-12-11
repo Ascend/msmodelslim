@@ -80,6 +80,16 @@ spec:
           symmetric: true
           ext:
             enable_search: true
+    - type: fa3_quant
+      include:
+      - transformer_blocks.*.attn
+      exclude:
+      - transformer_blocks.0.attn
+      qconfig:
+        dtype: fp8_e4m3
+        method: minmax
+        scope: per_token
+        symmetric: true
     ref2va:
     - type: linear_quant
       include:
@@ -146,6 +156,16 @@ spec:
           symmetric: true
           ext:
             enable_search: true
+    - type: fa3_quant
+      include:
+      - transformer_blocks.*.attn
+      exclude:
+      - transformer_blocks.0.attn
+      qconfig:
+        dtype: fp8_e4m3
+        method: minmax
+        scope: per_token
+        symmetric: true
     video_vae:
     - type: quarot
       online: false
@@ -167,6 +187,22 @@ spec:
       - decoder.transformer_blocks.3.*
       - decoder.transformer_blocks.4.*
       - decoder.transformer_blocks.5.*
+      - decoder.transformer_blocks.6.*
+      - decoder.transformer_blocks.7.*
+      - decoder.transformer_blocks.8.*
+      - decoder.transformer_blocks.9.*
+      - decoder.transformer_blocks.10.*
+      - decoder.transformer_blocks.25.*
+      - decoder.transformer_blocks.26.*
+      - decoder.transformer_blocks.27.*
+      - decoder.transformer_blocks.28.*
+      - decoder.transformer_blocks.29.*
+      - decoder.transformer_blocks.30.*
+      - decoder.transformer_blocks.31.*
+      - decoder.transformer_blocks.32.*
+      - decoder.transformer_blocks.33.*
+      - decoder.transformer_blocks.34.*
+      - decoder.transformer_blocks.35.*
       qconfig:
         act:
           dtype: mxfp8
@@ -180,11 +216,6 @@ spec:
           symmetric: true
     - type: linear_quant
       include:
-      - decoder.transformer_blocks.6.*
-      - decoder.transformer_blocks.7.*
-      - decoder.transformer_blocks.8.*
-      - decoder.transformer_blocks.9.*
-      - decoder.transformer_blocks.10.*
       - decoder.transformer_blocks.11.*
       - decoder.transformer_blocks.12.*
       - decoder.transformer_blocks.13.*
@@ -199,17 +230,6 @@ spec:
       - decoder.transformer_blocks.22.*
       - decoder.transformer_blocks.23.*
       - decoder.transformer_blocks.24.*
-      - decoder.transformer_blocks.25.*
-      - decoder.transformer_blocks.26.*
-      - decoder.transformer_blocks.27.*
-      - decoder.transformer_blocks.28.*
-      - decoder.transformer_blocks.29.*
-      - decoder.transformer_blocks.30.*
-      - decoder.transformer_blocks.31.*
-      - decoder.transformer_blocks.32.*
-      - decoder.transformer_blocks.33.*
-      - decoder.transformer_blocks.34.*
-      - decoder.transformer_blocks.35.*
       qconfig:
         act:
           dtype: mxfp4

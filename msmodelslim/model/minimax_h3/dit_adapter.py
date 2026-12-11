@@ -70,6 +70,8 @@ from msmodelslim.utils.security import (
     json_safe_load,
 )
 
+from .calibration import _place_calibration_components
+
 if TYPE_CHECKING:
     from .model_adapter import MiniMaxH3CalibrationConfig
 
@@ -179,57 +181,33 @@ def _get_calibration_cache_path(
         calibration.width,
         calibration.num_frames,
         calibration.max_prompt_chars,
+        calibration.num_inference_steps,
     )
     payload = repr((workflow, str(model_path.resolve()), sample, geometry)).encode("utf-8")
     digest = hashlib.sha256(payload).hexdigest()[:16]
     return Path(tempfile.gettempdir()) / f"minimax_h3_{workflow}_calib_{digest}.pth"
 
 
-def _place_calibration_components(pipeline: Any, transformer_name: str, device_ids: list[int]) -> None:
-    from accelerate import dispatch_model, infer_auto_device_map
-    from accelerate.utils import get_balanced_memory
-
-    primary_device = torch.device("npu", device_ids[0])
-    no_split_classes = list(
-        {
-            type(module).__name__
-            for module in pipeline.text_encoder.modules()
-            if "DecoderLayer" in type(module).__name__ or "VisionBlock" in type(module).__name__
-        }
-    )
-    max_memory = get_balanced_memory(
-        pipeline.text_encoder,
-        max_memory={device_id: "70GiB" for device_id in device_ids},
-        no_split_module_classes=no_split_classes,
-        dtype=torch.bfloat16,
-    )
-    device_map = infer_auto_device_map(
-        pipeline.text_encoder,
-        max_memory=max_memory,
-        no_split_module_classes=no_split_classes,
-        dtype=torch.bfloat16,
-    )
-    for module_name, device_index in device_map.items():
-        if device_index in ("cpu", "disk"):
-            continue
-        pipeline.text_encoder.get_submodule(module_name).to(torch.device("npu", int(device_index)))
-    dispatch_model(
-        pipeline.text_encoder,
-        device_map=device_map,
-        main_device=primary_device,
-    )
-
-    for component_name in ("vae", "audio_vae"):
-        component = getattr(pipeline, component_name, None)
-        if isinstance(component, nn.Module):
-            component.to(primary_device, torch.bfloat16)
-
-    transformer = getattr(pipeline, transformer_name)
-    transformer.to("cpu")
-
-
 def _relax_calibration_duration_limit(pipeline: Any) -> None:
     type(pipeline).min_duration = property(lambda _self: 0.0)
+
+
+class _LazyDiTCalibrationDataset:
+    """Iterate official media samples only after forward calibration needs them."""
+
+    def __init__(
+        self,
+        capture: Callable[[list[dict[str, Any]]], list[Any]],
+        samples: list[dict[str, Any]],
+    ):
+        self.capture = capture
+        self.samples = samples
+
+    def __len__(self):
+        return len(self.samples)
+
+    def __iter__(self):
+        yield from self.capture(self.samples)
 
 
 # pylint: disable=too-many-ancestors
@@ -284,10 +262,11 @@ class MiniMaxH3DiTModelAdapter(
 
         _ascendv1_native_postprocess(self, save_directory)
 
-    def handle_dataset(self, dataset: Any, device: DeviceType = DeviceType.NPU) -> list[Any]:
-        """Capture the official DiT inputs from the local modular pipeline."""
+    def _capture_calibration_inputs(self, dataset: Any) -> list[Any]:
+        """Capture DiT inputs from the official modular pipeline."""
         samples = _parse_calibration_samples(dataset)
-        sample = samples[1] if "ref2va" in _normalize_model_type(self.model_type) and len(samples) > 1 else samples[0]
+        is_ref2va = "ref2va" in _normalize_model_type(self.model_type)
+        sample = samples[1] if is_ref2va and len(samples) > 1 else samples[0]
         workflow = "ref2va" if "ref2va" in _normalize_model_type(self.model_type) else "fl2va"
         cache_path = _get_calibration_cache_path(
             workflow,
@@ -303,7 +282,9 @@ class MiniMaxH3DiTModelAdapter(
             from ascend_utils.common.security.pytorch import safe_torch_load
 
             cached_inputs = safe_torch_load(str(cache_path), map_location="cpu")
-            return [_move_calibration_data(cached_inputs, torch.device("npu", torch.npu.current_device()))]
+            return [
+                _move_calibration_data(item, torch.device("npu", torch.npu.current_device())) for item in cached_inputs
+            ]
 
         real_latent_path = Path(self.real_latent_path) if self.real_latent_path else None
         need_real_latent = real_latent_path is not None and not real_latent_path.is_file()
@@ -313,7 +294,9 @@ class MiniMaxH3DiTModelAdapter(
             cached_inputs = safe_torch_load(str(cache_path), map_location="cpu")
             if distributed:
                 torch.distributed.barrier()
-            return [_move_calibration_data(cached_inputs, torch.device("npu", torch.npu.current_device()))]
+            return [
+                _move_calibration_data(item, torch.device("npu", torch.npu.current_device())) for item in cached_inputs
+            ]
 
         try:
             from diffusers import MiniMaxH3ModularPipeline
@@ -329,7 +312,11 @@ class MiniMaxH3DiTModelAdapter(
             ) from error
 
         root_path = Path(self.model_path).parent
-        pipeline = MiniMaxH3ModularPipeline.from_pretrained(str(root_path), workflow=workflow, local_files_only=True)
+        pipeline = MiniMaxH3ModularPipeline.from_pretrained(
+            str(root_path),
+            workflow=workflow,
+            local_files_only=True,
+        )
         pipeline.load_components(
             pretrained_model_name_or_path=str(root_path),
             dtype=torch.bfloat16,
@@ -337,19 +324,27 @@ class MiniMaxH3DiTModelAdapter(
         )
         transformer_name = "transformer_ref" if workflow == "ref2va" else "transformer"
         if torch.npu.is_available():
-            device_ids = [torch.npu.current_device()]
+            from msmodelslim.model.minimax_h3.model_adapter import _device_indices_from_cli
+
+            device_ids = _device_indices_from_cli()
             _place_calibration_components(pipeline, transformer_name, device_ids)
 
         transformer = getattr(pipeline, transformer_name)
-        captured_inputs = {}
+        captured_inputs: list[dict[str, Any]] = []
         real_latents: list[torch.Tensor] = []
-        inputs_captured = TransformersForwardBreak("DiT calibration inputs captured")
+
+        def _snapshot(value: Any) -> Any:
+            """深度克隆校准输入到 CPU，避免后续去噪步复用/原地修改污染已捕获样本。"""
+            if torch.is_tensor(value):
+                return value.detach().cpu().clone()
+            if isinstance(value, dict):
+                return {key: _snapshot(item) for key, item in value.items()}
+            if isinstance(value, (list, tuple)):
+                return type(value)(_snapshot(item) for item in value)
+            return value
 
         def capture_transformer_input(_module, _hook_args, hook_kwargs):
-            if not captured_inputs:
-                captured_inputs.update(hook_kwargs)
-                if captured_inputs and not need_real_latent:
-                    raise inputs_captured
+            captured_inputs.append(_snapshot(hook_kwargs))
 
         def capture_vae_latent(_module, hook_args, hook_kwargs):
             latent = next((item for item in hook_args if torch.is_tensor(item)), None)
@@ -375,7 +370,6 @@ class MiniMaxH3DiTModelAdapter(
         geometry_kwargs = {}
         if height and width:
             geometry_kwargs.update(height=height, width=width)
-        calibration_steps = 2  # Two scheduler time points are needed for one denoising step.
         try:
             if workflow == "ref2va":
                 references = [
@@ -386,7 +380,7 @@ class MiniMaxH3DiTModelAdapter(
                     prompt=prompt,
                     references=references,
                     num_frames=num_frames,
-                    num_inference_steps=calibration_steps,
+                    num_inference_steps=self.calibration_config.num_inference_steps,
                     generator=generator,
                     **geometry_kwargs,
                 )
@@ -395,17 +389,13 @@ class MiniMaxH3DiTModelAdapter(
                     prompt=prompt,
                     image=load_image(sample["image"]),
                     num_frames=num_frames,
-                    num_inference_steps=calibration_steps,
+                    num_inference_steps=self.calibration_config.num_inference_steps,
                     generator=generator,
                     **geometry_kwargs,
                 )
-        except TransformersForwardBreak as error:
-            if error is not inputs_captured:
-                raise
         finally:
             for hook in hooks:
                 hook.remove()
-            inputs_captured.__traceback__ = None
             del pipeline
             gc.collect()
             if torch.npu.is_available():
@@ -416,8 +406,13 @@ class MiniMaxH3DiTModelAdapter(
                 "Failed to capture MiniMax-H3 DiT inputs from the modular pipeline.",
                 action="Please check the official calibration media and pipeline components.",
             )
-        captured_inputs.pop("return_dict", None)
-        captured_inputs = _move_calibration_data(captured_inputs, torch.device("cpu"))
+        get_logger().info(
+            "Captured MiniMax-H3 %s DiT calibration inputs: %d denoising call(s)",
+            workflow,
+            len(captured_inputs),
+        )
+        for sample_inputs in captured_inputs:
+            sample_inputs.pop("return_dict", None)
         torch.save(captured_inputs, cache_path)
         if need_real_latent:
             if not real_latents:
@@ -443,7 +438,18 @@ class MiniMaxH3DiTModelAdapter(
             get_logger().info("Saved MiniMax-H3 VAE real latent to %s", real_latent_path)
         if distributed:
             torch.distributed.barrier()
-        return [_move_calibration_data(captured_inputs, torch.device("npu", torch.npu.current_device()))]
+        return [
+            _move_calibration_data(sample_inputs, torch.device("npu", torch.npu.current_device()))
+            for sample_inputs in captured_inputs
+        ]
+
+    def handle_dataset(self, dataset: Any, device: DeviceType = DeviceType.NPU) -> Any:
+        """Return a lazy dataset; capture only when forward calibration iterates it."""
+        _ = device
+        return _LazyDiTCalibrationDataset(
+            self._capture_calibration_inputs,
+            _parse_calibration_samples(dataset),
+        )
 
     def _get_transformer_geometry(self) -> tuple[int, int, int, int]:
         """从 config.json 读取 DiT 几何：hidden_size / head_dim / heads / num_layers。"""

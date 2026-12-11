@@ -1,25 +1,24 @@
+#!/usr/bin/env python
 # -*- coding: UTF-8 -*-
-
 """
 Copyright (c) 2026 Huawei Technologies Co., Ltd.
 msmodelslim is licensed under Mulan PSL v2.
 You can use this software according to the terms and conditions of the Mulan PSL v2.
 You may obtain a copy of Mulan PSL v2 at:
-         http://license.coscl.org.cn/MulanPSL2
+        http://license.coscl.org.cn/MulanPSL2
 THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
 EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
 MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
 See the Mulan PSL v2 for more details.
 
-Native MiniMax-H3 weight mapping utilities.
 """
 
+# Native MiniMax-H3 weight mapping utilities.
+
 import json
-import math
 import os
 import re
 import shutil
-from collections import defaultdict
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -27,10 +26,69 @@ import torch
 from safetensors import safe_open
 from safetensors.torch import save_file
 
+# 权重映射原语已拆分到 native_mapper_ops；此处转出以保持既有导入路径可用。
+from .native_mapper_ops import (
+    BLOCK_SIZE,
+    DIT_HEAD_DIM,
+    DIT_NUM_HEADS,
+    VAE_HEAD_DIM,
+    VAE_NUM_HEADS,
+    dequant,
+    dequant_mxfp4,
+    dequant_mxfp8,
+    fc1_native,
+    interleave_qkv,
+    interleave_qkv_hd,
+    load_quant_component,
+    log,
+    map_dit,
+    map_video_vae,
+    pack_int4_rows,
+    strip_model,
+    unpack_int4_rows,
+)
+
+__all__ = [
+    "BEST_PRACTICE_YAML",
+    "BLOCK_SIZE",
+    "COMPONENTS",
+    "COMPONENT_DESTINATIONS",
+    "DIT_HEAD_DIM",
+    "DIT_NUM_HEADS",
+    "LEGACY_BEST_PRACTICE_YAML",
+    "NATIVE_DIRS",
+    "NATIVE_SUBDIR",
+    "QUANT_DIRS",
+    "SHARD_SIZE",
+    "VAE_HEAD_DIM",
+    "VAE_NUM_HEADS",
+    "MiniMaxH3NativeWeightMapper",
+    "backfill_native_only",
+    "build_native_replacement_tree",
+    "convert_component",
+    "dequant",
+    "dequant_mxfp4",
+    "dequant_mxfp8",
+    "fc1_native",
+    "interleave_qkv",
+    "interleave_qkv_hd",
+    "load_quant_component",
+    "log",
+    "map_dit",
+    "map_video_vae",
+    "native_keys",
+    "native_paths",
+    "pack_int4_rows",
+    "preserve_vae_remote_runtime",
+    "safe_open_read_all",
+    "strip_model",
+    "unpack_int4_rows",
+    "verify_keys",
+    "write_component",
+    "write_quant_metadata",
+]
+
 # ---------------- Native weight mapping ----------------
-BLOCK_SIZE = 32
-DIT_HEAD_DIM = 128
-DIT_NUM_HEADS = 56
 SHARD_SIZE = 4 * 1024**3  # ~4 GiB per output shard
 # 组件: map 名 -> (输出/native 目录名, native index 文件, 是否单文件)
 COMPONENTS = {
@@ -158,369 +216,14 @@ COMPONENT_DESTINATIONS = {
 }
 
 
-def log(msg: str) -> None:
-    print(msg, flush=True)
-
-
-# ----------------------------------------------------------------------------- dequant (float 模式)
-def dequant_mxfp8(weight: torch.Tensor, scale: torch.Tensor) -> torch.Tensor:
-    """MXFP8 per-block dequant: weight=(o,i) fp8, scale=(o,ceil(i/32)) 共享指数。
-    输入维可能不被 32 整除(如 4304)；msmodelslim 对最后一块补零，这里补到 nb*32 再裁回。
-    """
-    out_dim, in_dim = weight.shape
-    num_blocks = scale.shape[1]
-    padded = num_blocks * 32
-    wp = weight
-    if padded > in_dim:
-        wp = torch.nn.functional.pad(weight, (0, padded - in_dim))
-    exp = scale.to(torch.float32) - 127.0
-    reshaped = wp.to(torch.float32).view(out_dim, num_blocks, 32)
-    out = (reshaped * (2.0 ** exp.unsqueeze(-1))).view(out_dim, padded)
-    return out[:, :in_dim].contiguous() if padded > in_dim else out
-
-
-def dequant_mxfp4(weight: torch.Tensor, scale: torch.Tensor) -> torch.Tensor:
-    """MXFP4 per-block dequant(ceil_x): weight=uint8[o, i//2] 打包 2 个 E2M1 nibble，
-    scale=uint8[o, i//32]。低 nibble=偶索引，高 nibble=奇索引。
-    """
-    out_dim, in2 = weight.shape
-    w = weight.to(torch.int64)
-    low = w & 0x0F
-    high = (w >> 4) & 0x0F
-    in_dim = in2 * 2
-    nb = scale.shape[1]
-    block = in_dim // nb
-    e2m1 = torch.tensor([0.0, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0], dtype=torch.float32, device=weight.device)
-    mag = torch.empty((out_dim, in_dim), dtype=torch.float32, device=weight.device)
-    mag[:, 0::2] = e2m1[low & 0x7]
-    mag[:, 1::2] = e2m1[high & 0x7]
-    sign = torch.empty((out_dim, in_dim), dtype=torch.float32, device=weight.device)
-    sign[:, 0::2] = ((low >> 3) & 1).to(torch.float32)
-    sign[:, 1::2] = ((high >> 3) & 1).to(torch.float32)
-    val = mag * (1 - 2 * sign)
-    exp = scale.to(torch.float32) - 127.0
-    return (val.view(out_dim, nb, block) * (2.0 ** exp.unsqueeze(-1))).view(out_dim, in_dim)
-
-
-def dequant(weight: torch.Tensor, scale: torch.Tensor) -> torch.Tensor:
-    if scale is None:
-        return weight
-    nb = scale.shape[-1]
-    if weight.ndim == 2 and math.ceil(weight.shape[1] / 32) == nb:
-        return dequant_mxfp8(weight, scale)
-    if weight.ndim == 2 and math.ceil((weight.shape[1] * 2) / 32) == nb:
-        return dequant_mxfp4(weight, scale)
-    raise ValueError(f"cannot infer quant format for weight {tuple(weight.shape)} scale {tuple(scale.shape)}")
-
-
-# ----------------------------------------------------------------------------- 加载（保留量化 / 反量化）
-def load_quant_component(quant_dir: Path, dequant_mode: bool, name: str) -> dict:
-    index = json.loads((quant_dir / "quant_model_weights.safetensors.index.json").read_text())["weight_map"]
-    groups = defaultdict(list)
-    for key, shard in index.items():
-        groups[shard].append(key)
-    raw: dict = {}
-    for shard in sorted(groups):
-        with safe_open(quant_dir / shard, framework="pt") as f:
-            for key in groups[shard]:
-                raw[key] = f.get_tensor(key)
-    if not dequant_mode:
-        log(f"  [{name}] loaded {len(raw)} tensors from {len(groups)} shards (quantized, kept as-is)")
-        return raw
-    # float 模式: 分离 *_scale, 反量化 weight, 丢弃 scale 键
-    scale_map = {k[:-6]: t for k, t in raw.items() if k.endswith("_scale")}
-    out = {}
-    for key, t in raw.items():
-        if key.endswith("_scale"):
-            continue
-        out[key] = dequant(t, scale_map.get(key)).detach().float().cpu().contiguous()
-    log(f"  [{name}] loaded {len(out)} tensors (dequantized to float, {len(scale_map)} scales dropped)")
-    return out
-
-
-# ----------------------------------------------------------------------------- DiT 映射（weight+scale 同变换）
-def interleave_qkv(cat: torch.Tensor) -> torch.Tensor:
-    """DiT qkv 交错：cat=[all_q; all_k; all_v] -> native [q_h,k_h,v_h]（行置换）。"""
-    return interleave_qkv_hd(cat, DIT_HEAD_DIM, DIT_NUM_HEADS)
-
-
-def interleave_qkv_hd(cat: torch.Tensor, hd: int, nh: int) -> torch.Tensor:
-    """通用 qkv 交错：cat=[all_q; all_k; all_v] -> native [q_h,k_h,v_h]（行置换）。
-    hd 为单头维度，nh 为头数。video_vae 用 (64, 32)，DiT 用 (128, 56)。
-    """
-    out = torch.empty_like(cat)
-    for h in range(nh):
-        base = h * 3 * hd
-        for t, src_b in enumerate((0, 1, 2)):
-            lo_n = base + t * hd
-            lo_c = (src_b * nh + h) * hd
-            out[lo_n : lo_n + hd] = cat[lo_c : lo_c + hd]
-    return out
-
-
-def fc1_native(proj: torch.Tensor) -> torch.Tensor:
-    """diffusers ff.net.0.proj = [up; gate] -> native mlp.fc1 = [gate; up]。"""
-    h = proj.shape[0] // 2
-    return torch.cat([proj[h:], proj[:h]], dim=0)
-
-
-def _put(out: dict, prov: dict, nk: str, weight: torch.Tensor, scale, src: str) -> None:
-    out[nk] = weight
-    prov[nk] = src
-    if scale is not None:
-        out[nk + "_scale"] = scale
-        prov[nk + "_scale"] = src + "_scale"
-
-
-def _ren(out: dict, prov: dict, weights: dict, qk: str, nk: str) -> None:
-    w = weights.get(qk)
-    if w is None:
-        return
-    _put(out, prov, nk, w, weights.get(qk + "_scale"), qk)
-
-
-def _fuse_qkv(out: dict, prov: dict, weights: dict, p: str, np: str) -> None:
-    qk, kk, vk = f"{p}.attn.to_q.weight", f"{p}.attn.to_k.weight", f"{p}.attn.to_v.weight"
-    cat = torch.cat([weights[qk], weights[kk], weights[vk]], dim=0)
-    scale = None
-    if weights.get(qk + "_scale") is not None:
-        scale = interleave_qkv(
-            torch.cat([weights[qk + "_scale"], weights[kk + "_scale"], weights[vk + "_scale"]], dim=0)
-        )
-    _put(out, prov, f"{np}.attn.qkv_proj.weight", interleave_qkv(cat), scale, qk)
-
-
-def _fuse_fc1(out: dict, prov: dict, weights: dict, p: str, np: str) -> None:
-    w = weights[f"{p}.ff.net.0.proj.weight"]
-    s = weights.get(f"{p}.ff.net.0.proj.weight_scale")
-    _put(
-        out,
-        prov,
-        f"{np}.mlp.fc1.weight",
-        fc1_native(w),
-        fc1_native(s) if s is not None else None,
-        f"{p}.ff.net.0.proj.weight",
-    )
-
-
-def map_dit(weights: dict) -> tuple[dict, dict]:
-    out: dict = {}
-    prov: dict = {}
-    renames = {
-        "proj_in.weight": "video_patch_proj.weight",
-        "proj_in.bias": "video_patch_proj.bias",
-        "audio_proj_in.weight": "audio_patch_proj.weight",
-        "audio_proj_in.bias": "audio_patch_proj.bias",
-        "context_embedder.weight": "condition_proj.weight",
-        "context_embedder.bias": "condition_proj.bias",
-        "time_embedder.linear_1.weight": "time_embedder.proj_in.weight",
-        "time_embedder.linear_1.bias": "time_embedder.proj_in.bias",
-        "time_embedder.linear_2.weight": "time_embedder.proj_out.weight",
-        "time_embedder.linear_2.bias": "time_embedder.proj_out.bias",
-        "norm_out.linear.weight": "final_layer.adaln_proj.linear.weight",
-        "norm_out.linear.bias": "final_layer.adaln_proj.linear.bias",
-        "norm_out.norm.weight": "final_layer.norm.weight",
-        "proj_out.weight": "final_layer.video_out.weight",
-        "proj_out.bias": "final_layer.video_out.bias",
-        "audio_proj_out.weight": "final_layer.audio_out.weight",
-        "audio_proj_out.bias": "final_layer.audio_out.bias",
-        "token_refiner.final_norm.weight": "token_refiner.final_norm.weight",  # nosec B105
-    }
-    for source_name, target_name in renames.items():
-        _ren(out, prov, weights, source_name, target_name)
-
-    refiner_idxs = sorted({int(k.split(".")[2]) for k in weights if k.startswith("token_refiner.refiner_blocks.")})
-    for m in refiner_idxs:
-        p, np = f"token_refiner.refiner_blocks.{m}", f"token_refiner.blocks.{m}"
-        for a, b in (
-            ("norm1.weight", "norm1.weight"),
-            ("norm2.weight", "norm2.weight"),
-            ("attn.norm_q.weight", "attn.q_norm.weight"),
-            ("attn.norm_k.weight", "attn.k_norm.weight"),
-        ):
-            _ren(out, prov, weights, f"{p}.{a}", f"{np}.{b}")
-        _ren(out, prov, weights, f"{p}.attn.to_out.0.weight", f"{np}.attn.out_proj.weight")
-        _ren(out, prov, weights, f"{p}.ff.net.2.weight", f"{np}.mlp.fc2.weight")
-        _fuse_qkv(out, prov, weights, p, np)
-        _fuse_fc1(out, prov, weights, p, np)
-
-    block_idxs = sorted({int(k.split(".")[1]) for k in weights if k.startswith("transformer_blocks.")})
-    for n in block_idxs:
-        p, np = f"transformer_blocks.{n}", f"blocks.{n}"
-        for a, b in (
-            ("norm1.weight", "norm1.weight"),
-            ("norm2.weight", "norm2.weight"),
-            ("adaln_proj.linear.weight", "adaln_proj.linear.weight"),
-            ("adaln_proj.linear.bias", "adaln_proj.linear.bias"),
-            ("attn.norm_q.weight", "attn.q_norm.weight"),
-            ("attn.norm_k.weight", "attn.k_norm.weight"),
-        ):
-            _ren(out, prov, weights, f"{p}.{a}", f"{np}.{b}")
-        _ren(out, prov, weights, f"{p}.attn.to_out.0.weight", f"{np}.attn.out_proj.weight")
-        _ren(out, prov, weights, f"{p}.ff.net.2.weight", f"{np}.mlp.fc2.weight")
-        _fuse_qkv(out, prov, weights, p, np)
-        _fuse_fc1(out, prov, weights, p, np)
-    return out, prov
-
-
-# ----------------------------------------------------------------------------- 前缀剥离（audio_vae）
-def strip_model(weights: dict, audio: bool = False) -> tuple[dict, dict]:
-    out = {}
-    prov = {}
-    for k, t in weights.items():
-        # 量化检查点可能带 "model." 前缀，也可能直接是运行时键名（如 decoder.*）。
-        # 有前缀就剥掉，没有则原样保留（不再 assert，避免 decoder.register_tokens 这类键报错）。
-        rest = k.removeprefix("model.")
-        if audio and ".parametrizations.weight.original" in rest:
-            head, idx = rest.rsplit(".parametrizations.weight.original", 1)
-            nk = f"{head}.weight_{'g' if idx == '0' else 'v'}"
-            out[nk] = t
-            prov[nk] = k
-        else:
-            out[rest] = t
-            prov[rest] = k
-    return out, prov
-
-
-# ------------------------------------------------------------- video_vae: diffusers -> native
-VAE_HEAD_DIM = 64
-VAE_NUM_HEADS = 32
-
-
-def _vae_ren(out: dict, prov: dict, weights: dict, qk: str, nk: str) -> None:
-    """把 qk（含可选的 *_scale）搬到 nk。qk 不存在则跳过。"""
-    w = weights.get(qk)
-    if w is None:
-        return
-    out[nk] = w
-    prov[nk] = qk
-    s = weights.get(qk + "_scale")
-    if s is not None:
-        out[nk + "_scale"] = s
-        prov[nk + "_scale"] = qk + "_scale"
-
-
-def map_video_vae(weights: dict) -> tuple[dict, dict]:
-    """MiniMax-H3 VideoVAE：msmodelslim 量化 diffusers 键名 -> native FL2VA 键名。
-    规则（均已对照 native 权重实测）：
-      * encoder.down_blocks.<b>.resnets.<r>.<leaf>  -> encoder.down.<b>.block.<r>.<leaf>
-        （conv_shortcut -> nin_shortcut）
-      * encoder.down_blocks.<b>.downsamplers.0.conv -> encoder.down.<b>.downsample.conv
-      * decoder.transformer_blocks.<i>.attn.to_q/to_k/to_v -> to_qkv（行交错 [q_h,k_h,v_h]，weight/bias/scale 同变换）
-      * decoder.transformer_blocks.<i>.attn.to_out.0        -> attn.to_out
-      * decoder.transformer_blocks.<i>.ff.net.0.proj        -> ff.w1（[up;gate] 半交换 -> [gate;up]，weight/bias/scale 同变换）
-      * decoder.transformer_blocks.<i>.ff.net.2             -> ff.w2
-      * decoder.proj_in                                     -> decoder.x_embedder
-      * 其余键（conv_in/conv_out/norm_out/proj_out/register_tokens/norm1/2/scale1/2...）1:1 透传
-    """
-    out = {}
-    prov = {}
-    for k, t in weights.items():
-        if k.endswith("_scale"):
-            continue
-        m = re.match(r"encoder\.down_blocks\.(\d+)\.resnets\.(\d+)\.(.+)", k)
-        if m:
-            b, r, leaf = m.groups()
-            nk = f"encoder.down.{b}.block.{r}.{leaf.replace('conv_shortcut', 'nin_shortcut')}"
-            out[nk] = t
-            prov[nk] = k
-            s = weights.get(k + "_scale")
-            if s is not None:
-                out[nk + "_scale"] = s
-                prov[nk + "_scale"] = k + "_scale"
-            continue
-        m = re.match(r"encoder\.down_blocks\.(\d+)\.downsamplers\.(\d+)\.conv\.(.+)", k)
-        if m:
-            b, _d, leaf = m.groups()
-            nk = f"encoder.down.{b}.downsample.conv.{leaf}"
-            out[nk] = t
-            prov[nk] = k
-            s = weights.get(k + "_scale")
-            if s is not None:
-                out[nk + "_scale"] = s
-                prov[nk + "_scale"] = k + "_scale"
-            continue
-        m = re.match(r"decoder\.transformer_blocks\.(\d+)\.(.+)", k)
-        if m:
-            i, rest = m.groups()
-            p = f"decoder.transformer_blocks.{i}"
-            if rest in ("norm1.weight", "norm2.weight", "scale1", "scale2"):
-                out[k] = t
-                prov[k] = k
-                continue
-            if rest == "attn.to_out.0.weight":
-                _vae_ren(out, prov, weights, f"{p}.attn.to_out.0.weight", f"{p}.attn.to_out.weight")
-                continue
-            if rest == "attn.to_out.0.bias":
-                _vae_ren(out, prov, weights, f"{p}.attn.to_out.0.bias", f"{p}.attn.to_out.bias")
-                continue
-            if rest == "ff.net.2.weight":
-                _vae_ren(out, prov, weights, f"{p}.ff.net.2.weight", f"{p}.ff.w2.weight")
-                continue
-            if rest == "ff.net.2.bias":
-                _vae_ren(out, prov, weights, f"{p}.ff.net.2.bias", f"{p}.ff.w2.bias")
-                continue
-            if rest == "ff.net.0.proj.weight":
-                s = weights.get(k + "_scale")
-                out[f"{p}.ff.w1.weight"] = fc1_native(t)
-                prov[f"{p}.ff.w1.weight"] = k
-                if s is not None:
-                    out[f"{p}.ff.w1.weight_scale"] = fc1_native(s)
-                    prov[f"{p}.ff.w1.weight_scale"] = k + "_scale"
-                continue
-            if rest == "ff.net.0.proj.bias":
-                out[f"{p}.ff.w1.bias"] = fc1_native(t)
-                prov[f"{p}.ff.w1.bias"] = k
-                continue
-            if rest in (
-                "attn.to_q.weight",
-                "attn.to_k.weight",
-                "attn.to_v.weight",
-                "attn.to_q.bias",
-                "attn.to_k.bias",
-                "attn.to_v.bias",
-            ):
-                continue  # 由 qkv 融合统一处理
-            raise ValueError(f"video_vae 未处理的 transformer block 键: {k}")
-        # 其余 1:1 透传（proj_in 由下方 rename 到 x_embedder，这里跳过）
-        if k.startswith("decoder.proj_in."):
-            continue
-        out[k] = t
-        prov[k] = k
-        s = weights.get(k + "_scale")
-        if s is not None:
-            out[k + "_scale"] = s
-            prov[k + "_scale"] = k + "_scale"
-
-    # proj_in -> x_embedder（weight/bias 1:1）
-    for leaf in ("weight", "bias"):
-        _vae_ren(out, prov, weights, f"decoder.proj_in.{leaf}", f"decoder.x_embedder.{leaf}")
-
-    # qkv 融合：to_q/to_k/to_v -> to_qkv（逐 block，行交错）
-    for i in sorted({int(k.split(".")[2]) for k in weights if k.startswith("decoder.transformer_blocks.")}):
-        p = f"decoder.transformer_blocks.{i}"
-        qk, kk, vk = f"{p}.attn.to_q.weight", f"{p}.attn.to_k.weight", f"{p}.attn.to_v.weight"
-        if weights.get(qk) is None:
-            continue
-        cat = torch.cat([weights[qk], weights[kk], weights[vk]], dim=0)
-        out[f"{p}.attn.to_qkv.weight"] = interleave_qkv_hd(cat, VAE_HEAD_DIM, VAE_NUM_HEADS)
-        prov[f"{p}.attn.to_qkv.weight"] = qk
-        s = weights.get(qk + "_scale")
-        if s is not None:
-            scat = torch.cat([weights[qk + "_scale"], weights[kk + "_scale"], weights[vk + "_scale"]], dim=0)
-            out[f"{p}.attn.to_qkv.weight_scale"] = interleave_qkv_hd(scat, VAE_HEAD_DIM, VAE_NUM_HEADS)
-            prov[f"{p}.attn.to_qkv.weight_scale"] = qk + "_scale"
-        bcat = torch.cat(
-            [weights[f"{p}.attn.to_q.bias"], weights[f"{p}.attn.to_k.bias"], weights[f"{p}.attn.to_v.bias"]], dim=0
-        )
-        out[f"{p}.attn.to_qkv.bias"] = interleave_qkv_hd(bcat, VAE_HEAD_DIM, VAE_NUM_HEADS)
-        prov[f"{p}.attn.to_qkv.bias"] = f"{p}.attn.to_q.bias"
-    return out, prov
-
-
 # ----------------------------------------------------------------------------- 写 shard
-def write_component(out_dir: Path, tensors: dict, prefix_shard="model") -> str:
+def write_component(out_dir: Path, tensors: dict, prefix_shard="model", shard_size: int | None = SHARD_SIZE) -> str:
+    """写分片；shard_size=None 表示单文件组件不拆分（video_vae/audio_vae native 为单 model.safetensors）。"""
     out_dir.mkdir(parents=True, exist_ok=True)
+    # 清理上次运行残留的同前缀分片/索引，避免旧文件干扰
+    for stale in out_dir.glob(f"{prefix_shard}-*.safetensors"):
+        stale.unlink(missing_ok=True)
+    (out_dir / f"{prefix_shard}.safetensors.index.json").unlink(missing_ok=True)
     keys = sorted(tensors)
     weight_map = {}
     shards = []
@@ -531,7 +234,7 @@ def write_component(out_dir: Path, tensors: dict, prefix_shard="model") -> str:
         t = tensors[key]
         acc_bytes += t.numel() * t.element_size()
         acc[key] = t
-        if acc_bytes >= SHARD_SIZE:
+        if shard_size is not None and acc_bytes >= shard_size:
             idx += 1
             shard = f"{prefix_shard}-{idx:05d}-of-XXXXXX.safetensors"
             shards.append(shard)
@@ -569,6 +272,55 @@ def safe_open_read_all(path: Path) -> dict:
         return {k: f.get_tensor(k) for k in f.keys()}
 
 
+def _map_quant_description_key(name: str, key: str, source_to_native: dict[str, str]) -> str:
+    """Map quant metadata keys without discarding non-weight entries such as FA3."""
+    if key in source_to_native:
+        return source_to_native[key]
+    if key.endswith("_scale") and key[:-6] in source_to_native:
+        return source_to_native[key[:-6]] + "_scale"
+
+    if key.startswith("fa_layer_states/"):
+        layer_key = key.removeprefix("fa_layer_states/")
+        return f"fa_layer_states/{_map_quant_description_key(name, layer_key, source_to_native)}"
+
+    if name in {"fl2va", "ref2va"}:
+        mapped_key = re.sub(
+            r"^token_refiner\.refiner_blocks\.(\d+)\.attn\.to_[qkv]\.(weight(?:_scale)?|bias)$",
+            r"token_refiner.blocks.\1.attn.qkv_proj.\2",
+            key,
+        )
+        mapped_key = re.sub(
+            r"^token_refiner\.refiner_blocks\.(\d+)\.ff\.net\.0\.proj\.(weight(?:_scale)?|bias)$",
+            r"token_refiner.blocks.\1.mlp.fc1.\2",
+            mapped_key,
+        )
+        mapped_key = re.sub(r"^transformer_blocks\.(\d+)\.", r"blocks.\1.", mapped_key)
+        mapped_key = re.sub(
+            r"^blocks\.(\d+)\.attn\.to_[qkv]\.(weight(?:_scale)?|bias)$",
+            r"blocks.\1.attn.qkv_proj.\2",
+            mapped_key,
+        )
+        return re.sub(
+            r"^blocks\.(\d+)\.ff\.net\.0\.proj\.(weight(?:_scale)?|bias)$",
+            r"blocks.\1.mlp.fc1.\2",
+            mapped_key,
+        )
+    if name == "audio_vae":
+        return key.removeprefix("model.")
+    if name == "video_vae":
+        mapped_key = re.sub(
+            r"^decoder\.transformer_blocks\.(\d+)\.attn\.to_[qkv]\.(weight(?:_scale)?|bias)$",
+            r"decoder.transformer_blocks.\1.attn.to_qkv.\2",
+            key,
+        )
+        return re.sub(
+            r"^decoder\.transformer_blocks\.(\d+)\.ff\.net\.0\.proj\.(weight(?:_scale)?|bias)$",
+            r"decoder.transformer_blocks.\1.ff.w1.\2",
+            mapped_key,
+        )
+    return key
+
+
 # ----------------------------------------------------------------------------- 量化元数据（键对齐到映射后 native）
 def write_quant_metadata(name: str, quant_root: Path, out_dir: Path, nat: dict, prov: dict, dequant_mode: bool) -> None:
     """把量化检查点的 config/best-practice/索引/键描述写入映射输出，键对齐 native。
@@ -586,17 +338,26 @@ def write_quant_metadata(name: str, quant_root: Path, out_dir: Path, nat: dict, 
         if src.exists():
             shutil.copyfile(src, out_dir / fname)
 
-    index_path = out_dir / "model.safetensors.index.json"
-    if index_path.exists():
-        index = json.loads(index_path.read_text())
-        (out_dir / "quant_model_weights.safetensors.index.json").write_text(json.dumps(index, indent=2))
+    (out_dir / "quant_model_weights.safetensors.index.json").unlink(missing_ok=True)
 
     if dequant_mode:
         return
     desc_path = quant_dir / "quant_model_description.json"
     if desc_path.exists():
         desc = json.loads(desc_path.read_text())
-        native_desc = {nk: desc.get(prov.get(nk, ""), "FLOAT") for nk in sorted(nat)}
+        source_to_native = {source_key: native_key for native_key, source_key in prov.items()}
+        native_desc = {
+            _map_quant_description_key(name, source_key, source_to_native): value for source_key, value in desc.items()
+        }
+        native_desc = {
+            key: value
+            for key, value in native_desc.items()
+            if key in nat
+            or key.startswith("fa_layer_states/")
+            or not key.endswith((".weight", ".bias", ".weight_scale", ".weight_dual_scale", ".weight_offset"))
+        }
+        for native_key in sorted(nat):
+            native_desc.setdefault(native_key, "FLOAT")
         (out_dir / "quant_model_description.json").write_text(json.dumps(native_desc, indent=2))
 
 
@@ -614,9 +375,15 @@ def preserve_vae_remote_runtime(name: str, native_root: Path, out_dir: Path) -> 
             (out_dir / src.name).write_text(text, encoding="utf-8")
     shutil.copyfile(native_dir / "config.json", out_dir / "config.json")
 
-    shards = sorted(out_dir.glob("model-*.safetensors"))
+    # 以 index 为准解析当前写入的唯一分片，避免上一轮残留的旧分片干扰
+    index = json.loads((out_dir / "model.safetensors.index.json").read_text())
+    shard_names = sorted(set(index["weight_map"].values()))
+    shards = [out_dir / s for s in shard_names]
     if len(shards) != 1:
         raise ValueError(f"{name} requires exactly one output shard, got {len(shards)}")
+    for stale in out_dir.glob("model-*.safetensors"):
+        if stale.name not in shard_names:
+            stale.unlink(missing_ok=True)
 
     if name == "video_vae":
         source_dir = native_dir / "source"
@@ -827,9 +594,12 @@ def build_native_replacement_tree(
             _copy_native_weights(mapped_dir, quant_root / relative_destination)
 
     shutil.rmtree(staging_root)
+    # 顶层组件名目录可能是量化服务按 expert 名输出的目录；若源树存在同名 native
+    # 模块（如 audio_vae），克隆已恢复它，不能删。
+    quant_output_names = [name for name in selected_components if not (source_root / name).is_dir()]
     for path_name in (
         *(QUANT_DIRS[name] for name in selected_components),
-        *(name for name in selected_components),
+        *quant_output_names,
         "native",
         *(f"{QUANT_DIRS[name]}.yaml" for name in selected_components),
     ):
@@ -883,7 +653,7 @@ def convert_component(name: str, quant_root: Path, native_root: Path, out_root: 
 
     out_dir = out_root / out_dir_name
     log(f"  [{name}] writing native {out_dir_name} ({'float' if dequant_mode else 'quantized'})...")
-    info = write_component(out_dir, nat)
+    info = write_component(out_dir, nat, shard_size=None if _single else SHARD_SIZE)
     log(f"  [{name}] done: {info}")
     write_quant_metadata(name, quant_root, out_dir, nat, prov, dequant_mode)
     if name in ("video_vae", "audio_vae"):
@@ -943,6 +713,21 @@ def backfill_native_only(out_root: Path, native_root: Path, components: list[str
 
 
 # ----------------------------------------------------------------------------- 键名校验
+_QKV_SPLIT_RE = re.compile(r"^(blocks\.\d+\.attn\.)([qkv])_proj(\..*)?$")
+
+
+def _normalize_qkv_keys(keys: set) -> set:
+    """把 q/k/v_proj 拆分键归一化为 qkv_proj 等价键，用于与 native 源键集对比。"""
+    out = set()
+    for k in keys:
+        m = _QKV_SPLIT_RE.match(k)
+        if m:
+            out.add(f"{m.group(1)}qkv_proj{m.group(3) or ''}")
+        else:
+            out.add(k)
+    return out
+
+
 def verify_keys(out_root: Path, native_root: Path, components: list[str], dequant_mode: bool) -> bool:
     ok = True
     for name in components:
@@ -950,9 +735,22 @@ def verify_keys(out_root: Path, native_root: Path, components: list[str], dequan
         comp_dir = out_root / out_dir_name
         out_wm = json.loads((comp_dir / "model.safetensors.index.json").read_text())["weight_map"]
         nat = native_keys(native_root, name)
-        miss = sorted(nat - set(out_wm))
-        extra = sorted(set(out_wm) - nat)
-        non_scale = [k for k in extra if not k.endswith("_scale")]
+        norm = _normalize_qkv_keys(set(out_wm))
+        miss = sorted(nat - norm)
+        extra = sorted(norm - nat)
+        split_keys = [k for k in out_wm if _QKV_SPLIT_RE.match(k)]
+        if split_keys:
+            missing_parts = []
+            for head in sorted({m.group(1) for k in split_keys if (m := _QKV_SPLIT_RE.match(k))}):
+                for part in ("q", "k", "v"):
+                    if f"{head}{part}_proj.weight" not in out_wm:
+                        missing_parts.append(f"{head}{part}_proj.weight")
+            if missing_parts:
+                log(f"[{name}] q/k/v_proj 拆分键不完整: {missing_parts[:6]}")
+                ok = False
+        non_scale = [
+            k for k in extra if not (k.endswith("_scale") or k.endswith("_offset") or k.endswith(".scale_bias"))
+        ]
         if dequant_mode:
             bad_extra = extra  # float 模式不允许多余键
         else:
@@ -965,7 +763,7 @@ def verify_keys(out_root: Path, native_root: Path, components: list[str], dequan
             log(f"   EXTRA(异常): {bad_extra[:10]}")
             ok = False
         else:
-            log(f"   extra 均 {'无(float)' if dequant_mode else '为 *_scale 量化键'}，符合预期")
+            log(f"   extra 均 {'无(float)' if dequant_mode else '为 *_scale/*_offset/*_scale_bias 量化键'}，符合预期")
     return ok
 
 
@@ -975,11 +773,49 @@ def verify_keys(out_root: Path, native_root: Path, components: list[str], dequan
 class MiniMaxH3NativeWeightMapper:
     """Native FL2VA weight mapping API integrated into the unified adapter."""
 
-    dequant = staticmethod(dequant)
-    load_quant_component = staticmethod(load_quant_component)
-    map_dit = staticmethod(map_dit)
-    strip_model = staticmethod(strip_model)
-    map_video_vae = staticmethod(map_video_vae)
-    convert_component = staticmethod(convert_component)
-    backfill_native_only = staticmethod(backfill_native_only)
-    verify_keys = staticmethod(verify_keys)
+    @staticmethod
+    def dequant(weight: torch.Tensor, scale: torch.Tensor) -> torch.Tensor:
+        return dequant(weight, scale)
+
+    @staticmethod
+    def load_quant_component(quant_dir: Path, dequant_mode: bool, name: str) -> dict:
+        return load_quant_component(quant_dir, dequant_mode, name)
+
+    @staticmethod
+    def map_dit(weights: dict) -> tuple:
+        return map_dit(weights)
+
+    @staticmethod
+    def strip_model(weights: dict, audio: bool = False) -> tuple:
+        return strip_model(weights, audio)
+
+    @staticmethod
+    def map_video_vae(weights: dict) -> tuple:
+        return map_video_vae(weights)
+
+    @staticmethod
+    def convert_component(
+        name: str,
+        quant_root: Path,
+        native_root: Path,
+        out_root: Path,
+        dequant_mode: bool,
+    ) -> None:
+        convert_component(name, quant_root, native_root, out_root, dequant_mode)
+
+    @staticmethod
+    def backfill_native_only(
+        out_root: Path,
+        native_root: Path,
+        components: list[str],
+    ) -> None:
+        backfill_native_only(out_root, native_root, components)
+
+    @staticmethod
+    def verify_keys(
+        out_root: Path,
+        native_root: Path,
+        components: list[str],
+        dequant_mode: bool,
+    ) -> bool:
+        return verify_keys(out_root, native_root, components, dequant_mode)

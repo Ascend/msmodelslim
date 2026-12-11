@@ -1,0 +1,252 @@
+apiversion: multimodal_sd_modelslim_v1
+metadata:
+  config_id: minimax_h3_w4a4f4_w8a8f8_int_bundle
+  score: 90
+  label:
+    w_bit: 8
+    a_bit: 8
+    is_sparse: true
+    kv_cache: false
+    fa_quant: true
+    fa_bit: 16
+spec:
+  runner: layer_wise
+  prior: []
+  process: []
+  per_expert:
+    fl2va:
+    - type: flex_smooth_quant
+      enable_subgraph_type:
+      - non-fusion
+      include:
+      - transformer_blocks.*
+      exclude:
+      - transformer_blocks.0.*
+    - type: linear_quant
+      include:
+      - transformer_blocks.1.*
+      - transformer_blocks.2.*
+      - transformer_blocks.3.*
+      - transformer_blocks.4.*
+      - transformer_blocks.5.*
+      - transformer_blocks.6.*
+      - transformer_blocks.7.*
+      - transformer_blocks.8.*
+      - transformer_blocks.9.*
+      - transformer_blocks.10.*
+      - transformer_blocks.11.*
+      - transformer_blocks.12.*
+      - transformer_blocks.13.*
+      - transformer_blocks.14.*
+      - transformer_blocks.15.*
+      - transformer_blocks.16.*
+      - transformer_blocks.17.*
+      - transformer_blocks.18.*
+      - transformer_blocks.19.*
+      - transformer_blocks.20.*
+      - transformer_blocks.21.*
+      - transformer_blocks.22.*
+      - transformer_blocks.23.*
+      - transformer_blocks.24.*
+      - transformer_blocks.25.*
+      - transformer_blocks.26.*
+      - transformer_blocks.27.*
+      - transformer_blocks.28.*
+      - transformer_blocks.29.*
+      - transformer_blocks.30.*
+      - transformer_blocks.31.*
+      - transformer_blocks.32.*
+      - transformer_blocks.33.*
+      - transformer_blocks.34.*
+      - transformer_blocks.35.*
+      - transformer_blocks.36.*
+      - transformer_blocks.37.*
+      - transformer_blocks.38.*
+      - transformer_blocks.39.*
+      - transformer_blocks.40.*
+      - transformer_blocks.41.*
+      - transformer_blocks.42.*
+      - transformer_blocks.43.*
+      - transformer_blocks.44.*
+      - transformer_blocks.45.*
+      - transformer_blocks.46.*
+      - transformer_blocks.47.*
+      - transformer_blocks.48.*
+      - transformer_blocks.49.*
+      exclude:
+      - '*.adaln_proj.linear'
+      qconfig: &id001
+        act: &id002
+          dtype: int8
+          method: minmax
+          scope: per_token
+          symmetric: true
+        weight: &id003
+          dtype: int8
+          method: ssz
+          scope: per_channel
+          symmetric: true
+    ref2va:
+    - type: linear_quant
+      include:
+      - transformer_blocks.1.*
+      - transformer_blocks.2.*
+      - transformer_blocks.3.*
+      - transformer_blocks.4.*
+      - transformer_blocks.5.*
+      - transformer_blocks.6.*
+      - transformer_blocks.7.*
+      - transformer_blocks.8.*
+      - transformer_blocks.9.*
+      - transformer_blocks.10.*
+      - transformer_blocks.11.*
+      - transformer_blocks.12.*
+      - transformer_blocks.18.*
+      - transformer_blocks.19.*
+      - transformer_blocks.20.*
+      - transformer_blocks.21.*
+      - transformer_blocks.22.*
+      - transformer_blocks.23.*
+      - transformer_blocks.24.*
+      - transformer_blocks.25.*
+      - transformer_blocks.26.*
+      - transformer_blocks.27.*
+      - transformer_blocks.28.*
+      - transformer_blocks.29.*
+      - transformer_blocks.30.*
+      - transformer_blocks.31.*
+      - transformer_blocks.32.*
+      - transformer_blocks.33.*
+      - transformer_blocks.34.*
+      - transformer_blocks.35.*
+      - transformer_blocks.36.*
+      - transformer_blocks.37.*
+      - transformer_blocks.38.*
+      - transformer_blocks.39.*
+      - transformer_blocks.40.*
+      - transformer_blocks.41.*
+      - transformer_blocks.42.*
+      - transformer_blocks.43.*
+      - transformer_blocks.44.*
+      - transformer_blocks.45.*
+      - transformer_blocks.46.*
+      - transformer_blocks.47.*
+      - transformer_blocks.48.*
+      - transformer_blocks.49.*
+      exclude:
+      - '*.adaln_proj.linear'
+      qconfig: *id001
+    - type: linear_quant
+      include:
+      - transformer_blocks.13.*
+      - transformer_blocks.14.*
+      - transformer_blocks.15.*
+      - transformer_blocks.16.*
+      - transformer_blocks.17.*
+      exclude:
+      - '*.adaln_proj.linear'
+      - '*.ff.net.2'
+      qconfig:
+        act:
+          dtype: int4
+          method: minmax
+          scope: per_token
+          symmetric: true
+        weight:
+          dtype: int4
+          method: ssz
+          scope: per_channel
+          symmetric: true
+    - type: linear_quant
+      include:
+      - transformer_blocks.*.ff.net.2
+      qconfig:
+        act: *id002
+        weight: *id003
+      exclude:
+      - transformer_blocks.0.*.ff.net.2
+    video_vae:
+    - type: quarot
+      online: false
+      block_size: 64
+      down_proj_online_layers: []
+      max_tp_size: 4
+      export_extra_info: true
+    - type: flex_smooth_quant
+      enable_subgraph_type:
+      - norm-linear
+      include:
+      - decoder.transformer_blocks.*
+      exclude: []
+    - type: linear_quant
+      include:
+      - decoder.transformer_blocks.0.*
+      - decoder.transformer_blocks.1.*
+      - decoder.transformer_blocks.2.*
+      - decoder.transformer_blocks.3.*
+      - decoder.transformer_blocks.4.*
+      - decoder.transformer_blocks.5.*
+      - decoder.transformer_blocks.6.*
+      - decoder.transformer_blocks.7.*
+      - decoder.transformer_blocks.8.*
+      - decoder.transformer_blocks.9.*
+      - decoder.transformer_blocks.10.*
+      - decoder.transformer_blocks.11.*
+      - decoder.transformer_blocks.12.*
+      - decoder.transformer_blocks.13.*
+      - decoder.transformer_blocks.14.*
+      - decoder.transformer_blocks.15.*
+      - decoder.transformer_blocks.16.*
+      - decoder.transformer_blocks.17.*
+      - decoder.transformer_blocks.18.*
+      - decoder.transformer_blocks.19.*
+      - decoder.transformer_blocks.20.*
+      - decoder.transformer_blocks.21.*
+      - decoder.transformer_blocks.22.*
+      - decoder.transformer_blocks.23.*
+      - decoder.transformer_blocks.24.*
+      - decoder.transformer_blocks.25.*
+      - decoder.transformer_blocks.26.*
+      - decoder.transformer_blocks.27.*
+      - decoder.transformer_blocks.28.*
+      - decoder.transformer_blocks.29.*
+      - decoder.transformer_blocks.30.*
+      - decoder.transformer_blocks.31.*
+      - decoder.transformer_blocks.32.*
+      - decoder.transformer_blocks.33.*
+      - decoder.transformer_blocks.34.*
+      - decoder.transformer_blocks.35.*
+      qconfig:
+        act: *id002
+        weight: *id003
+    audio_vae:
+    - type: linear_quant
+      include:
+      - '*'
+      qconfig:
+        act:
+          dtype: int8
+          method: minmax
+          scope: per_token
+          symmetric: true
+        weight:
+          dtype: int8
+          method: ssz
+          scope: per_channel
+          symmetric: true
+  save:
+  - type: ascendv1_saver
+    part_file_size: 4
+  dataset: minimax_h3/index.jsonl
+  model_adapter:
+    calibration:
+      height: 256
+      width: 256
+      num_frames: 22
+      max_prompt_chars: 256
+      vae_input_mode: reference
+      num_inference_steps: 20
+  multimodal_sd_config:
+    dump_config:
+      enable_dump: false
+    inference_config: {}
