@@ -1,6 +1,3 @@
-#!/usr/bin/env python
-# -*- coding: UTF-8 -*-
-
 """
 -------------------------------------------------------------------------
 This file is part of the MindStudio project.
@@ -91,25 +88,26 @@ def process_scale(name, bias, tp_num):
 
 
 def pack_fp4_to_uint8(x: torch.Tensor) -> torch.Tensor:
-    FLOAT_TO_E2M1 = [
-        0.0,
-        0.5,
-        1.0,
-        1.5,
-        2.0,
-        3.0,
-        4.0,
-        6.0,
-    ]
+    """Pack pairs of E2M1 (FP4) values into uint8, two nibbles per byte.
+
+    Mapping contract (bucket-search implementation; value-equal to the legacy
+    8-entry argmin table for all FINITE inputs):
+    - ties at the decision edges [0.25, 0.75, 1.25, 1.75, 2.5, 3.5, 5.0]
+      resolve to the LOWER index (searchsorted side='left'), matching the
+      legacy argmin tie behaviour;
+    - |x| >= 5.0 saturates to index 7 (value 6.0), including +Inf/-Inf;
+    - NaN maps to index 0 (value 0.0).
+    Non-finite inputs indicate an upstream bug and are saturated via
+    nan_to_num instead of propagating a broken nibble. NOTE: the legacy
+    argmin table mapped +-Inf to 0.0 (index 0) - that behaviour silently
+    corrupted data and is deliberately NOT preserved.
+    """
     m, n = x.shape
     device = x.device
-    # Create lookup table for FP4 values to indices
-    # Map the absolute values to 0-7 indices
-    kE2M1 = torch.tensor(FLOAT_TO_E2M1, device=device, dtype=x.dtype)
-    # Find closest valid FP4 value index for each element
-    abs_x = torch.abs(x)
-    abs_diff_x = torch.abs(abs_x.unsqueeze(-1) - kE2M1)  # [m, n, 8]
-    abs_indices = torch.argmin(abs_diff_x, dim=-1)  # [m, n]
+    # Find closest FP4 (E2M1) index via bucket search (O(m,n), no [m,n,8] temp)
+    edges = torch.tensor([0.25, 0.75, 1.25, 1.75, 2.5, 3.5, 5.0], device=device, dtype=torch.float32)
+    abs_x = torch.nan_to_num(x, nan=0.0, posinf=6.0, neginf=6.0).abs()
+    abs_indices = torch.searchsorted(edges, abs_x.float()).to(torch.long)  # [m, n]
     # Apply sign bit (bit 3) to get final 4-bit representation
     indices = abs_indices + (torch.signbit(x).to(torch.long) << 3)
     # Reshape to prepare for packing pairs of values

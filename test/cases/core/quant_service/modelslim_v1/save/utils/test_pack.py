@@ -1,4 +1,3 @@
-#!/usr/bin/env python
 # -*- coding: UTF-8 -*-
 
 """
@@ -257,3 +256,32 @@ class TestPackInt4Helpers(unittest.TestCase):
         bias = torch.ones(4, 8)
         out = process_scale("model.layers.0.down_proj", bias, tp_num=2)
         self.assertEqual(out.shape, (4, 2))
+
+
+class TestPackFP4OutOfDomain(unittest.TestCase):
+    def test_pack_fp4_to_uint8_saturates_when_values_above_e2m1_domain(self):
+        """FP4 out-of-domain guard: |x| > 6 must saturate to index 7 and never
+        leak into the sign nibble (searchsorted would return 8 for x >= 6.5
+        without a clamp; the packed low nibble must stay <= 7).
+        """
+        x = torch.tensor([[6.5, 7.0, -7.0, 1e6]], dtype=torch.float32)
+
+        packed = pack_fp4_to_uint8(x)
+
+        # (6.5, 7.0) -> (7, 7) => 7 | 7<<4 = 0x77=119;
+        # (-7.0, 1e6) -> (7|sign=15, 7) => 15 | 7<<4 = 0x7F=127
+        expected = torch.tensor([[119, 127]], dtype=torch.uint8)
+        self.assertEqual(packed.tolist(), expected.tolist())
+
+
+class TestPackFP4NonFinite(unittest.TestCase):
+    def test_pack_fp4_to_uint8_nonfinite_contract_when_inf_or_nan(self):
+        """Lock the non-finite mapping: Inf -> 6.0 (idx 7), NaN -> 0.0 (idx 0)."""
+        x = torch.tensor([[float("inf"), float("-inf"), float("nan"), 0.0]])
+
+        packed = pack_fp4_to_uint8(x)
+
+        # nibble0: +Inf -> 7 ; nibble1: -Inf -> 7|sign=15 => 7 | 15<<4 = 247
+        # nibble2: NaN -> 0 ; nibble3: 0.0 -> 0 => 0
+        expected = torch.tensor([[247, 0]], dtype=torch.uint8)
+        self.assertEqual(packed.tolist(), expected.tolist())

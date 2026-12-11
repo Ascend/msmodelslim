@@ -1,0 +1,43 @@
+apiversion: multimodal_vlm_modelslim_v1
+metadata:
+  config_id: step_5_w4a4
+  score: 85
+  verified_tags:
+    Step-5-Preview:
+      - - vLLM-Ascend
+        - Ascend_950
+  label:
+    w_bit: 4
+    a_bit: 4
+    is_sparse: False
+    kv_cache: False
+
+default_w4a4_mxfp: &default_w4a4_mxfp
+  act:
+    scope: "per_block"
+    dtype: "mxfp4"
+    symmetric: True
+    method: "minmax"
+  weight:
+    scope: "per_block"
+    dtype: "mxfp4"
+    symmetric: True
+    method: "ceil_x"
+    ext:
+      ceil_x_value: 7.25
+
+spec:
+  process:
+    - type: "flex_smooth_quant"
+      enable_subgraph_type:
+        - 'norm-linear'
+      include:
+        - "*"
+    - type: "linear_quant"
+      qconfig: *default_w4a4_mxfp
+      include:
+        - "*moe.experts*"
+  dataset: mix_calib.jsonl
+  save:
+    - type: "ascendv1_saver"
+      part_file_size: 4
