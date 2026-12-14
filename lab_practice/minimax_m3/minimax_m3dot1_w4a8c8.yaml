@@ -2,6 +2,12 @@ apiversion: modelslim_v1
 metadata:
   config_id: minimax_m3dot1_w4a8c8
   score: 88
+  verified_tags:
+    MiniMax-M3.1:
+      - - vLLM-Ascend
+        - Atlas_A2_Inference
+      - - vLLM-Ascend
+        - Atlas_A3_Inference
   label:
     w_bit: 4
     a_bit: 8

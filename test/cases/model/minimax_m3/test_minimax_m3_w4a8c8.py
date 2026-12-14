@@ -42,6 +42,10 @@ def test_should_configure_w4a8c8_with_last3_experts_w8a8_bf16_attention_and_int8
     assert metadata.label["w_bit"] == 4
     assert metadata.label["a_bit"] == 8
     assert metadata.label["kv_cache"] is True
+    assert metadata.verified_tags["MiniMax-M3.1"] == [
+        ["vLLM-Ascend", "Atlas_A2_Inference"],
+        ["vLLM-Ascend", "Atlas_A3_Inference"],
+    ]
 
     process = config.spec.process
     assert [item.type for item in process] == ["quarot", "flex_awq_ssz", "group", "fa3_quant"]

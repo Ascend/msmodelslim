@@ -40,6 +40,7 @@ def test_should_keep_only_ceil_725_w4a4_yaml_and_configure_expert_ceil_x():
     assert config.metadata["label"]["w_bit"] == 4
     assert config.metadata["label"]["a_bit"] == 4
     assert config.metadata["label"]["kv_cache"] is False
+    assert config.metadata["verified_tags"]["MiniMax-M3.1"] == [["vLLM-Ascend", "Ascend_950"]]
 
     group = config.spec.process[0]
     assert group.type == "group"
