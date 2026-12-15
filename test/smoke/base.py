@@ -122,28 +122,26 @@ def invoke_test(config_name: str, model_save_path: str, device: str = 'cpu', off
         # 使用patch来模拟copy_files调用并拦截model_adapter
         with (
             patch("msmodelslim.model.plugin_factory.plugin_model_factory.entry_points") as mock_entry_points,
-            patch("msmodelslim.core.quant_service.modelslim_v1.save.ascendv1.copy_files") as mock_copy_files,  # noqa: F841
+            patch("msmodelslim.core.quantization_format.ascendV1_format.save.ascendv1.copy_files") as mock_copy_files,  # noqa: F841
             patch("msmodelslim.model.plugin_factory.base_loader.DependencyChecker.check_plugin") as mock_check_plugin,
         ):
             mock_entry_points.return_value.select.return_value = [fake_ep]
             mock_check_plugin.return_value = None
 
-            # 获取原始的quantize方法
-            from msmodelslim.core.quant_service.proxy import QuantServiceProxy
+            # 获取原始的 execute_task 方法
+            from msmodelslim.app.quant.dispatcher import QuantDispatcher
 
-            original_quantize = QuantServiceProxy.quantize
+            original_execute_task = QuantDispatcher.execute_task
 
             # 创建包装函数来捕获model_adapter但不影响原始流程
-            def capture_model_adapter(
-                self, quant_config, model_adapter, save_path=None, device=None, device_indices=None
-            ):
+            def capture_model_adapter(self, task, model_adapter, save_path=None, device=None, device_indices=None):
                 nonlocal captured_model_adapter
                 captured_model_adapter = model_adapter
                 # 调用原始方法，保持原始流程不变
-                return original_quantize(self, quant_config, model_adapter, save_path, device, device_indices)
+                return original_execute_task(self, task, model_adapter, save_path, device, device_indices)
 
             # 临时替换方法
-            QuantServiceProxy.quantize = capture_model_adapter
+            QuantDispatcher.execute_task = capture_model_adapter
 
             # Mock LayerWiseRunner 构造时的 offload_device 参数
             from msmodelslim.core.runner.layer_wise_runner import LayerWiseRunner
@@ -163,7 +161,7 @@ def invoke_test(config_name: str, model_save_path: str, device: str = 'cpu', off
                 cli_main()
             finally:
                 # 恢复原始方法
-                QuantServiceProxy.quantize = original_quantize
+                QuantDispatcher.execute_task = original_execute_task
                 # 恢复原始的 __init__ 方法
                 LayerWiseRunner.__init__ = original_init
     finally:

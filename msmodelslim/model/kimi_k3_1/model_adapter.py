@@ -53,7 +53,6 @@ from safetensors import safe_open
 from torch import nn
 from tqdm import tqdm
 
-from msmodelslim.app.naive_quantization.model_info_interface import ModelInfoInterface
 from msmodelslim.core.base.protocol import ProcessRequest
 from msmodelslim.core.const import DeviceType
 from msmodelslim.core.graph import AdapterConfig, MappingConfig
@@ -61,6 +60,7 @@ from msmodelslim.model.common.layer_wise_forward import generated_decoder_layer_
 from msmodelslim.model.common.utils import _get_expert_range
 from msmodelslim.model.common.vlm_base import VLMBaseModelAdapter
 from msmodelslim.model.interface_hub import (
+    ModelInfoInterface,
     ModelSlimPipelineInterfaceV1,
     LayerWiseOffloadOptionalInterface,
     AscendV1SaveInterface,
@@ -288,7 +288,7 @@ class KimiK31ModelAdapter(  # pylint: disable=too-many-ancestors
     def _load_processor(self) -> None:
         """Load the Kimi-K3.1 processor, falling back to the tokenizer for text-only data."""
         try:
-            from transformers import AutoProcessor  # pylint: disable=import-outside-toplevel
+            from transformers import AutoProcessor  # pylint: disable=import-outside-toplevel,no-name-in-module
 
             self._processor = AutoProcessor.from_pretrained(  # nosec B615 - local dir only
                 self.model_path,
@@ -300,7 +300,7 @@ class KimiK31ModelAdapter(  # pylint: disable=too-many-ancestors
             processor_error = error
 
         try:
-            from transformers import AutoTokenizer  # pylint: disable=import-outside-toplevel
+            from transformers import AutoTokenizer  # pylint: disable=import-outside-toplevel,no-name-in-module
 
             self._tokenizer = AutoTokenizer.from_pretrained(  # nosec B615 - local dir only
                 self.model_path,

@@ -32,7 +32,6 @@ from safetensors import safe_open
 from torch import nn, distributed as dist
 from tqdm import tqdm
 
-from msmodelslim.app.naive_quantization.model_info_interface import ModelInfoInterface
 from msmodelslim.core.base.protocol import ProcessRequest
 from msmodelslim.core.const import DeviceType
 from msmodelslim.core.graph import AdapterConfig, MappingConfig, FusionConfig
@@ -50,12 +49,11 @@ from msmodelslim.model.common.layer_wise_forward import (
 
 from ..common.transformers import TransformersModel
 from ..interface_hub import (
+    ModelInfoInterface,
+    AscendV1SaveInterface,
     ModelSlimPipelineInterfaceV1,
     FlexSmoothQuantInterface,
     IterSmoothInterface,
-)
-from msmodelslim.core.quant_service.modelslim_v1.save.interface import (
-    AscendV1SaveInterface,
 )
 from msmodelslim.utils.logging import logger_setter, get_logger
 from .longcat_flash_mtp import LongCatMultiTokenPredictor

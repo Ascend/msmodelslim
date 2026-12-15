@@ -35,10 +35,10 @@ from tqdm import tqdm
 from transformers import AutoProcessor
 
 from msmodelslim.core.const import DeviceType
-from msmodelslim.app.naive_quantization.model_info_interface import ModelInfoInterface
 from msmodelslim.core.base.protocol import ProcessRequest
 from msmodelslim.model.common.layer_wise_forward import generated_decoder_layer_visit_func
 from msmodelslim.model.interface_hub import (
+    ModelInfoInterface,
     AscendV1SaveInterface,
     ModelSlimPipelineInterfaceV1,
 )

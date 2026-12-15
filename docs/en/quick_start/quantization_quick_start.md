@@ -205,7 +205,7 @@ msmodelslim quant --model_path ~/qwen36_27b_base --save_path ~/qwen36_27b_w8a8 -
 Quantization takes approximately 4 minutes. The following output indicates completion:
 
 ```text
-msmodelslim.app.naive_quantization - INFO - ===========SUCCESS===========
+msmodelslim.app.quant.one_click_quant - INFO - ===========SUCCESS===========
 ```
 
 If quantization is aborted or reports an error and the preceding success indicator does not appear, troubleshoot as follows:

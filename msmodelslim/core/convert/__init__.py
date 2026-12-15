@@ -18,12 +18,16 @@ MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
 See the Mulan PSL v2 for more details.
 -------------------------------------------------------------------------
 
-Offline weight conversion: core types, configuration schemas, and protocols.
+Offline weight conversion domain: contracts plus default runtime
+(``pipeline`` / ``factory`` / ``impl``). Applications (``app/weight_convert``,
+future ``app/qat``) and ``processor/convert`` depend on these APIs.
 
-This package defines the stable contracts used by ``app/convert`` and
-``processor/convert``. Implementations are added incrementally; callers
-should depend on these interfaces rather than concrete orchestration code.
+``ConvertPipeline`` / ``create_convert_pipeline`` are resolved lazily so that
+importing lightweight contracts (e.g. ``protocol``) does not pull the full
+runtime graph and create circular imports with quantization_schema/format.
 """
+
+from typing import Any
 
 from msmodelslim.core.convert.catalog import (
     DependencyMap,
@@ -92,4 +96,24 @@ __all__ = [
     "SourceIR",
     "TensorRef",
     "TensorRole",
+    "ConvertPipeline",  # pylint: disable=undefined-all-variable
+    "create_convert_pipeline",  # pylint: disable=undefined-all-variable
 ]
+
+_LAZY_ATTRS = {
+    "ConvertPipeline": ("msmodelslim.core.convert.pipeline", "ConvertPipeline"),
+    "create_convert_pipeline": ("msmodelslim.core.convert.factory", "create_convert_pipeline"),
+}
+
+
+def __getattr__(name: str) -> Any:
+    target = _LAZY_ATTRS.get(name)
+    if target is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    module_name, attr_name = target
+    import importlib
+
+    module = importlib.import_module(module_name)
+    value = getattr(module, attr_name)
+    globals()[name] = value
+    return value

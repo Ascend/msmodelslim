@@ -19,9 +19,9 @@ See the Mulan PSL v2 for more details.
 from abc import ABC, abstractmethod
 from typing import Any, List
 
-from msmodelslim.core.practice import Metadata
-from msmodelslim.core.quant_service.modelslim_v1.quant_config import ModelslimV1ServiceConfig
-from msmodelslim.core.quant_service.modelslim_v1.save import AscendV1Config
+from msmodelslim.core.task.practice.config import Metadata
+from msmodelslim.core.task.quant.llm.config import ModelslimV1TaskConfig
+from msmodelslim.core.quantization_format.ascendV1_format.save import AscendV1Config
 
 from msmodelslim.core.tune_strategy.common.config_builder.quantization_config import (
     QuantizationConfig,
@@ -35,7 +35,7 @@ class QuantizationConfigBuilder(ABC):
 
     负责根据输入（如结构配置、量化类型等）构建 QuantizationConfig 的各组件，
     并定义调优搜索空间 get_tuning_search_space()。子类按需实现各 build_* 方法，
-    未实现的组件由基类提供默认或由调用方补齐。当前仅支持 modelslim_v1（spec 为 ModelslimV1ServiceConfig）。
+    未实现的组件由基类提供默认或由调用方补齐。当前仅支持 modelslim_v1（spec 为 ModelslimV1TaskConfig）。
     """
 
     DEFAULT_APIVERSION = "modelslim_v1"
@@ -69,7 +69,7 @@ class QuantizationConfigBuilder(ABC):
         **kwargs: Any,
     ) -> QuantizationConfig:
         """
-        组装完整 QuantizationConfig（spec 为 ModelslimV1ServiceConfig）。
+        组装完整 QuantizationConfig（spec 为 ModelslimV1TaskConfig）。
         若某组件未传入，则调用对应 build_* 方法生成（传入 **kwargs）。
         """
         if metadata is None:
@@ -81,7 +81,7 @@ class QuantizationConfigBuilder(ABC):
         if spec_save is None:
             spec_save = self.build_spec_save(**kwargs)
 
-        spec = ModelslimV1ServiceConfig(
+        spec = ModelslimV1TaskConfig(
             runner="auto",
             process=spec_process,
             dataset=spec_dataset,

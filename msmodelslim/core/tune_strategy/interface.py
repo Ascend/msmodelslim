@@ -25,7 +25,7 @@ from typing import Generator, List, Optional, Annotated
 
 from pydantic import BaseModel, Field, AfterValidator
 
-from msmodelslim.core.practice import PracticeConfig
+from msmodelslim.core.task.practice.config import PracticeConfig
 from msmodelslim.core.const import DeviceType
 from msmodelslim.model import IModel
 from msmodelslim.utils.plugin import TypedConfig

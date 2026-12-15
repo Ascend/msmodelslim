@@ -21,8 +21,8 @@ See the Mulan PSL v2 for more details.
 Unit tests for msmodelslim.core.tune_strategy.common.config_builder.base_builder
 """
 
-from msmodelslim.core.practice import Metadata
-from msmodelslim.core.quant_service.modelslim_v1.save import AscendV1Config
+from msmodelslim.core.task.practice.config import Metadata
+from msmodelslim.core.quantization_format.ascendV1_format.save import AscendV1Config
 from msmodelslim.core.tune_strategy.common.config_builder.base_builder import QuantizationConfigBuilder
 from msmodelslim.core.tune_strategy.common.config_builder.quantization_config import (
     QuantizationConfig,
@@ -65,7 +65,7 @@ class TestQuantizationConfigBuilder:
     def test_build_spec_save_returns_AscendV1Config_when_called_without_override(self):
         """
         场景：直接调用 build_spec_save 默认实现。
-        预期：返回 AscendV1Config（运行时由 quant_service 路由为旧版 Saver processor）。
+        预期：返回 AscendV1Config（运行时由量化应用路由为旧版 Saver processor）。
         """
         save = ConcreteBuilder().build_spec_save()
         assert len(save) == 1

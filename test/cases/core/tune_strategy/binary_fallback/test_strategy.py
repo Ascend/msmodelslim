@@ -25,8 +25,8 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from msmodelslim.core.const import DeviceType
-from msmodelslim.core.practice import Metadata, PracticeConfig
-from msmodelslim.core.quant_service.modelslim_v1.quant_config import ModelslimV1ServiceConfig
+from msmodelslim.core.task.practice.config import Metadata, PracticeConfig
+from msmodelslim.core.task.quant.llm.config import ModelslimV1TaskConfig
 from msmodelslim.core.quantizer.base import QConfig
 from msmodelslim.core.quantizer.linear import LinearQConfig
 from msmodelslim.core.runner.pipeline_interface import PipelineInterface
@@ -47,8 +47,8 @@ def _default_quant_save_list():
     return [AscendV1QuantFormatConfig(part_file_size=4)]
 
 
-def _default_v1_spec() -> ModelslimV1ServiceConfig:
-    return ModelslimV1ServiceConfig(
+def _default_v1_spec() -> ModelslimV1TaskConfig:
+    return ModelslimV1TaskConfig(
         process=[
             LinearProcessorConfig(
                 type="linear_quant",

@@ -1,4 +1,5 @@
 # -*- coding: UTF-8 -*-
+# pylint: disable=no-name-in-module
 
 """
 -------------------------------------------------------------------------
@@ -33,13 +34,13 @@ from torch import nn
 from tqdm import tqdm
 
 from msmodelslim.core.const import DeviceType
-from msmodelslim.app.naive_quantization.model_info_interface import ModelInfoInterface
 from msmodelslim.core.base.protocol import ProcessRequest
 from msmodelslim.core.graph import AdapterConfig, MappingConfig, FusionConfig
 from msmodelslim.model.common.layer_wise_forward import (
     generated_decoder_layer_visit_func,
 )
 from msmodelslim.model.interface_hub import (
+    ModelInfoInterface,
     IterSmoothInterface,
     FlexSmoothQuantInterface,
     ModelSlimPipelineInterfaceV1,

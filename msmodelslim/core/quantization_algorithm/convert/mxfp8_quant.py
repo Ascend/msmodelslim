@@ -41,7 +41,7 @@ logger = get_logger()
 
 def _materialize_linear(module: nn.Module, context: ConvertContext | None = None) -> nn.Linear | None:
     """将 ``ModelFreeLinear`` 或 ``nn.Linear`` 物化为可量化的 ``nn.Linear``。"""
-    from msmodelslim.core.quant_service.modelslim_convert.virtual_module import ModelFreeLinear
+    from msmodelslim.core.convert.virtual_module import ModelFreeLinear
 
     if isinstance(module, ModelFreeLinear):
         if not module.lazy_initialized and context is not None and context.reader is not None:

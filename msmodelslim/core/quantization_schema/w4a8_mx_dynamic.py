@@ -131,7 +131,7 @@ class PackedW4A8MXDynamicPerBlockFakeQuantLinear(AutoFakeQuantLinear):
         """按 checkpoint key 加载已打包权重，数值不做转换。"""
         if self.lazy_initialized:
             return
-        from msmodelslim.core.quant_service.modelslim_convert.weight_mapping.fused_load import (  # pylint: disable=import-outside-toplevel
+        from msmodelslim.core.convert.weight_mapping.fused_load import (  # pylint: disable=import-outside-toplevel
             load_logical_tensor,
         )
 

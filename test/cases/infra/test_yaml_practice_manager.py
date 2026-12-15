@@ -25,7 +25,7 @@ from pathlib import Path
 
 import pytest
 
-from msmodelslim.core.practice import PracticeConfig
+from msmodelslim.core.task.practice.config import PracticeConfig
 from msmodelslim.infra.yaml_practice_manager import YamlPracticeManager
 from msmodelslim.utils.exception import SecurityError, SpecError
 

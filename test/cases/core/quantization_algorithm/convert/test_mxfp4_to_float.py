@@ -10,7 +10,7 @@ from torch import nn
 from msmodelslim.core.convert.config import ConvertConfig
 from msmodelslim.core.convert.protocol import ConvertContext
 from msmodelslim.core.convert.types import IRKind, LossLevel, SourceIR, TensorRef
-from msmodelslim.core.quant_service.modelslim_convert.virtual_module import ModelFreeLinear
+from msmodelslim.core.convert.virtual_module import ModelFreeLinear
 from msmodelslim.core.quantization_algorithm.convert.mxfp4_to_float import MxFp4PackedToFloatProcessor
 from msmodelslim.utils.exception import SchemaValidateError
 

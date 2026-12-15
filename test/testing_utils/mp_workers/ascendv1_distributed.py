@@ -31,7 +31,7 @@ from unittest.mock import MagicMock, patch
 import torch.distributed as dist
 from torch import nn
 
-from msmodelslim.core.quant_service.modelslim_v1.save.ascendv1_distributed import (
+from msmodelslim.core.quantization_format.ascendV1_format.save.ascendv1_distributed import (
     DistributedAscendV1Config,
     DistributedAscendV1Saver,
 )
@@ -64,7 +64,7 @@ def iter_tasks_mp_worker(rank, world_size, temp_dir, queue, results):
         model = SimpleModel()
 
         with patch(
-            "msmodelslim.core.quant_service.modelslim_v1.save.ascendv1_distributed.get_distributed_task_work_queue",
+            "msmodelslim.core.quantization_format.ascendV1_format.save.ascendv1_distributed.get_distributed_task_work_queue",
             return_value=queue,
         ):
             saver = DistributedAscendV1Saver(model, config, adapter)

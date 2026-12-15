@@ -25,9 +25,9 @@ from unittest.mock import patch
 
 import pytest
 
+from msmodelslim.app.quant.vlm_quant.dataset_loader_infra import VlmCalibSample
 from msmodelslim.infra.dataset_loader.vlm_dataset_loader import (
     VLMDatasetLoader,
-    VlmCalibSample,
     _resolve_dataset_path,
 )
 from msmodelslim.utils.exception import InvalidDatasetError

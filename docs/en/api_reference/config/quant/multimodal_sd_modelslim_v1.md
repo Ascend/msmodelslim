@@ -1,4 +1,4 @@
-<!-- generated-by: skills/docs-management/scripts/gen_quant_config_docs.py ; class: msmodelslim.core.quant_service.multimodal_sd_v1.quant_config.MultimodalSDModelslimV1QuantConfig -->
+<!-- generated-by: skills/docs-management/scripts/gen_quant_config_docs.py ; class: msmodelslim.core.task.quant.sd.config.MultimodalSDModelslimV1QuantConfig -->
 # multimodal_sd_modelslim_v1 Configuration Reference
 
 ## 1. Configuration Overview
@@ -8,7 +8,7 @@
 | Item | Content |
 |------|------|
 | Config Class | `MultimodalSDModelslimV1QuantConfig` |
-| Source | [quant_config.py](../../../../../msmodelslim/core/quant_service/multimodal_sd_v1/quant_config.py) |
+| Source | [config.py](../../../../../msmodelslim/core/task/quant/sd/config.py) |
 
 ## 2. Parameter List
 

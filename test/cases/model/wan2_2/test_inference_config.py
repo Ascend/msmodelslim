@@ -25,7 +25,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from msmodelslim.core.quant_service.multimodal_sd_v1.quant_config import (
+from msmodelslim.core.task.quant.sd.config import (
     DumpConfig,
     MultimodalSDConfig,
     validate_inference_config,

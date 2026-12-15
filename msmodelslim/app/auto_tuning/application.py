@@ -23,7 +23,9 @@ import datetime
 from pathlib import Path
 from typing import Optional, Union, List
 
-from msmodelslim.core.quant_service import IQuantService
+from msmodelslim.app.quant.common import require_injected
+from msmodelslim.app.quant.model_quant.application import ModelQuantApplication
+from msmodelslim.core.task.quant.interface import IQuantTaskFactory
 from msmodelslim.core.tune_strategy import ITuningStrategyFactory
 from msmodelslim.core.const import DeviceType
 from msmodelslim.model import IModelFactory, IModel
@@ -56,18 +58,21 @@ class AutoTuningApplication:
         evaluation_service: EvaluateServiceInfra,
         tuning_history_manager: TuningHistoryManagerInfra,
         tuning_accuracy_manager: TuningAccuracyManagerInfra,
-        quantization_service: IQuantService,
+        model_quant_app: ModelQuantApplication,
         model_factory: IModelFactory,
         strategy_factory: ITuningStrategyFactory,
+        quant_task_factory: IQuantTaskFactory,
     ) -> None:
+        owner = self.__class__.__name__
         self.plan_manager = plan_manager
         self.practice_manager = practice_manager
         self.evaluation_service = evaluation_service
-        self.quantization_service = quantization_service
+        self.model_quant_app = model_quant_app
         self.model_factory = model_factory
         self.strategy_factory = strategy_factory
         self.tuning_history_manager = tuning_history_manager
         self.tuning_accuracy_manager = tuning_accuracy_manager
+        self._quant_task_factory = require_injected("quant_task_factory", quant_task_factory, owner, IQuantTaskFactory)
 
     def tune(
         self,
@@ -213,8 +218,9 @@ class AutoTuningApplication:
                     quant_model_path = save_path / "quant_model"
 
                     # quantize model
-                    self.quantization_service.quantize(
-                        practice.extract_quant_config(),
+                    quant_task = self._quant_task_factory.create(practice.extract_quant_config())
+                    self.model_quant_app.execute_task(
+                        task=quant_task,
                         model_adapter=model_adapter,
                         save_path=quant_model_path,
                         device=device,

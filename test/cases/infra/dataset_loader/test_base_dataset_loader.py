@@ -27,7 +27,7 @@ from typing import List
 import pytest
 
 from msmodelslim.infra.dataset_loader.base_dataset_loader import BaseDatasetLoader
-from msmodelslim.infra.dataset_loader.vlm_dataset_loader import VlmCalibSample
+from msmodelslim.app.quant.vlm_quant.dataset_loader_infra import VlmCalibSample
 
 
 class _DummyDatasetLoader(BaseDatasetLoader):

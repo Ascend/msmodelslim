@@ -129,12 +129,26 @@ app/                          # Application layer for features such as one-click
 │   ├── practice_accuracy_infra.py   # Infrastructure interface for quantization configuration accuracy caching
 │   ├── practice_history_infra.py    # Infrastructure interface for tuning history management
 │   └── practice_manager_infra.py    # Infrastructure interface for practice management
-└── naive_quantization/          # One-click quantization application module
+├── quant/                       # Quantization applications (dispatcher + one-click / model / LLM / VLM / SD / V0)
+│   ├── common.py
+│   ├── dispatcher.py
+│   ├── quant_config_export_infra.py
+│   ├── quant_config_load_infra.py
+│   ├── model_quant/
+│   ├── one_click_quant/
+│   ├── llm_quant/
+│   ├── vlm_quant/
+│   ├── sd_quant/
+│   └── v0_quant/
+├── weight_convert/              # Offline weight-conversion application
+│   ├── __init__.py
+│   └── application.py
+└── train/                       # Training / QAT applications
     ├── __init__.py
-    ├── application.py               # Workflow and orchestration for one-click quantization
-    ├── model_info_interface.py      # Model adaptation interface for retrieving model metadata
-    └── practice_manager_infra.py    # Infrastructure interface for best-practice configuration management
+    ├── proxy/
+    └── qat/
 ```
+
 
 ---
 
@@ -150,11 +164,14 @@ cli/                          # Interface layer containing the command-line inte
 ├── auto_tuning/                  # Automatic tuning subcommand module
 │   ├── __init__.py
 │   └── __main__.py                   # Entry point for the msmodelslim tune command
-├── naive_quantization/           # One-click quantization subcommand module
+├── eval/                         # Pseudo-quant evaluation subcommand module
 │   ├── __init__.py
-│   └── __main__.py                   # Entry point for the msmodelslim quant command
-└── utils.py                      # General-purpose utility functions for the CLI module
+│   └── __main__.py                   # Entry point for the msmodelslim eval command
+└── quant/                        # Quantization-related CLI subcommand module
+    ├── __init__.py
+    └── __main__.py                   # Entry point for the msmodelslim quant command
 ```
+
 
 ---
 
@@ -187,19 +204,12 @@ core/                     # Domain layer organizing and managing quantization ca
 │   ├── histogram.py              # Histogram statistics
 │   ├── minmax.py                 # Min-max statistics
 │   └── recall_window.py          # Sliding-window statistics
-├── practice/                 # Best practice module (to be optimized; currently only one schema is supported)
+├── quantization_format/      # Quantization format knowledge base (AscendV1 / compressed-tensors / MindIE save formats)
+├── task/                     # Task config and task instance knowledge base (practice + quant/convert configs)
 │   ├── __init__.py
-│   └── interface.py              # Best practice definition
-├── quant_service/            # Quantization service module that converts floating-point models into quantized models and generates quantized weights
-│   ├── __init__.py
-│   ├── dataset_loader_infra.py   # Infrastructure interface for dataset loading
-│   ├── interface.py              # Definition and protocol for the quantization service
-│   ├── key_info_persistence_infra.py
-│   ├── modelslim_v0/             # msModelSlim V0-based LLM quantization service
-│   ├── modelslim_v1/             # msModelSlim V1-based LLM quantization service
-│   ├── multimodal_sd_v1/         # msModelSlim V1-based multimodal generative model quantization service
-│   ├── multimodal_vlm_v1/        # msModelSlim V1-based multimodal understanding model quantization service
-│   └── proxy/                    # Comprehensive quantization service based on the preceding quantization services
+│   ├── practice/                 # Best practice config (PracticeConfig / Metadata)
+│   │   └── config.py
+│   └── quant/                    # LLM / VLM / SD quantization task configs
 ├── quantizer/                # Weight and activation quantization module (to be organized)
 │   ├── __init__.py
 │   ├── attention.py

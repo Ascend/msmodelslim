@@ -263,6 +263,6 @@ setup(
     entry_points={
         'console_scripts': ['msmodelslim=msmodelslim.cli.__main__:main'],
         "msmodelslim.model_adapter.plugins": model_adapter_plugins,
-        **plugin_entry_points,  # 从 config.ini 读取的插件配置（含 quant_service、tuning_strategy、evaluation 等）
+        **plugin_entry_points,  # 从 config.ini 读取的插件配置（含 quant_task、tuning_strategy、evaluation 等）
     },
 )

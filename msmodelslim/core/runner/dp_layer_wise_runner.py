@@ -81,33 +81,6 @@ class DPLayerWiseRunner(LayerWiseRunner):
         super().__init__(adapter, offload_device=offload_device)
         self.backend = backend
 
-    @staticmethod
-    def convert_to_distributed_config_if_needed(processor_cfg: AutoProcessorConfig) -> AutoProcessorConfig:
-        """
-        Convert AscendV1Config to DistributedAscendV1Config if needed for distributed saving.
-
-        Args:
-            processor_cfg: Processor configuration to check and convert
-
-        Returns:
-            Converted processor configuration (or original if no conversion needed)
-        """
-        from msmodelslim.core.quant_service.modelslim_v1.save.ascendv1 import AscendV1Config
-        from msmodelslim.core.quant_service.modelslim_v1.save.ascendv1_distributed import DistributedAscendV1Config
-
-        if isinstance(processor_cfg, AscendV1Config) and not isinstance(processor_cfg, DistributedAscendV1Config):
-            # Convert to DistributedAscendV1Config
-            distributed_cfg = DistributedAscendV1Config(
-                type="ascendv1_saver_distributed",
-                save_directory=processor_cfg.save_directory,
-                part_file_size=processor_cfg.part_file_size,
-                ext=processor_cfg.ext,
-            )
-            get_logger().info("Converted AscendV1Config to DistributedAscendV1Config for distributed saving")
-            return distributed_cfg
-
-        return processor_cfg
-
     def distributed_worker(
         self,
         rank: int,
@@ -351,25 +324,6 @@ class DPLayerWiseRunner(LayerWiseRunner):
         except Exception as e:
             get_logger().error("Failed to start distributed execution: %s", e)
             raise
-
-    def add_processor(self, processor_cfg: AutoProcessorConfig, append: bool = True):
-        """
-        Add a processor configuration to the runner.
-
-        For DPLayerWiseRunner, this method automatically converts AscendV1Config
-        to DistributedAscendV1Config for distributed saving support.
-
-        Args:
-            processor_cfg: Processor configuration to add
-            append: If True, append to the end; if False, insert at the beginning
-        """
-        # Convert AscendV1Config to DistributedAscendV1Config if needed
-        converted_cfg = self.convert_to_distributed_config_if_needed(processor_cfg)
-
-        if append:
-            self.process_config_list.append(converted_cfg)
-        else:
-            self.process_config_list.insert(0, converted_cfg)
 
     def _check_distributed_support(
         self, processor_list: List[AutoProcessorConfig], model: nn.Module

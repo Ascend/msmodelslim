@@ -73,13 +73,13 @@ class {ModelName}AdapterLoader(BaseModelAdapterLoader):
 **Action**:
 
 1. **Base adapter class**: DiT relies on the official inference pipeline for loading, so it must inherit from [BaseModelAdapter](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/model/base.py) (it does not inherit `TransformersModel`).
-2. **Core pipeline interface**: it must inherit from [MultimodalPipelineInterface](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/core/quant_service/multimodal_sd_v1/pipeline_interface.py) (a refactored path).
+2. **Core pipeline interface**: it must inherit from [MultimodalPipelineInterface](../../../../../msmodelslim/app/quant/sd_quant/pipeline_interface.py) (a refactored path).
 3. **Optional algorithm extension interfaces**: inherit `OnlineQuaRotInterface`, `FA3QuantAdapterInterface`, `IterSmoothInterface`, and so on as required by the quantization algorithms (all defined in [Interface Hub](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/model/interface_hub.py)).
 
 ```python
 from msmodelslim.model.base import BaseModelAdapter
 from msmodelslim.model.interface_hub import ModelInfoInterface
-from msmodelslim.core.quant_service.multimodal_sd_v1.pipeline_interface import (
+from msmodelslim.app.quant.sd_quant.pipeline_interface import (
     MultimodalPipelineInterface,
 )
 from msmodelslim.utils.logging import logger_setter
@@ -102,7 +102,7 @@ class {ModelName}ModelAdapter(
 
 ### Step 4: Implement the Pipeline Core Interface Methods
 
-**Objective**: Implement the methods declared in [MultimodalPipelineInterface](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/core/quant_service/multimodal_sd_v1/pipeline_interface.py) to support inference parameter validation, runtime configuration, floating-point inference calibration dump, and layer-wise scheduling.
+**Objective**: Implement the methods declared in [MultimodalPipelineInterface](../../../../../msmodelslim/app/quant/sd_quant/pipeline_interface.py) to support inference parameter validation, runtime configuration, floating-point inference calibration dump, and layer-wise scheduling.
 
 **Action**:
 
@@ -249,7 +249,7 @@ Add configuration items in `config/config.ini` (splitting into independent `mode
 | API or Capability | Brief Description | Link |
 | --- | --- | --- |
 | Interface Hub | A centralized definition and summary of the interfaces that quantization mechanisms and algorithm components require from models | [Interface Hub](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/model/interface_hub.py) |
-| Pipeline Interface | Pipeline interface definition of the multimodal generation quantization service | [pipeline_interface.py](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/core/quant_service/multimodal_sd_v1/pipeline_interface.py) |
+| Pipeline Interface | Pipeline interface definition of the multimodal generation quantization service | [pipeline_interface.py](../../../../../msmodelslim/app/quant/sd_quant/pipeline_interface.py) |
 | DiT Quantization Usage Guide | The complete standard DiT model quantization workflow, configuration protocol, and out-of-the-box examples | [DiT Quantization Usage Guide](usage_diffusion_transformer_quantization.md) |
 | multimodal_sd_modelslim_v1 Configuration Description | Field descriptions for multimodal generation configuration such as `process`/`save`/`multimodal_sd_config` | [multimodal_sd_modelslim_v1 Configuration Description](../../../api_reference/config/quant/multimodal_sd_modelslim_v1.md) |
 | mindie_format_saver Configuration Description | MindIE SD save format and multi-expert write-to-disk description | [mindie_format_saver Configuration Description](../../../api_reference/config/format/mindie_format_saver.md) |

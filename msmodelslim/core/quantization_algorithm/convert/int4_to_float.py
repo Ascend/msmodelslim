@@ -29,7 +29,7 @@ from __future__ import annotations
 import torch
 from torch import nn
 
-from msmodelslim.core.quant_service.modelslim_convert.virtual_module import ModelFreeLinear
+from msmodelslim.core.convert.virtual_module import ModelFreeLinear
 from msmodelslim.core.convert.protocol import ConvertContext
 from msmodelslim.core.convert.types import IRKind, LossLevel
 from msmodelslim.core.quantization_algorithm.convert.base import BaseConvertProcessor

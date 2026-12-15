@@ -134,7 +134,7 @@ def _public_processors(auto_cls: type) -> List[type]:
 
 def _is_saver_config(cls: type) -> bool:
     try:
-        from msmodelslim.core.quant_service.modelslim_v1.save.saver import AutoSaverBaseConfig
+        from msmodelslim.core.quantization_format.ascendV1_format.save.saver import AutoSaverBaseConfig
         from msmodelslim.core.quantization_format.base import QuantFormatConfig
     except Exception:
         return "Saver" in cls.__name__ or "Format" in cls.__name__
@@ -154,13 +154,13 @@ def _public_formats() -> List[type]:
 
 
 def _root_configs() -> List[type]:
-    from msmodelslim.core.practice.interface import PracticeConfig
-    from msmodelslim.core.quant_service.modelslim_convert.quant_config import ModelslimConvertQuantConfig
-    from msmodelslim.core.quant_service.modelslim_v1.quant_config import ModelslimV1QuantConfig
-    from msmodelslim.core.quant_service.multimodal_sd_v1.quant_config import (
+    from msmodelslim.core.task.practice.config import PracticeConfig
+    from msmodelslim.core.task.convert.config import ModelslimConvertQuantConfig
+    from msmodelslim.core.task.quant.llm.config import ModelslimV1QuantConfig
+    from msmodelslim.core.task.quant.sd.config import (
         MultimodalSDModelslimV1QuantConfig,
     )
-    from msmodelslim.core.quant_service.multimodal_vlm_v1.quant_config import (
+    from msmodelslim.core.task.quant.vlm.config import (
         MultimodalVLMModelslimV1QuantConfig,
     )
 
@@ -174,7 +174,7 @@ def _root_configs() -> List[type]:
 
 
 def _extra_convert_models() -> List[type]:
-    from msmodelslim.core.quant_service.modelslim_convert.config_mapper import (
+    from msmodelslim.core.task.convert.config_mapper import (
         ConvertOpConfig,
         ConvertPreprocessConfig,
         RenamePattern,
@@ -280,7 +280,7 @@ def _should_keep(cls: type) -> bool:
         except Exception:
             return False
     try:
-        from msmodelslim.core.quant_service.modelslim_v1.save.saver import AutoSaverBaseConfig
+        from msmodelslim.core.quantization_format.ascendV1_format.save.saver import AutoSaverBaseConfig
 
         if issubclass(cls, AutoSaverBaseConfig):
             return False
@@ -318,18 +318,21 @@ def _collect_seeds() -> List[type]:
 
 
 def _category_for(cls: type) -> str:
-    from msmodelslim.core.practice.interface import PracticeConfig
-    from msmodelslim.core.quant_service.interface import BaseQuantConfig
+    from msmodelslim.core.task.practice.config import PracticeConfig
+    from msmodelslim.core.task.quant.interface import QuantTaskConfig
     from msmodelslim.core.quantization_format.base import QuantFormatConfig
     from msmodelslim.core.quantization_algorithm.base import AutoProcessorConfig
 
-    # PracticeConfig 是 metadata + task 的最佳实践任务配置，作为独立任务页生成，
-    # 用于展示 metadata、task（apiversion + spec）与嵌套配置的完整结构。
+    # PracticeConfig 与 QuantTaskConfig 一样作为完整配置出页：
+    # 同时展示 metadata + task（apiversion + spec）侧的完整嵌套配置结构。
     if cls in _auto_tuning_targets():
         return "自动调优"
-    if cls is PracticeConfig or issubclass(cls, BaseQuantConfig):
+    if cls is PracticeConfig or issubclass(cls, QuantTaskConfig):
         return "任务配置"
-    if cls.__name__.endswith("ServiceConfig"):
+    # 量化任务的 spec 模型：历史 *ServiceConfig，现已统一为 *TaskConfig；
+    # EvaluateServiceConfig 等调优配置仍以 ServiceConfig 结尾，上面已优先归入自动调优。
+    name = cls.__name__
+    if name.endswith("ServiceConfig") or (name.endswith("TaskConfig") and name != "QuantTaskConfig"):
         return "服务规格"
     if issubclass(cls, QuantFormatConfig):
         return "保存格式"
@@ -339,7 +342,7 @@ def _category_for(cls: type) -> str:
 
 
 def _refers_to_saver(annotation: Any) -> bool:
-    from msmodelslim.core.quant_service.modelslim_v1.save.saver import AutoSaverBaseConfig
+    from msmodelslim.core.quantization_format.ascendV1_format.save.saver import AutoSaverBaseConfig
     from msmodelslim.core.quantization_format.base import QuantFormatConfig
 
     return annotation_refers_to(annotation, QuantFormatConfig) or annotation_refers_to(annotation, AutoSaverBaseConfig)
@@ -443,7 +446,7 @@ def _yaml_paths(models: Sequence[type]) -> Tuple[Dict[type, str], Dict[type, typ
         "SaveConfig",
         "ParallelSpecConfig",
         "ConvertDefaults",
-        "ModelslimConvertServiceConfig",
+        "ModelslimConvertTaskConfig",
         "ModelslimConvertQuantConfig",
     }
     tuning_names = {
@@ -538,7 +541,7 @@ def _nested_refs(
                 if ev in slugs:
                     refs.append((field_path, slugs[ev], "type 分派"))
             continue
-        if cls.__name__ == "ModelslimConvertServiceConfig" and name == "preprocess":
+        if cls.__name__ == "ModelslimConvertTaskConfig" and name == "preprocess":
             for nested in convert_models:
                 refs.append((f"{field_path}[]", slugs[nested], "type 分派"))
             continue
@@ -608,7 +611,7 @@ def _dispatch_bases_for(cls: type, yaml_path: str) -> Dict[str, str]:
         if annotation_refers_to(ann, _evaluate_service_config_base()):
             bases[field_path] = "EvaluateServiceConfig"
             continue
-        if cls.__name__ == "ModelslimConvertServiceConfig" and name == "preprocess":
+        if cls.__name__ == "ModelslimConvertTaskConfig" and name == "preprocess":
             # 转换侧 preprocess 按 type 分派 rename / convert 两类预处理步骤。
             bases[f"{field_path}[]"] = "PreprocessConfig"
             continue
@@ -695,7 +698,7 @@ def _apiversion_of(root_cls: type) -> Optional[str]:
     module = inspect.getmodule(root_cls)
     if module is None:
         return None
-    service_name = module.__name__.replace("quant_config", "quant_service")
+    service_name = module.__name__  # config 模块即含 apiversion 字段
     try:
         service_mod = importlib.import_module(service_name)
     except Exception:
@@ -779,7 +782,7 @@ def _inject_required_save(root_cls: type, wrapped: Dict[str, Any], format_standi
     if spec_info is None:
         return
     try:
-        from msmodelslim.core.quant_service.modelslim_v1.save.saver import AutoSaverBaseConfig
+        from msmodelslim.core.quantization_format.ascendV1_format.save.saver import AutoSaverBaseConfig
     except Exception:
         return
     for spec_cls in collect_nested_models(spec_info.annotation):

@@ -31,8 +31,6 @@ from torch import nn
 from msmodelslim.core.base.protocol import ProcessRequest
 from msmodelslim.core.const import DeviceType
 from msmodelslim.core.context import ContextFactory, ContextManager
-from msmodelslim.core.quant_service.modelslim_v1.save.ascendv1 import AscendV1Config
-from msmodelslim.core.quant_service.modelslim_v1.save.ascendv1_distributed import DistributedAscendV1Config
 from msmodelslim.core.runner.dp_layer_wise_runner import DPLayerWiseRunner
 from msmodelslim.core.runner.pipeline_interface import PipelineInterface
 from msmodelslim.core.quantization_algorithm.base import AutoProcessorConfig, AutoSessionProcessor
@@ -126,37 +124,6 @@ class TestDPLayerWiseRunnerInit(unittest.TestCase):
 
 
 @unittest.skipIf(not is_npu_available(), "NPU not available")
-class TestConvertToDistributedConfig(unittest.TestCase):
-    """测试 convert_to_distributed_config_if_needed 静态方法"""
-
-    def test_convert_ascendv1_config(self):
-        """测试将 AscendV1Config 转换为 DistributedAscendV1Config"""
-        original_config = AscendV1Config(
-            type="ascendv1_saver", save_directory="/test/path", part_file_size=8, ext={"key": "value"}
-        )
-
-        converted = DPLayerWiseRunner.convert_to_distributed_config_if_needed(original_config)
-
-        self.assertIsInstance(converted, DistributedAscendV1Config)
-        self.assertEqual(converted.save_directory, "/test/path")
-        self.assertEqual(converted.part_file_size, 8)
-        self.assertEqual(converted.type, "ascendv1_saver_distributed")
-
-    def test_no_convert_already_distributed_config(self):
-        """测试不转换已经是 DistributedAscendV1Config 的配置"""
-        original_config = DistributedAscendV1Config(type="ascendv1_saver_distributed", save_directory="/test/path")
-
-        converted = DPLayerWiseRunner.convert_to_distributed_config_if_needed(original_config)
-        self.assertIs(converted, original_config)
-
-    def test_no_convert_other_config(self):
-        """测试不转换其他类型的配置"""
-        original_config = MockProcessorConfig(type="mock_processor")
-        converted = DPLayerWiseRunner.convert_to_distributed_config_if_needed(original_config)
-        self.assertIs(converted, original_config)
-
-
-@unittest.skipIf(not is_npu_available(), "NPU not available")
 class TestAddProcessor(unittest.TestCase):
     """测试 add_processor 方法"""
 
@@ -174,16 +141,6 @@ class TestAddProcessor(unittest.TestCase):
         self.assertEqual(len(runner.process_config_list), 2)
         self.assertIs(runner.process_config_list[0], config2)
         self.assertIs(runner.process_config_list[1], config1)
-
-    def test_add_processor_auto_convert_ascendv1(self):
-        """测试自动转换 AscendV1Config 为 DistributedAscendV1Config"""
-        adapter = MockPipelineInterface()
-        runner = DPLayerWiseRunner(adapter)
-
-        config = AscendV1Config(type="ascendv1_saver", save_directory="/test/path")
-        runner.add_processor(config, append=True)
-
-        self.assertIsInstance(runner.process_config_list[0], DistributedAscendV1Config)
 
 
 @unittest.skipIf(not is_npu_available(), "NPU not available")

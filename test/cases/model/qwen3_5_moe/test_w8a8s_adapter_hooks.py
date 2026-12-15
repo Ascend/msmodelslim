@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from msmodelslim.core.quant_service.modelslim_v0.pipeline_interface import PipelineInterface
+from msmodelslim.app.quant.v0_quant.v0_quant_interface import V0QuantInterface
 from msmodelslim.model.interface_hub import ModelSlimPipelineInterfaceV0
 from msmodelslim.model.qwen3_5_moe.model_adapter import Qwen3_5ModelAdapter
 
@@ -21,10 +21,10 @@ def test_adapter_implements_v0_pipeline_and_keeps_v1():
     )
 
     assert issubclass(Qwen3_5ModelAdapter, ModelSlimPipelineInterfaceV0)
-    assert issubclass(Qwen3_5ModelAdapter, PipelineInterface)
+    assert issubclass(Qwen3_5ModelAdapter, V0QuantInterface)
     assert Qwen3_5ModelAdapter.uses_image_calib(None) is True
-    assert PipelineInterface.uses_image_calib(None) is False
-    assert PipelineInterface.modelslim_v0_save_postprocess(None, "unused") is None
+    assert V0QuantInterface.uses_image_calib(None) is False
+    assert V0QuantInterface.modelslim_v0_save_postprocess(None, "unused") is None
     assert callable(getattr(Qwen3_5ModelAdapter, "load_model"))
     assert callable(getattr(Qwen3_5ModelAdapter, "handle_dataset_by_batch"))
     assert callable(getattr(Qwen3_5ModelAdapter, "modelslim_v0_save_postprocess"))

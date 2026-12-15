@@ -22,7 +22,7 @@ See the Mulan PSL v2 for more details.
 from abc import abstractmethod
 from typing import Generator, Optional
 
-from msmodelslim.core.practice import PracticeConfig
+from msmodelslim.core.task.practice.config import PracticeConfig
 from msmodelslim.core.tune_strategy import ITuningStrategy
 from msmodelslim.core.tune_strategy.interface import StrategyConfig, EvaluateResult
 from msmodelslim.core.const import DeviceType

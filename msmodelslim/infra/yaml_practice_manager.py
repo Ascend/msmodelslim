@@ -23,8 +23,8 @@ from pathlib import Path
 from typing import Dict, Generator, List, Optional, Tuple
 
 from msmodelslim.app.auto_tuning import PracticeManagerInfra as atpm
-from msmodelslim.app.naive_quantization import PracticeManagerInfra as nqpm
-from msmodelslim.core.practice import Metadata, PracticeConfig
+from msmodelslim.app.quant.one_click_quant import PracticeManagerInfra as nqpm
+from msmodelslim.core.task.practice.config import Metadata, PracticeConfig
 from msmodelslim.utils.exception import SecurityError, UnsupportedError, SpecError
 from msmodelslim.utils.security import get_valid_read_path, get_write_directory
 from msmodelslim.utils.yaml_database import YamlDatabase

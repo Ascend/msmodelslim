@@ -30,9 +30,9 @@ from msmodelslim.core.analysis_service import (
 )
 from msmodelslim.core.const import DeviceType
 from msmodelslim.core.context import ContextConfig, ContextFactory
-from msmodelslim.core.practice import Metadata, PracticeConfig
-from msmodelslim.core.quant_service.modelslim_v1.quant_config import (
-    ModelslimV1ServiceConfig,
+from msmodelslim.core.task.practice.config import Metadata, PracticeConfig
+from msmodelslim.core.task.quant.llm.config import (
+    ModelslimV1TaskConfig,
     load_specific_config,
 )
 from msmodelslim.core.runner.pipeline_interface import PipelineInterface
@@ -134,9 +134,9 @@ class BinaryFallbackStrategy(BaseTuningStrategy, ITuningStrategy):
         get_logger().info("[BinaryFallback] Sensitivity analysis returned %d rollback candidates.", len(candidates))
         return candidates
 
-    def _get_v1_spec(self) -> ModelslimV1ServiceConfig:
+    def _get_v1_spec(self) -> ModelslimV1TaskConfig:
         spec = self.config.template.spec
-        if isinstance(spec, ModelslimV1ServiceConfig):
+        if isinstance(spec, ModelslimV1TaskConfig):
             return spec
         return load_specific_config(spec)
 

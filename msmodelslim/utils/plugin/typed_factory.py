@@ -25,14 +25,18 @@ See the Mulan PSL v2 for more details.
 
 使用示例:
     from msmodelslim.utils.plugin.typed_factory import TypedFactory
-    from msmodelslim.core.quant_service.interface import QuantServiceConfig
-    from msmodelslim.core.quant_service import IQuantService
+    from msmodelslim.utils.plugin import TypedConfig
 
-    # 创建工厂实例（entry_point_group 从 QuantServiceConfig 的 plugin_entry 读取）
-    factory = TypedFactory[IQuantService](config_base_class=QuantServiceConfig)
+    @TypedConfig.plugin_entry(entry_point_group="demo.plugins")
+    class DemoConfig(TypedConfig):
+        type: TypedConfig.TypeField = "demo"
 
-    # 使用 config 创建对象，返回类型为 IQuantService
-    service = factory.create(config, **extra_kwargs)
+    class DemoComponent:
+        def __init__(self, config: DemoConfig, **kwargs):
+            self.config = config
+
+    factory = TypedFactory[DemoComponent](config_base_class=DemoConfig)
+    component = factory.create(DemoConfig(), **extra_kwargs)
 """
 from typing import Type, TypeVar, Generic  # noqa: E402
 
@@ -51,13 +55,16 @@ class TypedFactory(Generic[T]):
     类型化工厂类：根据 config 的 TypeField 动态加载对象类并用 config 初始化
 
     使用示例:
-        from msmodelslim.utils.plugin.typed_factory import TypedFactory
-        from msmodelslim.core.quant_service.interface import QuantServiceConfig
-        from msmodelslim.core.quant_service import IQuantService
+        @TypedConfig.plugin_entry(entry_point_group="demo.plugins")
+        class DemoConfig(TypedConfig):
+            type: TypedConfig.TypeField = "demo"
 
-        # 创建工厂实例（entry_point_group 从 config_base_class 的 plugin_entry 读取）
-        factory = TypedFactory[IQuantService](config_base_class=QuantServiceConfig)
-        service = factory.create(quant_service_config, **extra_kwargs)
+        class DemoComponent:
+            def __init__(self, config: DemoConfig, **kwargs):
+                self.config = config
+
+        factory = TypedFactory[DemoComponent](config_base_class=DemoConfig)
+        component = factory.create(DemoConfig(), **extra_kwargs)
     """
 
     def __init__(self, config_base_class: Type[BaseModel]):

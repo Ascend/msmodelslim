@@ -17,151 +17,132 @@ EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
 MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
 See the Mulan PSL v2 for more details.
 -------------------------------------------------------------------------
+
+msmodelslim.utils.plugin.typed_factory 模块的单元测试。
+
+通过 register_plugin 注册真实 Demo 插件，覆盖工厂创建与失败路径；不 mock 加载器。
 """
-# pylint: disable=pointless-string-statement
 
-"""
-msmodelslim.utils.plugin.typed_factory 模块的单元测试（unittest TestCase + pytest 辅助）
-"""
+import unittest
 
-import unittest  # noqa: E402
-from unittest.mock import patch  # noqa: E402
+from pydantic import BaseModel
 
-from pydantic import BaseModel  # noqa: E402
-
-from msmodelslim.utils.exception import ToDoError, UnsupportedError  # noqa: E402
-from msmodelslim.utils.plugin import TypedConfig, TypedFactory  # noqa: E402
+from msmodelslim.utils.exception import ToDoError, UnsupportedError
+from msmodelslim.utils.plugin import TypedConfig, TypedFactory, register_plugin
 
 
-@TypedConfig.plugin_entry(entry_point_group="test.group")
-class TestPluginConfig(TypedConfig):
-    """测试用配置类，继承 TypedConfig；单测中通过 mock 插件加载避免依赖真实 entry_points。"""
-
-    kind: TypedConfig.TypeField
+@TypedConfig.plugin_entry(entry_point_group="test.typed_factory.demo")
+class DemoConfig(TypedConfig):
+    kind: TypedConfig.TypeField = "demo"
     value: int = 0
 
 
-def _mock_load_plugin_config_class(entry_point_group: str, plugin_type: str):
-    """单测用：对 test.group 直接返回 TestPluginConfig，不走真实插件加载。"""
-    if entry_point_group == "test.group":
-        return TestPluginConfig
-    raise NotImplementedError("Only test.group is mocked in this test module.")
+class DemoComponent:
+    def __init__(self, config: DemoConfig, **kwargs):
+        self.config = config
+        self.kwargs = kwargs
+
+
+@TypedConfig.plugin_entry(entry_point_group="test.typed_factory.keyword")
+class KeywordDemoConfig(TypedConfig):
+    kind: TypedConfig.TypeField = "keyword_demo"
+    value: int = 0
+
+
+class KeywordOnlyComponent:
+    """仅接受 config= 关键字，用于看护 positional 失败后的 keyword 回退。"""
+
+    def __init__(self, *, config: KeywordDemoConfig, **kwargs):
+        self.config = config
+        self.kwargs = kwargs
+
+
+@TypedConfig.plugin_entry(entry_point_group="test.typed_factory.bad")
+class BadDemoConfig(TypedConfig):
+    kind: TypedConfig.TypeField = "bad_demo"
+    value: int = 0
+
+
+class FieldOnlyComponent:
+    """既不接受位置 config 也不接受 config=，用于看护实例化失败。"""
+
+    def __init__(self, kind: str, value: int, **kwargs):
+        self.kind = kind
+        self.value = value
+        self.kwargs = kwargs
+
+
+def _get_demo_plugin():
+    return DemoConfig, DemoComponent
+
+
+def _get_keyword_plugin():
+    return KeywordDemoConfig, KeywordOnlyComponent
+
+
+def _get_bad_plugin():
+    return BadDemoConfig, FieldOnlyComponent
+
+
+register_plugin(_get_demo_plugin)
+register_plugin(_get_keyword_plugin)
+register_plugin(_get_bad_plugin)
 
 
 class TestTypedFactory(unittest.TestCase):
-    """测试 TypedFactory 工厂类（一一对应 TypedFactory 代码类）"""
-
     def test_init_raise_todo_error_when_config_base_class_not_plugin_entry(self):
-        """当 config_base_class 未经 @TypedConfig.plugin_entry 装饰时，应抛出 ToDoError"""
-
         class PlainConfig(BaseModel):
             kind: TypedConfig.TypeField
             value: int = 0
 
         with self.assertRaises(ToDoError) as cm:
-            TypedFactory[object](config_base_class=PlainConfig)
+            TypedFactory[DemoComponent](config_base_class=PlainConfig)
         self.assertIn("must be decorated with", str(cm.exception))
         self.assertIn("plugin_entry", str(cm.exception))
 
     def test_create_raise_unsupported_error_when_config_type_mismatch(self):
-        """当 config 不是指定基类实例时，应抛出 UnsupportedError"""
-
         class OtherConfig(BaseModel):
             x: int = 0
 
-        factory = TypedFactory[object](config_base_class=TestPluginConfig)
+        factory = TypedFactory[DemoComponent](config_base_class=DemoConfig)
         with self.assertRaises(UnsupportedError) as cm:
             factory.create(OtherConfig())
-        msg = str(cm.exception)
-        self.assertIn("Config must be an instance of TestPluginConfig", msg)
+        self.assertIn("Config must be an instance of DemoConfig", str(cm.exception))
 
-    @patch('msmodelslim.utils.plugin.typed_config.load_plugin_config_class', side_effect=_mock_load_plugin_config_class)
-    def test_create_raise_todo_error_when_missing_type_field_value(self, mock_load_config):
-        """当 config 中类型字段值为空时，应抛出 ToDoError"""
-
-        factory = TypedFactory[object](config_base_class=TestPluginConfig)
-        cfg = TestPluginConfig(kind="")
+    def test_create_raise_todo_error_when_missing_type_field_value(self):
+        factory = TypedFactory[DemoComponent](config_base_class=DemoConfig)
+        cfg = DemoConfig.model_construct(kind="", value=0)
 
         with self.assertRaises(ToDoError) as cm:
             factory.create(cfg)
+        self.assertIn("Attr kind is required in the configuration", str(cm.exception))
 
-        msg = str(cm.exception)
-        self.assertIn("Attr kind is required in the configuration", msg)
+    def test_create_return_demo_component_when_plugin_registered(self):
+        factory = TypedFactory[DemoComponent](config_base_class=DemoConfig)
+        cfg = DemoConfig(kind="demo", value=5)
 
-    @patch('msmodelslim.utils.plugin.typed_config.load_plugin_config_class', side_effect=_mock_load_plugin_config_class)
-    def test_create_return_instance_when_plugin_accepts_config_positional(self, mock_load_config):
-        """当插件类 __init__ 接受 (config, **kwargs) 形式时，应按关键字参数创建实例"""
+        inst = factory.create(cfg, flag=True)
 
-        from msmodelslim.utils.plugin import typed_factory as typed_factory_module
-
-        factory = TypedFactory[object](config_base_class=TestPluginConfig)
-        cfg = TestPluginConfig(kind="service_a", value=5)
-
-        class ServiceA:
-            def __init__(self, config, **kwargs):
-                self.config = config
-                self.kwargs = kwargs
-
-        def fake_load(group, plugin_type):
-            self.assertEqual("test.group", group)
-            self.assertEqual("service_a", plugin_type)
-            return ServiceA
-
-        with patch.object(typed_factory_module, "load_plugin_component_class", fake_load):
-            inst = factory.create(cfg, flag=True)
-
-        self.assertIsInstance(inst, ServiceA)
+        self.assertIsInstance(inst, DemoComponent)
         self.assertIs(cfg, inst.config)
         self.assertEqual({"flag": True}, inst.kwargs)
+        self.assertEqual(5, inst.config.value)
 
-    @patch('msmodelslim.utils.plugin.typed_config.load_plugin_config_class', side_effect=_mock_load_plugin_config_class)
-    def test_create_return_instance_when_plugin_accepts_config_keyword(self, mock_load_config):
-        """当插件类 __init__ 接受 config 关键字参数时，应按照关键字参数创建实例"""
+    def test_create_return_instance_when_plugin_accepts_config_keyword_only(self):
+        factory = TypedFactory[KeywordOnlyComponent](config_base_class=KeywordDemoConfig)
+        cfg = KeywordDemoConfig(kind="keyword_demo", value=7)
 
-        from msmodelslim.utils.plugin import typed_factory as typed_factory_module
+        inst = factory.create(cfg, x="x", y=2)
 
-        factory = TypedFactory[object](config_base_class=TestPluginConfig)
-        cfg = TestPluginConfig(kind="service_b", value=7)
-
-        class ServiceB:
-            def __init__(self, config: TestPluginConfig, **kwargs):
-                self.config = config
-                self.kwargs = kwargs
-
-        def fake_load(group, plugin_type):
-            self.assertEqual("test.group", group)
-            self.assertEqual("service_b", plugin_type)
-            return ServiceB
-
-        with patch.object(typed_factory_module, "load_plugin_component_class", fake_load):
-            inst = factory.create(cfg, x="x", y=2)
-
-        self.assertIsInstance(inst, ServiceB)
+        self.assertIsInstance(inst, KeywordOnlyComponent)
         self.assertIs(cfg, inst.config)
         self.assertEqual({"x": "x", "y": 2}, inst.kwargs)
 
-    @patch('msmodelslim.utils.plugin.typed_config.load_plugin_config_class', side_effect=_mock_load_plugin_config_class)
-    def test_create_raise_todo_error_when_plugin_accepts_only_field_args(self, mock_load_config):
-        """当插件类既不接受 (config, **kwargs) 也不接受 (config=config, **kwargs) 时，应抛出 ToDoError"""
+    def test_create_raise_todo_error_when_plugin_accepts_only_field_args(self):
+        factory = TypedFactory[FieldOnlyComponent](config_base_class=BadDemoConfig)
+        cfg = BadDemoConfig(kind="bad_demo", value=3)
 
-        from msmodelslim.utils.plugin import typed_factory as typed_factory_module
-
-        factory = TypedFactory[object](config_base_class=TestPluginConfig)
-        cfg = TestPluginConfig(kind="service_c", value=3)
-
-        class ServiceC:
-            def __init__(self, kind: str, value: int, **kwargs):
-                self.kind = kind
-                self.value = value
-                self.kwargs = kwargs
-
-        def fake_load(group, plugin_type):
-            self.assertEqual("test.group", group)
-            self.assertEqual("service_c", plugin_type)
-            return ServiceC
-
-        with patch.object(typed_factory_module, "load_plugin_component_class", fake_load):
-            with self.assertRaises(ToDoError) as cm:
-                factory.create(cfg, extra="ok")
+        with self.assertRaises(ToDoError) as cm:
+            factory.create(cfg, extra="ok")
         self.assertIn("Failed to instantiate", str(cm.exception))
-        self.assertIn("ServiceC", str(cm.exception))
+        self.assertIn("FieldOnlyComponent", str(cm.exception))

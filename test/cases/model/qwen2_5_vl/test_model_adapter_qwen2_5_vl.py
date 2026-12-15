@@ -34,7 +34,7 @@ except ModuleNotFoundError as e:
 from msmodelslim.core.base.protocol import ProcessRequest
 from msmodelslim.core.const import DeviceType
 from msmodelslim.core.graph import AdapterConfig, MappingConfig
-from msmodelslim.infra.dataset_loader.vlm_dataset_loader import VlmCalibSample
+from msmodelslim.app.quant.vlm_quant.dataset_loader_infra import VlmCalibSample
 from msmodelslim.utils.exception import InvalidModelError, UnsupportedError
 
 try:

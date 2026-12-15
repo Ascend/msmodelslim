@@ -27,7 +27,6 @@ import torch
 from msmodelslim.core.const import DeviceType
 from msmodelslim.core.runner.layer_wise_runner import LayerWiseRunner
 from msmodelslim.core.runner.pipeline_interface import PipelineInterface
-from msmodelslim.core.quant_service.dataset_loader_infra import DatasetLoaderInfra
 from msmodelslim.core.context import ContextManager
 from msmodelslim.core.context.interface import IContextFactory
 from msmodelslim.core.quantization_algorithm.analysis.distributed_utils import (
@@ -43,6 +42,7 @@ from msmodelslim.utils.logging import logger_setter, get_logger
 from msmodelslim.utils.seed import seed_all
 
 from .pipeline_loader_infra import AnalysisPipelineLoaderInfra
+from ..dataset_loader_infra import DatasetLoaderInfra
 from ..interface import (
     AnalysisConfig,
     AnalysisResult,
@@ -67,9 +67,9 @@ class PipelineAnalysisService(IAnalysisService):
         self.context_factory = context_factory
         self.pipeline_loader = pipeline_loader
 
-    def _iter_dataset_loaders(self) -> List[DatasetLoaderInfra]:
-        """Candidate loaders in try order; not bound to a specific model adapter."""
-        loaders: List[DatasetLoaderInfra] = []
+    def _iter_dataset_loaders(self) -> List[Any]:
+        """Candidate loaders in try order (text / multimodal ports, same analysis protocol)."""
+        loaders: List[Any] = []
         if self.dataset_loader is not None:
             loaders.append(self.dataset_loader)
         if self.vlm_dataset_loader is not None:

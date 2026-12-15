@@ -1199,7 +1199,7 @@ def test_indexer_export_reloads_expected_nodes_when_legacy_or_hif8_is_configured
     expected,
 ):
     import json
-    from msmodelslim.core.quant_service.modelslim_v1.save.ascendv1 import AscendV1Config, AscendV1Saver
+    from msmodelslim.core.quantization_format.ascendV1_format.save.ascendv1 import AscendV1Config, AscendV1Saver
     from msmodelslim.core.quantization_format.ascendV1_format.format import AscendV1Format
 
     model = nn.Module()

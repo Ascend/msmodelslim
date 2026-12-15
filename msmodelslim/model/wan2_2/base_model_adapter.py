@@ -1,5 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: UTF-8 -*-
+# pylint: disable=too-many-lines
 
 """
 -------------------------------------------------------------------------
@@ -53,7 +54,7 @@ from msmodelslim.utils.memory import (
     get_device_allocated_memory,
     get_device_reserved_memory,
 )
-from msmodelslim.infra.dataset_loader.vlm_dataset_loader import VlmCalibSample
+from msmodelslim.app.quant.vlm_quant.dataset_loader_infra import VlmCalibSample
 from ..interface_hub import (
     ModelInfoInterface,
     MultimodalPipelineInterface,
@@ -230,7 +231,7 @@ class Wan2_2BaseModelAdapter(
         if self.scene_task in DUAL_EXPERT_SCENE_TASKS:
             action = (
                 "Ensure init_model() calls _bind_expert_sub_adapters with keys "
-                "'low_noise_model' and 'high_noise_model' matching QuantService expert names."
+                "'low_noise_model' and 'high_noise_model' matching SD quant app expert names."
             )
         elif expert_name == "":
             action = "Ensure init_model() binds expert '' for TI2V single DiT."
@@ -474,7 +475,7 @@ class Wan2_2BaseModelAdapter(
         - 其它 -> Wan2_2ExpertSubAdapter
 
         如需 low/high 差异化（forward/visit/context/process），
-        子类覆盖 _create_expert_sub_adapter 即可，无需改 quant_service。
+        子类覆盖 _create_expert_sub_adapter 即可，无需改量化应用编排。
         """
         adapters: Dict[str, Wan2_2ExpertSubAdapter] = {}
         for expert_name, module in expert_modules.items():

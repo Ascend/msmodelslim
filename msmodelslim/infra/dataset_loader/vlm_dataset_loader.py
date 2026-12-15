@@ -20,24 +20,20 @@ See the Mulan PSL v2 for more details.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Optional
 
-from msmodelslim.core.quant_service import DatasetLoaderInfra
+from msmodelslim.app.eval.dataset_loader_infra import DatasetLoaderInfra as EvalDatasetLoaderInfra
+from msmodelslim.app.quant.sd_quant.dataset_loader_infra import DatasetLoaderInfra as SdDatasetLoaderInfra
+from msmodelslim.app.quant.v0_quant.dataset_loader_infra import DatasetLoaderInfra as V0DatasetLoaderInfra
+from msmodelslim.app.quant.vlm_quant.dataset_loader_infra import VlmCalibSample
+from msmodelslim.app.quant.vlm_quant.dataset_loader_infra import DatasetLoaderInfra as VLMDatasetLoaderInfra
+from msmodelslim.core.analysis_service.dataset_loader_infra import (
+    DatasetLoaderInfra as AnalysisDatasetLoaderInfra,
+)
 from msmodelslim.utils.exception import InvalidDatasetError
 from msmodelslim.utils.logging import get_logger, logger_setter
 from msmodelslim.utils.security import get_valid_read_path, check_read_permission
-
-
-@dataclass
-class VlmCalibSample:
-    """Calibration sample for multimodal VLM."""
-
-    text: str
-    image: Optional[str] = None
-    audio: Optional[str] = None
-    video: Optional[str] = None
 
 
 def _resolve_dataset_path(dataset_name: str, dataset_dir: Optional[Path]) -> Path:
@@ -89,7 +85,13 @@ def _resolve_dataset_path(dataset_name: str, dataset_dir: Optional[Path]) -> Pat
 
 
 @logger_setter("msmodelslim.infra.vlm_dataset_loader")
-class VLMDatasetLoader(DatasetLoaderInfra):
+class VLMDatasetLoader(
+    VLMDatasetLoaderInfra,
+    SdDatasetLoaderInfra,
+    V0DatasetLoaderInfra,
+    EvalDatasetLoaderInfra,
+    AnalysisDatasetLoaderInfra,
+):
     """
     Refactored VLM dataset loader with chain-of-responsibility routing.
 
@@ -128,7 +130,7 @@ class VLMDatasetLoader(DatasetLoaderInfra):
             get_valid_read_path(str(resolved_path), is_dir=resolved_path.is_dir(), check_user_stat=True)
         )
 
-        # Import loaders lazily to avoid circular import with VlmCalibSample definition.
+        # Import loaders lazily to keep the entry module light.
         from .jsonl_dataset_loader import JsonlDatasetLoader
         from .indexed_directory_dataset_loader import IndexedDirectoryDatasetLoader
         from .legacy_directory_dataset_loader import LegacyDirectoryDatasetLoader

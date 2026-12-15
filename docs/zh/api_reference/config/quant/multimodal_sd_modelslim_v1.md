@@ -1,4 +1,4 @@
-<!-- generated-by: tools.config_docgen ; class: msmodelslim.core.quant_service.multimodal_sd_v1.quant_config.MultimodalSDModelslimV1QuantConfig -->
+<!-- generated-by: tools.config_docgen ; class: msmodelslim.core.task.quant.sd.config.MultimodalSDModelslimV1QuantConfig -->
 > **自动生成文档，请勿手工修改。**
 >
 > 本页由 `tools.config_docgen` 根据源码注解生成。
@@ -13,7 +13,7 @@
 | 项目 | 内容 |
 |------|------|
 | 配置类 | `MultimodalSDModelslimV1QuantConfig` |
-| 源码 | [quant_config.py](../../../../../msmodelslim/core/quant_service/multimodal_sd_v1/quant_config.py) |
+| 源码 | [config.py](../../../../../msmodelslim/core/task/quant/sd/config.py) |
 
 ## 2. 参数列表
 
@@ -28,7 +28,7 @@
 
 - 无。
 
-<h3 id="2-2-multimodal-sd-modelslim-v1-spec">2.2 MultimodalSDServiceConfig</h3>
+<h3 id="2-2-multimodal-sd-modelslim-v1-spec">2.2 MultimodalSDTaskConfig</h3>
 
 `multimodal_sd_modelslim_v1` 服务的 spec 结构。
 
@@ -36,8 +36,8 @@
 
 | 字段路径 | 类型 | 必选/可选 | 默认值 | 取值范围或格式 | 含义 | 引用配置 |
 |----------|------|-----------|--------|----------------|------|----------|
-| `runner` | `string` | 可选 | `layer_wise` | `auto`、`model_wise`、`layer_wise`、`dp_layer_wise` | 流水线执行方式：`layer_wise` 逐层计算（默认）、`auto` 按设备数量自动选择、`model_wise` 整模型计算、`dp_layer_wise` 数据并行逐层计算。目前本服务仅支持 `layer_wise`；配置为 `auto`、`model_wise` 或 `dp_layer_wise` 时会警告并回退为 `layer_wise`。 | 无 |
-| `prior` | `list[object]` | 可选 | `[]` | — | 前置阶段列表，每阶段含 process 与 dataset；当前量化服务不执行该字段，请保持为空。 | 本页 <a href="#2-2-1-prior-stage-config">§2.2.1</a> |
+| `runner` | `string` | 可选 | `layer_wise` | `auto`、`model_wise`、`layer_wise`、`dp_layer_wise` | 流水线执行方式：`layer_wise` 逐层计算（默认）、`auto` 按设备数量自动选择、`model_wise` 整模型计算、`dp_layer_wise` 数据并行逐层计算。目前本应用仅支持 `layer_wise`；配置为 `auto`、`model_wise` 或 `dp_layer_wise` 时会警告并回退为 `layer_wise`。 | 无 |
+| `prior` | `list[object]` | 可选 | `[]` | — | 前置阶段列表，每阶段含 process 与 dataset；当前 SD 量化应用不执行该字段，请保持为空。 | 本页 <a href="#2-2-1-prior-stage-config">§2.2.1</a> |
 | `process` | `list[object]` | 可选 | `[]` | — | 量化处理器链，按顺序执行；每个元素是 `type` 分派的处理器配置。本协议不支持 `adapt_rotation`。 | 本页 <a href="#2-2-2-autoprocessorconfig">§2.2.2</a> |
 | `per_expert` | `object / null` | 可选 | `null` | — | 按专家覆盖 process 的字典；值为该专家的 Processor 列表。某专家在此出现则整链替换，否则回退 process | 本页 <a href="#2-2-2-autoprocessorconfig">§2.2.2</a> |
 | `save` | `list[object]` | 可选 | `[]` | — | 保存格式列表，每个元素是 `type` 分派的保存格式配置。 | 本页 <a href="#2-2-3-quantformatconfig">§2.2.3</a> |
@@ -47,7 +47,7 @@
 
 **配置约束**
 
-- 本协议不支持 `adapt_rotation`：量化服务不执行 `spec.prior`，且多模态生成适配器未实现 `AdaptRotationInterface`；请保持 `prior` 为空，且勿在 `process`/`per_expert` 中配置 `adapt_rotation`。
+- 本协议不支持 `adapt_rotation`：SD 量化应用不执行 `spec.prior`，且多模态生成适配器未实现 `AdaptRotationInterface`；请保持 `prior` 为空，且勿在 `process`/`per_expert` 中配置 `adapt_rotation`。
 
 <h4 id="2-2-1-prior-stage-config">2.2.1 PriorStageConfig</h4>
 

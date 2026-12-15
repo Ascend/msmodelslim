@@ -17,6 +17,7 @@ MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
 See the Mulan PSL v2 for more details.
 -------------------------------------------------------------------------
 """
+# pylint: disable=logging-fstring-interpolation,no-name-in-module
 
 import os
 import glob
@@ -33,16 +34,15 @@ from tqdm import tqdm
 from qwen_omni_utils import process_mm_info
 
 from msmodelslim.core.const import DeviceType
-from msmodelslim.app.naive_quantization.model_info_interface import ModelInfoInterface
 from msmodelslim.core.base.protocol import ProcessRequest
 from msmodelslim.core.graph import AdapterConfig, MappingConfig
 from msmodelslim.model.common.layer_wise_forward import generated_decoder_layer_visit_func
 from msmodelslim.model.interface_hub import (
+    ModelInfoInterface,
     IterSmoothInterface,
     FlexSmoothQuantInterface,
     ModelSlimPipelineInterfaceV1,
-    QuaRotInterface,
-    AscendV1SaveInterface
+    AscendV1SaveInterface,
 )
 from msmodelslim.model.common.vlm_base import VLMBaseModelAdapter
 from msmodelslim.utils.exception import InvalidDatasetError
@@ -51,17 +51,19 @@ from msmodelslim.utils.security import get_valid_read_path, json_safe_load, json
 
 
 @logger_setter()
-class Qwen25OmniThinkerModelAdapter(
+class Qwen25OmniThinkerModelAdapter(  # pylint: disable=too-many-ancestors
     VLMBaseModelAdapter,
     ModelInfoInterface,
     ModelSlimPipelineInterfaceV1,
     IterSmoothInterface,
     FlexSmoothQuantInterface,
-    AscendV1SaveInterface):
+    AscendV1SaveInterface,
+):
     """
     Adapter for Qwen2.5-Omni model.
     Focuses on quantizing the 'thinker' (LLM) part for ASR scenarios.
     """
+
     def __init__(self, model_type: str, model_path: str, trust_remote_code: bool = False):
         self._processor = None
         self._tokenizer = None
@@ -70,22 +72,19 @@ class Qwen25OmniThinkerModelAdapter(
     def get_model_pedigree(self) -> str:
         """Return model pedigree for best practice matching"""
         return 'qwen2_5_omni_thinker'
-    
+
     def get_model_type(self) -> str:
         """Return model type"""
         return self.model_type
 
-    def handle_dataset(
-        self,
-        dataset: Any,
-        device: DeviceType = DeviceType.NPU
-    ) -> List[Any]:
+    def handle_dataset(self, dataset: Any, device: DeviceType = DeviceType.NPU) -> List[Any]:
         """
         Prepare calibration dataset for Qwen2.5-Omni.
         """
         from transformers import Qwen2_5OmniProcessor
+
         # 1. Init processor (once)
-        self._processor = Qwen2_5OmniProcessor.from_pretrained(
+        self._processor = Qwen2_5OmniProcessor.from_pretrained(  # nosec B615
             self.model_path,
             trust_remote_code=self.trust_remote_code,
             local_files_only=True,
@@ -95,7 +94,6 @@ class Qwen25OmniThinkerModelAdapter(
 
         # 2. Preprocess each sample
         for item in tqdm(dataset, desc="Processing Qwen2.5-Omni calibration dataset"):
-
             # -------- normalize input sample --------
             text = item.text
             image_path = item.image
@@ -109,24 +107,16 @@ class Qwen25OmniThinkerModelAdapter(
                 content = text
             else:
                 content = []
-                content.append(
-                    {"type": "text", "text": text}
-                )
+                content.append({"type": "text", "text": text})
                 if image_path:
                     image_path = get_valid_read_path(image_path)
-                    content.append(
-                        {"type": "image", "image": str(image_path)}
-                    )
+                    content.append({"type": "image", "image": str(image_path)})
                 if audio_path:
                     audio_path = get_valid_read_path(audio_path)
-                    content.append(
-                        {"type": "audio", "audio": str(audio_path)}
-                    )
+                    content.append({"type": "audio", "audio": str(audio_path)})
                 if video_path:
                     video_path = get_valid_read_path(video_path)
-                    content.append(
-                        {"type": "video", "video": str(video_path)}
-                    )
+                    content.append({"type": "video", "video": str(video_path)})
 
             conversation = [
                 {
@@ -138,26 +128,19 @@ class Qwen25OmniThinkerModelAdapter(
                                 "You are Qwen, a virtual human developed by the Qwen Team, Alibaba Group, "
                                 "capable of perceiving auditory and visual inputs, as well as generating text "
                                 "and speech."
-                            )
+                            ),
                         }
-                    ]
+                    ],
                 },
-                {
-                    "role": "user",
-                    "content": content
-                }
+                {"role": "user", "content": content},
             ]
 
             # set use audio in video
             USE_AUDIO_IN_VIDEO = True
 
             # Preparation for batch inference
-            text = self._processor.apply_chat_template(
-                conversation, add_generation_prompt=True, tokenize=False
-            )
-            audios, images, videos = process_mm_info(
-                conversation, use_audio_in_video=USE_AUDIO_IN_VIDEO
-            )
+            text = self._processor.apply_chat_template(conversation, add_generation_prompt=True, tokenize=False)
+            audios, images, videos = process_mm_info(conversation, use_audio_in_video=USE_AUDIO_IN_VIDEO)
             inputs = self._processor(
                 text=text,
                 audio=audios,
@@ -165,9 +148,9 @@ class Qwen25OmniThinkerModelAdapter(
                 videos=videos,
                 return_tensors="pt",
                 padding=True,
-                use_audio_in_video=USE_AUDIO_IN_VIDEO
+                use_audio_in_video=USE_AUDIO_IN_VIDEO,
             )
-            
+
             processed_item = self._collect_inputs_to_device(
                 inputs,
                 device,
@@ -194,7 +177,7 @@ class Qwen25OmniThinkerModelAdapter(
                     "cache_position",
                     "video_second_per_grid",
                 ],
-                defaults={}
+                defaults={},
             )
 
             processed_data.append(processed_item)
@@ -205,9 +188,7 @@ class Qwen25OmniThinkerModelAdapter(
                 "Qwen2.5 Omni currently requires four modalities (text, image, audio, video) for calibration."
             )
 
-        get_logger().info(
-            f"Processed {len(processed_data)} Qwen2.5-Omni multimodal samples"
-        )
+        get_logger().info(f"Processed {len(processed_data)} Qwen2.5-Omni multimodal samples")
 
         return processed_data
 
@@ -219,8 +200,7 @@ class Qwen25OmniThinkerModelAdapter(
             from transformers import Qwen2_5OmniThinkerForConditionalGeneration
         except ImportError as e:
             raise ImportError(
-                "Please install transformers with Qwen2.5-Omni support.",
-                action="pip install transformers==4.57.3"
+                "Please install transformers with Qwen2.5-Omni support.", action="pip install transformers==4.57.3"
             ) from e
 
         get_logger().info("Initializing Qwen2.5-Omni model...")
@@ -228,14 +208,19 @@ class Qwen25OmniThinkerModelAdapter(
         thinker_config = self.config.thinker_config
         origin_layers = thinker_config.text_config.num_hidden_layers
         thinker_config.text_config.num_hidden_layers = 1
-        self.config.use_cache = False 
+        self.config.use_cache = False
 
         # 1. Load Skeleton
         self.model_path = get_valid_read_path(str(self.model_path), is_dir=True, check_user_stat=True)
-        model = Qwen2_5OmniThinkerForConditionalGeneration.from_pretrained(
-            self.model_path, config=thinker_config, trust_remote_code=self.trust_remote_code,
-            torch_dtype="auto", local_files_only=True, device_map="cpu", 
-            attn_implementation="eager", use_safetensors=True,
+        model = Qwen2_5OmniThinkerForConditionalGeneration.from_pretrained(  # nosec B615
+            self.model_path,
+            config=thinker_config,
+            trust_remote_code=self.trust_remote_code,
+            torch_dtype="auto",
+            local_files_only=True,
+            device_map="cpu",
+            attn_implementation="eager",
+            use_safetensors=True,
         ).eval()
 
         thinker_config.text_config.num_hidden_layers = origin_layers
@@ -254,72 +239,58 @@ class Qwen25OmniThinkerModelAdapter(
     def generate_model_visit(self, model: nn.Module) -> Generator[ProcessRequest, Any, None]:
         """
         Generate model visit pipeline for layer-wise processing.
-        
+
         Uses the common layer-wise visit function for consistent behavior.
-        
+
         Processing order:
             1. Audio encoder (model.visual) - processed as a whole
             2. Visual encoder (model.visual) - processed as a whole
             3. Text decoder layers (model.language_model.layers[0..N]) - loaded on-demand
-        
+
         Yields:
             ProcessRequest(name, module, args, kwargs)
         """
         # 1. Audio Tower
         get_logger().info("Processing audio encoder...")
-        yield ProcessRequest(
-            name="audio_tower",
-            module=model.audio_tower,
-            args=(), kwargs={}
-        )
+        yield ProcessRequest(name="audio_tower", module=model.audio_tower, args=(), kwargs={})
 
         # 2. Visual Encoder (Includes Merger inside)
         get_logger().info("Processing image vision encoder...")
-        yield ProcessRequest(
-            name="visual",
-            module=model.visual,
-            args=(), kwargs={}
-        )
+        yield ProcessRequest(name="visual", module=model.visual, args=(), kwargs={})
 
         # 3. Visual Encoder (Includes Merger inside)
         get_logger().info("Processing video vision encoder...")
-        yield ProcessRequest(
-            name="visual",
-            module=model.visual,
-            args=(), kwargs={}
-        )
+        yield ProcessRequest(name="visual", module=model.visual, args=(), kwargs={})
 
         # 4. Text Decoder
         get_logger().info("Processing text decoder layers...")
-        yield from generated_decoder_layer_visit_func(
-            model, 
-            transformer_blocks=self.generate_decoder_layer(model)
-        )
+        yield from generated_decoder_layer_visit_func(model, transformer_blocks=self.generate_decoder_layer(model))
 
     def generate_model_forward(self, model: nn.Module, inputs: Any) -> Generator[ProcessRequest, Any, None]:
         """
         Generate model forward pipeline for calibration.
-        
+
         This mimics Qwen2_5OmniThinkerForConditionalGeneration.forward() logic:
             1. Extract text embeddings
-            2. Run audio encoder to get audio features  
+            2. Run audio encoder to get audio features
             3. Run vision encoder to get image/video features
             4. Merge multimodal features into text embeddings (masked_scatter)
             5. Compute 3D RoPE position encoding
             6. Run each text decoder layer with proper inputs
             7. Apply final layer norm and lm_head
-        
+
         Args:
             model: The Qwen2.5-Omni thinker model
             inputs: Preprocessed data from handle_dataset
-        
+
         Yields:
             ProcessRequest with forward results
         """
         from transformers.masking_utils import create_causal_mask, create_sliding_window_causal_mask
+
         # 1. Initialize sample
         sample = inputs
-        
+
         # 2. Extract all inputs (following thinker.forward signature)
         input_ids = sample.get('input_ids')
         input_features = sample.get('input_features')
@@ -333,10 +304,10 @@ class Qwen25OmniThinkerModelAdapter(
         position_ids = sample.get('position_ids')
         use_audio_in_video = sample.get('use_audio_in_video', False)
         video_second_per_grid = sample.get('video_second_per_grid')
-        
+
         # 3. Get text embeddings
         inputs_embeds = model.get_input_embeddings()(input_ids)
-        
+
         # 4. Process Audio Features
         if input_features is not None:
             # Preprocess input_features following get_audio_features logic
@@ -345,18 +316,26 @@ class Qwen25OmniThinkerModelAdapter(
                 # Permute and filter: (batch, mel_bins, seq_len) -> (mel_bins, total_valid_len)
                 input_features = input_features.permute(0, 2, 1)[feature_attention_mask.bool()].permute(1, 0)
             # else: audio_feature_lengths uses value from sample (or None)
-            
+
             # Calculate lengths after CNN (following get_audio_features logic)
             # audio_feature_lengths should be set by now (either from mask or from sample)
-            feature_lens_for_calc = audio_feature_lengths if audio_feature_lengths is not None else (
-                feature_attention_mask.sum(-1) if feature_attention_mask is not None else None
+            feature_lens_for_calc = (
+                audio_feature_lengths
+                if audio_feature_lengths is not None
+                else (feature_attention_mask.sum(-1) if feature_attention_mask is not None else None)
             )
             if feature_lens_for_calc is None:
-                raise ValueError("Either audio_feature_lengths or feature_attention_mask must be provided for audio processing")
-            
-            audio_feat_lengths, audio_output_lengths = model.audio_tower._get_feat_extract_output_lengths(feature_lens_for_calc)
-            feature_lens = audio_feature_lengths if audio_feature_lengths is not None else feature_attention_mask.sum(-1)
-            
+                raise ValueError(
+                    "Either audio_feature_lengths or feature_attention_mask must be provided for audio processing"
+                )
+
+            audio_feat_lengths, audio_output_lengths = model.audio_tower._get_feat_extract_output_lengths(
+                feature_lens_for_calc
+            )
+            feature_lens = (
+                audio_feature_lengths if audio_feature_lengths is not None else feature_attention_mask.sum(-1)
+            )
+
             # Run audio encoder
             audio_features = yield ProcessRequest(
                 name="audio_tower",
@@ -366,59 +345,53 @@ class Qwen25OmniThinkerModelAdapter(
                     'input_features': input_features,
                     'feature_lens': feature_lens,
                     'aftercnn_lens': audio_feat_lengths,
-                }
+                },
             )
             # Extract last_hidden_state from audio encoder output
             if isinstance(audio_features, dict):
                 audio_features = audio_features.get('last_hidden_state', audio_features)
             elif hasattr(audio_features, 'last_hidden_state'):
                 audio_features = audio_features.last_hidden_state
-            
+
             # Convert to proper device/dtype
             audio_features = audio_features.to(inputs_embeds.device, inputs_embeds.dtype)
-            
+
             # Get placeholder mask and merge
             _, _, audio_mask = model.get_placeholder_mask(input_ids, inputs_embeds=inputs_embeds)
             inputs_embeds = inputs_embeds.masked_scatter(audio_mask, audio_features)
-        
+
         # 5. Process Image Features
         if pixel_values is not None:
             # Run vision encoder for images
             image_embeds = yield ProcessRequest(
-                name="visual",
-                module=model.visual,
-                args=(pixel_values,),
-                kwargs={'grid_thw': image_grid_thw}
+                name="visual", module=model.visual, args=(pixel_values,), kwargs={'grid_thw': image_grid_thw}
             )
-            
+
             # Convert to proper device/dtype
             image_embeds = image_embeds.to(inputs_embeds.device, inputs_embeds.dtype)
-            
+
             # Get placeholder mask and merge
             image_mask, _, _ = model.get_placeholder_mask(
                 input_ids, inputs_embeds=inputs_embeds, image_features=image_embeds
             )
             inputs_embeds = inputs_embeds.masked_scatter(image_mask, image_embeds)
-        
+
         # 6. Process Video Features
         if pixel_values_videos is not None:
             # Run vision encoder for videos
             video_embeds = yield ProcessRequest(
-                name="visual",
-                module=model.visual,
-                args=(pixel_values_videos,),
-                kwargs={'grid_thw': video_grid_thw}
+                name="visual", module=model.visual, args=(pixel_values_videos,), kwargs={'grid_thw': video_grid_thw}
             )
-            
+
             # Convert to proper device/dtype
             video_embeds = video_embeds.to(inputs_embeds.device, inputs_embeds.dtype)
-            
+
             # Get placeholder mask and merge
             _, video_mask, _ = model.get_placeholder_mask(
                 input_ids, inputs_embeds=inputs_embeds, video_features=video_embeds
             )
             inputs_embeds = inputs_embeds.masked_scatter(video_mask, video_embeds)
-        
+
         # 7. Update audio_feature_lengths from mask if needed
         # Note: audio_feature_lengths is already calculated in step 4 if input_features is not None
         # Only calculate here if input_features is None (no audio processing in step 4)
@@ -426,7 +399,7 @@ class Qwen25OmniThinkerModelAdapter(
             if feature_attention_mask is not None:
                 audio_feature_lengths = torch.sum(feature_attention_mask, dim=1)
             # else: audio_feature_lengths remains as from sample (or None)
-        
+
         # 8. Compute 3D RoPE position IDs
         if attention_mask is not None and position_ids is None:
             # Compute position_ids using get_rope_index
@@ -442,23 +415,21 @@ class Qwen25OmniThinkerModelAdapter(
             )
             rope_deltas = rope_deltas - delta0
             model.rope_deltas = rope_deltas
-        
+
         # Expand position_ids to 3D if needed (for mROPE)
         if position_ids.ndim == 2:
             position_ids = position_ids[None, ...].expand(3, position_ids.shape[0], -1)
-        
+
         # Extract text position ids (for causal mask creation)
         if position_ids.ndim == 3 and position_ids.shape[0] == 4:
             text_position_ids = position_ids[0]
             position_ids = position_ids[1:]
         else:
             text_position_ids = None
-        
+
         # 9. Create cache_position
-        cache_position = torch.arange(
-            0, inputs_embeds.shape[1], device=inputs_embeds.device
-        )
-        
+        cache_position = torch.arange(0, inputs_embeds.shape[1], device=inputs_embeds.device)
+
         # 10. Create 4D causal attention mask
         # This follows Qwen2_5OmniThinkerTextModel.forward logic
         if not isinstance(attention_mask, dict):
@@ -478,10 +449,10 @@ class Qwen25OmniThinkerModelAdapter(
                 causal_mask_mapping["sliding_attention"] = create_sliding_window_causal_mask(**mask_kwargs)
         else:
             causal_mask_mapping = attention_mask
-        
+
         # 11. Create position embeddings (shared across all layers)
         position_embeddings = model.model.rotary_emb(inputs_embeds, position_ids)
-        
+
         # 12. Process each decoder layer
         hidden_states = inputs_embeds
         for layer_idx, (name, layer) in enumerate(self.generate_decoder_layer(model)):
@@ -498,12 +469,12 @@ class Qwen25OmniThinkerModelAdapter(
                     'output_attentions': False,
                     'use_cache': False,
                     'cache_position': cache_position,
-                }
+                },
             )
             # Extract hidden states from layer output
             if isinstance(hidden_states, tuple):
                 hidden_states = hidden_states[0]
-        
+
     def generate_decoder_layer(self, model: nn.Module) -> Generator[Tuple[str, nn.Module], None, None]:
         """
         Generate Qwen2.5-Omni thinker decoder layers on-demand.
@@ -527,11 +498,11 @@ class Qwen25OmniThinkerModelAdapter(
             )
 
             yield layer_name, layer
-    
+
     def enable_kv_cache(self, model: nn.Module, need_kv_cache: bool) -> None:
         """
         Enable/disable KV cache.
-        
+
         For calibration, we typically don't need KV cache.
         """
         model.config.use_cache = need_kv_cache
@@ -540,13 +511,13 @@ class Qwen25OmniThinkerModelAdapter(
     def get_adapter_config_for_subgraph(self) -> List[AdapterConfig]:
         """
         Get adapter config for subgraph-based anti-outlier processing (iter_smooth).
-        
+
         Defines the subgraph structure for norm-linear, ov, and other fusions.
-        
+
         Includes both audio tower, vision encoder and text decoder layers.
         """
         adapter_config = []
-        
+
         audio_config = self.config.thinker_config.audio_config
         vision_config = self.config.thinker_config.vision_config
         text_config = self.config.thinker_config.text_config
@@ -557,18 +528,17 @@ class Qwen25OmniThinkerModelAdapter(
                 targets=[
                     f"audio_tower.layers.{layer_idx}.self_attn.q_proj",
                     f"audio_tower.layers.{layer_idx}.self_attn.k_proj",
-                    f"audio_tower.layers.{layer_idx}.self_attn.v_proj"
-                ]
+                    f"audio_tower.layers.{layer_idx}.self_attn.v_proj",
+                ],
             )
 
             # Skip OV mapping
 
-            adapter_config.extend([
-                AdapterConfig(
-                    subgraph_type="norm-linear",
-                    mapping=audio_attn_norm_linear_mapping_config
-                ),
-            ])
+            adapter_config.extend(
+                [
+                    AdapterConfig(subgraph_type="norm-linear", mapping=audio_attn_norm_linear_mapping_config),
+                ]
+            )
 
         for layer_idx in range(vision_config.depth):
             # Norm-Linear: input_layernorm -> fused QKV
@@ -577,8 +547,8 @@ class Qwen25OmniThinkerModelAdapter(
                 targets=[
                     f"visual.blocks.{layer_idx}.attn.q",
                     f"visual.blocks.{layer_idx}.attn.k",
-                    f"visual.blocks.{layer_idx}.attn.v"
-                ]
+                    f"visual.blocks.{layer_idx}.attn.v",
+                ],
             )
 
             # Note: OV mapping is not applicable with fused QKV
@@ -587,32 +557,21 @@ class Qwen25OmniThinkerModelAdapter(
 
             visual_mlp_norm_linear_mapping_config = MappingConfig(
                 source=f"visual.blocks.{layer_idx}.norm2",
-                targets=[
-                    f"visual.blocks.{layer_idx}.mlp.gate_proj",
-                    f"visual.blocks.{layer_idx}.mlp.up_proj"
-                ]
+                targets=[f"visual.blocks.{layer_idx}.mlp.gate_proj", f"visual.blocks.{layer_idx}.mlp.up_proj"],
             )
 
             visual_mlp_up_down_mapping_config = MappingConfig(
-                source=f"visual.blocks.{layer_idx}.mlp.up_proj",
-                targets=[f"visual.blocks.{layer_idx}.mlp.down_proj"]
+                source=f"visual.blocks.{layer_idx}.mlp.up_proj", targets=[f"visual.blocks.{layer_idx}.mlp.down_proj"]
             )
 
-            adapter_config.extend([
-                AdapterConfig(
-                    subgraph_type="norm-linear",
-                    mapping=visual_attn_norm_linear_mapping_config
-                ),
-                # Skip OV mapping for fused QKV
-                AdapterConfig(
-                    subgraph_type="norm-linear",
-                    mapping=visual_mlp_norm_linear_mapping_config
-                ),
-                AdapterConfig(
-                    subgraph_type="up-down",
-                    mapping=visual_mlp_up_down_mapping_config
-                ),
-            ])
+            adapter_config.extend(
+                [
+                    AdapterConfig(subgraph_type="norm-linear", mapping=visual_attn_norm_linear_mapping_config),
+                    # Skip OV mapping for fused QKV
+                    AdapterConfig(subgraph_type="norm-linear", mapping=visual_mlp_norm_linear_mapping_config),
+                    AdapterConfig(subgraph_type="up-down", mapping=visual_mlp_up_down_mapping_config),
+                ]
+            )
 
         for layer_idx in range(text_config.num_hidden_layers):
             text_attn_norm_linear_mapping_config = MappingConfig(
@@ -620,40 +579,29 @@ class Qwen25OmniThinkerModelAdapter(
                 targets=[
                     f"model.layers.{layer_idx}.self_attn.q_proj",
                     f"model.layers.{layer_idx}.self_attn.k_proj",
-                    f"model.layers.{layer_idx}.self_attn.v_proj"
-                ]
+                    f"model.layers.{layer_idx}.self_attn.v_proj",
+                ],
             )
-            
+
             # Note: OV mapping can cause accuracy degradation, so we skip it
 
             text_mlp_norm_linear_mapping_config = MappingConfig(
                 source=f"model.layers.{layer_idx}.post_attention_layernorm",
-                targets=[
-                    f"model.layers.{layer_idx}.mlp.gate_proj",
-                    f"model.layers.{layer_idx}.mlp.up_proj"
-                ]
+                targets=[f"model.layers.{layer_idx}.mlp.gate_proj", f"model.layers.{layer_idx}.mlp.up_proj"],
             )
 
             text_mlp_up_down_mapping_config = MappingConfig(
-                source=f"model.layers.{layer_idx}.mlp.up_proj",
-                targets=[f"model.layers.{layer_idx}.mlp.down_proj"]
+                source=f"model.layers.{layer_idx}.mlp.up_proj", targets=[f"model.layers.{layer_idx}.mlp.down_proj"]
             )
 
-            adapter_config.extend([
-                AdapterConfig(
-                    subgraph_type="norm-linear",
-                    mapping=text_attn_norm_linear_mapping_config
-                ),
-                AdapterConfig(
-                    subgraph_type="norm-linear",
-                    mapping=text_mlp_norm_linear_mapping_config
-                ),
-                AdapterConfig(
-                    subgraph_type="up-down",
-                    mapping=text_mlp_up_down_mapping_config
-                ),
-            ])
-        
+            adapter_config.extend(
+                [
+                    AdapterConfig(subgraph_type="norm-linear", mapping=text_attn_norm_linear_mapping_config),
+                    AdapterConfig(subgraph_type="norm-linear", mapping=text_mlp_norm_linear_mapping_config),
+                    AdapterConfig(subgraph_type="up-down", mapping=text_mlp_up_down_mapping_config),
+                ]
+            )
+
         return adapter_config
 
     def ascendv1_save_postprocess(self, model: nn.Module, save_directory: str) -> None:
@@ -667,7 +615,7 @@ class Qwen25OmniThinkerModelAdapter(
         for path in glob.glob(os.path.join(save_directory, "*.safetensors")):
             with safe_open(path, framework="pt", device="cpu") as f:
                 save_file({f"{prefix}{k}": f.get_tensor(k) for k in f.keys()}, path)
-    
+
     @lru_cache(maxsize=1)
     def _get_weight_map(self) -> Dict[str, str]:
         """Get weight map from model.safetensors.index.json"""
@@ -678,19 +626,19 @@ class Qwen25OmniThinkerModelAdapter(
     def _get_state_dict(self, module: nn.Module, prefix: str = "") -> Dict[str, torch.Tensor]:
         """
         Load state dict for a specific module from safetensors files.
-        
+
         Args:
             module: The module to load weights for
             prefix: Name prefix for the module in the full model
-        
+
         Returns:
             State dict for the module
         """
         weight_map = self._get_weight_map()
-        
+
         # Get all parameter names for this module
         param_names = [name for name, _ in module.named_parameters()]
-        
+
         # Group by safetensors file
         file_groups = defaultdict(list)
         for param_name in param_names:
@@ -698,26 +646,21 @@ class Qwen25OmniThinkerModelAdapter(
             if full_name in weight_map:
                 file_name = weight_map[full_name]
                 file_groups[file_name].append(param_name)
-        
+
         # Load weights file by file
         state_dict = {}
         for file_name, names in tqdm(file_groups.items(), desc=f"Loading {prefix}", leave=False):
             file_path = os.path.join(self.model_path, file_name)
             file_path = get_valid_read_path(file_path, extensions='safetensors', size_max=MAX_READ_FILE_SIZE_32G)
-            
+
             with safe_open(file_path, framework='pt', device='cpu') as f:
                 for param_name in names:
                     full_name = f"{prefix}.{param_name}" if prefix else param_name
                     state_dict[param_name] = f.get_tensor(full_name)
-        
+
         return state_dict
 
-    def _load_decoder_if_not_exist(
-        self,
-        model: nn.Module,
-        name: str,
-        idx: int
-    ) -> nn.Module:
+    def _load_decoder_if_not_exist(self, model: nn.Module, name: str, idx: int) -> nn.Module:
         """
         Load a specific Qwen2.5-Omni decoder layer from safetensors if not already loaded.
         """
@@ -738,9 +681,8 @@ class Qwen25OmniThinkerModelAdapter(
 
         # 2. 禁用 reset_parameters
         with patch.object(nn.Linear, "reset_parameters", lambda _self: None):
-            from transformers.models.qwen2_5_omni.modeling_qwen2_5_omni import (
-                Qwen2_5OmniDecoderLayer
-            )
+            from transformers.models.qwen2_5_omni.modeling_qwen2_5_omni import Qwen2_5OmniDecoderLayer
+
             # 3. 正确创建 Decoder
             decoder = Qwen2_5OmniDecoderLayer(
                 config=model.config.text_config,
@@ -751,10 +693,7 @@ class Qwen25OmniThinkerModelAdapter(
             # 注意：prefix 必须是 Omni 的真实权重路径
             weight_prefix = f"thinker.model.layers.{idx}"
 
-            state_dict = self._get_state_dict(
-                decoder,
-                prefix=weight_prefix
-            )
+            state_dict = self._get_state_dict(decoder, prefix=weight_prefix)
 
             # 5. load_state_dict
             decoder.load_state_dict(state_dict, strict=True)
@@ -768,8 +707,6 @@ class Qwen25OmniThinkerModelAdapter(
             else:
                 module_list[idx] = decoder
 
-            get_logger().info(
-                f"Decoder layer {idx} loaded successfully (Qwen2.5-Omni)"
-            )
+            get_logger().info(f"Decoder layer {idx} loaded successfully (Qwen2.5-Omni)")
 
         return decoder

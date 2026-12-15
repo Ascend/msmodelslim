@@ -30,7 +30,7 @@ collected 57 items
 
 cases/app/analysis/test_analysis_app.py .......                       [ 26%]
 cases/app/analysis/test_analysis_methods.py ....................      [ 73%]
-cases/app/naive_quantization/test_naive_quantization_app.py ......    [100%]
+cases/app/quant/model_quant/test_application.py ......               [100%]
 
 ----- generated xml file: /path/to/report/final_app.xml -----
 ===== 57 passed, 6 warnings in 6.17s =====

@@ -64,8 +64,7 @@ class PipelineInterface(IModel):
 
 ## 3) ModelInfoInterface（推荐）
 
-**位置**: `msmodelslim/app/naive_quantization/model_info_interface.py`
-（部分场景也在 `msmodelslim/app/auto_tuning/model_info_interface.py` 使用）
+**位置**: `msmodelslim/model/interface_hub.py`（适配器请从此处导入；实现由 one_click / auto_tuning 侧协议合并转发）
 
 用于提供模型基础信息：
 

@@ -25,7 +25,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from msmodelslim.core.const import DeviceType
-from msmodelslim.core.quant_service.modelslim_v1.quant_config import ModelslimV1ServiceConfig
+from msmodelslim.core.task.quant.llm.config import ModelslimV1TaskConfig
 from msmodelslim.core.runner.pipeline_interface import PipelineInterface
 from msmodelslim.core.tune_strategy.interface import EvaluateResult
 from msmodelslim.core.tune_strategy.standing_high.strategy import (
@@ -45,8 +45,8 @@ def _default_quant_save_list():
     return [AscendV1QuantFormatConfig(part_file_size=4)]
 
 
-def _standing_high_default_template() -> ModelslimV1ServiceConfig:
-    return ModelslimV1ServiceConfig(
+def _standing_high_default_template() -> ModelslimV1TaskConfig:
+    return ModelslimV1TaskConfig(
         process=[
             LinearProcessorConfig(
                 type="linear_quant",
@@ -116,7 +116,7 @@ class TestStandingHighStrategyConfig:
         """
         场景：构造配置时传入合法 anti_outlier_strategies 与结构等同默认 template 的配置
         （须显式传入 template：Pydantic default_factory 在类定义时已绑定，monkeypatch 无效；
-        生产 _create_default_template 仍含 AscendV1Config，与 ModelslimV1ServiceConfig.save 新 schema 不兼容）。
+        生产 _create_default_template 仍含 AscendV1Config，与 ModelslimV1TaskConfig.save 新 schema 不兼容）。
         预期：type=standing_high，anti_outlier_strategies、template.process、metadata.config_id 符合预期。
         """
         cfg = StandingHighStrategyConfig(
@@ -142,7 +142,7 @@ class TestStandingHighStrategyConfig:
         场景：template 中不含 linear_quant 类型的 process。
         预期：抛出 SchemaValidateError 且消息含 linear_quant。
         """
-        template = ModelslimV1ServiceConfig(
+        template = ModelslimV1TaskConfig(
             process=[{"type": "flex_smooth_quant"}],
             save=_default_quant_save_list(),
             dataset="mix_calib.jsonl",
@@ -281,7 +281,7 @@ class TestStandingHighStrategy:
             anti_outlier,
             linear_quant_exclude=["layer.0.linear"],
         )
-        assert isinstance(practice.spec, ModelslimV1ServiceConfig)
+        assert isinstance(practice.spec, ModelslimV1TaskConfig)
         linear_procs = [p for p in practice.spec.process if getattr(p, "type", None) == "linear_quant"]
         assert len(linear_procs) >= 1
         excludes = linear_procs[0].exclude or []

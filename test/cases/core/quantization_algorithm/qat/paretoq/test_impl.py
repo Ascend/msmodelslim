@@ -6,7 +6,7 @@ from torch import nn
 
 from msmodelslim.core.convert.config import ConvertConfig, ModuleRule
 from msmodelslim.core.convert.protocol import ConvertContext
-from msmodelslim.core.quant_service.modelslim_convert.virtual_module import ModelFreeLinear
+from msmodelslim.core.convert.virtual_module import ModelFreeLinear
 from msmodelslim.core.quantization_algorithm.qat.paretoq.config import DeployAct, ParetoQConfig, ParetoQQuantSpec
 from msmodelslim.core.quantization_algorithm.qat.paretoq.convert import (
     ParetoQToW4A4DynamicProcessor,

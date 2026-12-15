@@ -32,24 +32,24 @@ class TestYamlQuantConfigExporter:
     @patch("msmodelslim.utils.security.yaml_safe_dump")
     def test_export_writes_yaml_named_by_model_type(self, mock_yaml_dump, tmp_path):
         """正常路径：以 <model_type>_best_practice.yaml 命名并按 JSON 模式序列化内容"""
-        quant_config = MagicMock()
-        quant_config.model_dump.return_value = {"apiversion": "modelslim_v1", "spec": {}}
+        quant_task = MagicMock()
+        quant_task.config.model_dump.return_value = {"apiversion": "modelslim_v1", "spec": {}}
 
-        YamlQuantConfigExporter().export_quant_config(quant_config, "Qwen3", tmp_path)
+        YamlQuantConfigExporter().export_quant_config(quant_task, "Qwen3", tmp_path)
 
         expected_path = tmp_path / "Qwen3_best_practice.yaml"
         mock_yaml_dump.assert_called_once_with(
             {"apiversion": "modelslim_v1", "spec": {}}, str(expected_path), check_user_stat=False
         )
-        quant_config.model_dump.assert_called_once_with(mode="json")
+        quant_task.config.model_dump.assert_called_once_with(mode="json")
 
     @patch("msmodelslim.utils.security.yaml_safe_dump")
     def test_export_name_uses_given_model_type(self, mock_yaml_dump, tmp_path):
         """行为：不同 model_type 产生不同的导出文件名"""
-        quant_config = MagicMock()
-        quant_config.model_dump.return_value = {"apiversion": "modelslim_v1"}
+        quant_task = MagicMock()
+        quant_task.config.model_dump.return_value = {"apiversion": "modelslim_v1"}
 
-        YamlQuantConfigExporter().export_quant_config(quant_config, "llama3", tmp_path)
+        YamlQuantConfigExporter().export_quant_config(quant_task, "llama3", tmp_path)
 
         dumped_path = mock_yaml_dump.call_args.args[1]
         assert dumped_path == str(tmp_path / "llama3_best_practice.yaml")

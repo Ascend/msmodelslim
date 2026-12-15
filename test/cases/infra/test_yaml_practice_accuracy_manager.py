@@ -32,7 +32,7 @@ from msmodelslim.infra.yaml_practice_accuracy_manager import (
     YamlTuningAccuracy,
     YamlTuningAccuracyManager,
 )
-from msmodelslim.core.practice import PracticeConfig
+from msmodelslim.core.task.practice.config import PracticeConfig
 from msmodelslim.core.tune_strategy import EvaluateResult, EvaluateAccuracy
 from msmodelslim.app.auto_tuning.evaluation_service_infra import EvaluateServiceConfig
 from msmodelslim.utils.yaml_database import YamlDatabase

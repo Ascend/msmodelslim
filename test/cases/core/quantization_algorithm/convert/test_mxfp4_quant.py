@@ -6,7 +6,7 @@
 import torch
 from torch import nn
 
-import msmodelslim.core.quant_service.modelslim_convert.virtual_module  # noqa: F401
+import msmodelslim.core.convert.virtual_module  # noqa: F401
 from msmodelslim.core.convert.config import ConvertConfig
 from msmodelslim.core.convert.protocol import ConvertContext
 from msmodelslim.core.convert.types import LossLevel

@@ -61,7 +61,7 @@ flowchart LR
 
 **操作**：
 
-1. 让模型适配器继承 [`AscendV1SaveInterface`](../../../../../msmodelslim/core/quant_service/modelslim_v1/save/interface.py)，按需实现：
+1. 让模型适配器继承 [`AscendV1SaveInterface`](../../../../../msmodelslim/core/quantization_format/ascendV1_format/save/interface.py)，按需实现：
    - `ascendv1_save_module_preprocess(prefix, module, model)`：保存模块前返回新的 `(prefix, module)`
    - `ascendv1_save_postprocess(model, save_directory)`：全部导出件写完后的目录后处理
 2. 保存器仅在 `isinstance(adapter, AscendV1SaveInterface)` 时调用上述钩子；未实现则走默认落盘路径。

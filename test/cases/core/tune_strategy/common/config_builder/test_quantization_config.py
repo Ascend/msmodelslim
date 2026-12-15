@@ -21,8 +21,8 @@ See the Mulan PSL v2 for more details.
 Unit tests for msmodelslim.core.tune_strategy.common.config_builder.quantization_config
 """
 
-from msmodelslim.core.practice import Metadata
-from msmodelslim.core.quant_service.modelslim_v1.quant_config import ModelslimV1ServiceConfig
+from msmodelslim.core.task.practice.config import Metadata
+from msmodelslim.core.task.quant.llm.config import ModelslimV1TaskConfig
 from msmodelslim.core.tune_strategy.common.config_builder.quantization_config import (
     QuantizationConfig,
     TuningSearchSpace,
@@ -32,7 +32,7 @@ from msmodelslim.core.quantization_algorithm.base import AutoProcessorConfigList
 
 
 def _default_save():
-    """ModelslimV1ServiceConfig.save 为 QuantFormatConfig 列表（discriminator 为 format type）。"""
+    """ModelslimV1TaskConfig.save 为 QuantFormatConfig 列表（discriminator 为 format type）。"""
     return [AscendV1QuantFormatConfig(part_file_size=4)]
 
 
@@ -45,7 +45,7 @@ class TestQuantizationConfig:
         预期：各字段与入参一致。
         """
         metadata = Metadata(config_id="test", label={})
-        spec = ModelslimV1ServiceConfig(
+        spec = ModelslimV1TaskConfig(
             runner="auto",
             process=[],
             dataset="mix_calib.jsonl",
@@ -62,7 +62,7 @@ class TestQuantizationConfig:
         场景：构造时未传 metadata，仅传 apiversion 与 spec。
         预期：metadata 为非 None 的 Metadata 实例。
         """
-        spec = ModelslimV1ServiceConfig(runner="auto", process=[], dataset="d", save=_default_save())
+        spec = ModelslimV1TaskConfig(runner="auto", process=[], dataset="d", save=_default_save())
         config = QuantizationConfig(apiversion="v1", spec=spec)
         assert isinstance(config.metadata, Metadata)
 

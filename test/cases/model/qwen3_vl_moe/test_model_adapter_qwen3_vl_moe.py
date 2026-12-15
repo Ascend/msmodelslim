@@ -33,7 +33,7 @@ from torch import nn
 from msmodelslim.core.base.protocol import ProcessRequest
 from msmodelslim.core.const import DeviceType
 from msmodelslim.core.graph import AdapterConfig
-from msmodelslim.infra.dataset_loader.vlm_dataset_loader import VlmCalibSample
+from msmodelslim.app.quant.vlm_quant.dataset_loader_infra import VlmCalibSample
 from msmodelslim.model.qwen3_vl_moe.model_adapter import (
     Qwen3VLMoeModelAdapter,
     _qwen3_vl_moe_get_ln_fuse_map,

@@ -1,5 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: UTF-8 -*-
+# pylint: disable=no-name-in-module
 
 """
 -------------------------------------------------------------------------
@@ -32,13 +33,9 @@ from transformers.cache_utils import DynamicCache
 from torch import distributed as dist, nn
 from tqdm import tqdm
 
-from msmodelslim.app.naive_quantization.model_info_interface import ModelInfoInterface
 from msmodelslim.core.base.protocol import ProcessRequest
 from msmodelslim.core.const import DeviceType
 from msmodelslim.core.graph import AdapterConfig, MappingConfig
-from msmodelslim.core.quant_service.modelslim_v1.save.interface import (
-    AscendV1SaveInterface,
-)
 from msmodelslim.model.common.layer_wise_forward import (
     TransformersForwardBreak,
     generated_decoder_layer_visit_func,
@@ -54,6 +51,8 @@ from msmodelslim.utils.security.model import SafeGenerator
 
 from ..common.transformers import TransformersModel
 from ..interface_hub import (
+    ModelInfoInterface,
+    AscendV1SaveInterface,
     FlexSmoothQuantInterface,
     IterSmoothInterface,
     ModelSlimPipelineInterfaceV1,

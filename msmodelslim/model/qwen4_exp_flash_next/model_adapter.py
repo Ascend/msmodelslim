@@ -1,5 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: UTF-8 -*-
+# pylint: disable=C0302,no-name-in-module,too-many-lines
 
 """
 -------------------------------------------------------------------------
@@ -65,10 +66,7 @@ from msmodelslim.core.base.protocol import ProcessRequest
 from msmodelslim.core.const import DeviceType
 from msmodelslim.core.graph import AdapterConfig, MappingConfig
 from msmodelslim.core.quantization_schema.auto import AutoFakeQuantActivation
-from msmodelslim.core.quant_service.modelslim_v1.save.interface import (
-    AscendV1SaveInterface,
-)
-from msmodelslim.core.quant_service.modelslim_v1.save.utils.safetensors import (
+from msmodelslim.core.quantization_format.ascendV1_format.save.utils.safetensors import (
     BufferedSafetensorsWriter,
 )
 from msmodelslim.model.common.layer_wise_forward import (
@@ -77,6 +75,7 @@ from msmodelslim.model.common.layer_wise_forward import (
 )
 from msmodelslim.model.common.transformers import TransformersModel
 from msmodelslim.model.interface_hub import (
+    AscendV1SaveInterface,
     FA3QuantAdapterInterface,
     FA3QuantPlaceHolder,
     FlexSmoothQuantInterface,
@@ -90,8 +89,6 @@ from msmodelslim.utils.security import (
     json_safe_load,
     MAX_READ_FILE_SIZE_32G,
 )
-
-# pylint: disable=too-many-lines
 
 _PLE_QUANT_INT8 = "int8_sym"
 _PLE_QUANT_MXFP8 = "mxfp8"

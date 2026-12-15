@@ -400,7 +400,7 @@ Without this feature, the auto tuning function can still work normally, but the 
 
 The auto tuning acceleration feature is integrated into the core tuning process of the existing accuracy feedback auto tuning function and interacts with the following modules:
 
-1. **Quantization Service Module**: Calls the quantization service to quantize the model.
+1. **Quantization Application Module**: Calls the quantization application to quantize the model.
 2. **Evaluation Service Module**: Calls the evaluation service to evaluate the accuracy of the quantized model.
 3. **Tuning Strategy Module**: Uses different tuning strategies to generate quantization configurations.
 4. **History Management Module**: Manages tuning history records and the accuracy cache.
@@ -408,7 +408,7 @@ The auto tuning acceleration feature is integrated into the core tuning process 
 
 #### Interaction Analysis with Other Requirements and Features
 
-1. **Interaction with Quantization Feature**: Auto tuning depends on the quantization function and requires the quantization service to support multiple quantization configurations.
+1. **Interaction with Quantization Feature**: Auto tuning depends on the quantization function and requires the quantization application to support multiple quantization configurations.
 2. **Interaction with Evaluation Feature**: Auto tuning depends on the evaluation function and requires the evaluation service to support accuracy evaluation and pre-checks.
 3. **Interaction with Best Practice Library**: After successful tuning, the final quantization configuration can be saved to the best practice library.
 4. **Interaction with Model Adapter**:
@@ -511,7 +511,7 @@ This feature does not affect the forward compatibility of the system:
 #### 2.3.7 Interaction and Conflict Analysis with Other Major Features
 
 1. **Interaction with Quantization Feature**:
-   - Auto tuning depends on the quantization function and requires the quantization service to support multiple quantization configurations.
+   - Auto tuning depends on the quantization function and requires the quantization application to support multiple quantization configurations.
    - Auto tuning does not affect the manual quantization function. Both can coexist.
 
 2. **Interaction with Evaluation Feature**:
@@ -581,7 +581,7 @@ The existing accuracy feedback auto tuning function adopts a layered architectur
 
 1. **Application Layer**: AutoTuningApplication, responsible for coordinating the entire tuning process.
 2. **Strategy Layer**: ITuningStrategy, responsible for generating quantization configurations and adjusting strategies.
-3. **Service Layer**: Quantization service and evaluation service, responsible for specific quantization and evaluation operations.
+3. **Service Layer**: Quantization application and evaluation service, responsible for specific quantization and evaluation operations.
 4. **Data Layer**: History management module, responsible for managing tuning history records and the accuracy cache.
 
 The **Auto Tuning Acceleration Feature** is integrated into the existing architecture through the following approaches:
@@ -643,10 +643,10 @@ Based on the scenario analysis and system decomposition, three key Use Cases are
         ┌──────────────┼──────────────┐
         ▼              ▼              ▼
 ┌──────────────┐ ┌──────────────┐ ┌──────────────┐
-│ Tuning       │ │ Quantization │ │ Evaluation   │
-│ Strategy     │ │ Service      │ │ Service      │
+│ Tuning       │ │ Quant        │ │ Evaluation   │
+│ Strategy     │ │ Application  │ │ Service      │
 │ Layer        │ │ Layer        │ │ Layer        │
-│ITuningStrategy│ │IQuantService │ │EvaluateService│
+│ITuningStrategy│ │QuantDispatcher│ │EvaluateService│
 │              │ │              │ │              │
 │- standing_high│ │- Model       │ │- Accuracy    │
 │- Expert       │ │  quantization│ │  evaluation  │

@@ -24,7 +24,7 @@ from unittest.mock import Mock
 import pytest
 
 from msmodelslim.core.graph.adapter_types import AdapterConfig, MappingConfig
-from msmodelslim.infra.dataset_loader.vlm_dataset_loader import VlmCalibSample
+from msmodelslim.app.quant.vlm_quant.dataset_loader_infra import VlmCalibSample
 from msmodelslim.model.wan2_2.base_model_adapter import Wan2_2BaseModelAdapter
 from msmodelslim.utils.exception import SchemaValidateError
 

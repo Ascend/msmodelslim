@@ -65,11 +65,20 @@ app/                          # 应用层，对外提供“一键量化、自动
 │   ├── __init__.py
 │   ├── application.py               # 伪量化评测的业务流程
 │   └── result_displayer_infra.py    # 伪量化评测提出“结果展示”基础设施需求
-├── naive_quantization/          # 一键量化
+├── quant/                       # 量化应用
+│   ├── common.py                    # 量化入口共用校验与日志
+│   ├── dispatcher.py                # 按 apiversion 分发到对应量化应用
+│   ├── quant_config_export_infra.py # 量化提出“配置导出”基础设施需求
+│   ├── quant_config_load_infra.py   # 量化提出“配置加载”基础设施需求
+│   ├── model_quant/                 # 指定配置量化应用
+│   ├── one_click_quant/             # 一键量化应用
+│   ├── llm_quant/                   # LLM 量化应用
+│   ├── vlm_quant/                   # 多模态理解量化应用
+│   ├── sd_quant/                    # 多模态生成量化应用
+│   └── v0_quant/                    # V0 量化应用
+├── weight_convert/              # 离线权重转换应用
 │   ├── __init__.py
-│   ├── application.py               # 一键量化的业务流程
-│   ├── model_info_interface.py      # 一键量化提出“模型信息获取”模型适配需求
-│   └── practice_manager_infra.py    # 一键量化提出“最佳实践管理”基础设施需求
+│   └── application.py               # 权重转换业务流程
 └── train/                       # 训练
     ├── __init__.py
     ├── proxy/                       # 训练任务代理
@@ -93,7 +102,7 @@ cli/                          # 接口层，命令行接口及各功能子命令
 ├── eval/                         # 伪量化评测子命令
 │   ├── __init__.py
 │   └── __main__.py                   # msmodelslim eval 命令入口
-└── naive_quantization/           # 一键量化子命令
+└── quant/                        # 量化相关 CLI 子命令
     ├── __init__.py
     └── __main__.py                   # msmodelslim quant 命令入口
 ```
@@ -117,13 +126,12 @@ core/                     # 领域层，按领域积累和管理量化知识
 ├── graph/                    # 子图构建与适配
 ├── infer_engine/             # 伪量化推理引擎
 ├── observer/                 # 激活与权重的特征统计
-├── practice/                 # 最佳实践配置
-├── quant_service/            # 量化服务，组织校准、量化和保存流程
 ├── quantization_algorithm/   # 量化算法知识库
 ├── quantization_format/      # 量化格式知识库
 ├── quantization_schema/      # 量化模式知识库
 ├── quantizer/                # 权重量化与激活值量化
 ├── runner/                   # 量化流程调度
+├── task/                     # 任务配置与任务实例知识库
 ├── train/                    # 训练任务、训练钩子与启动器
 └── tune_strategy/            # 调优策略
 ```
@@ -187,7 +195,9 @@ infra/                                     # 基础设施，满足其他组件�
 ├── logging_analysis_result_displayer.py       # 基于日志的模型敏感层分析结果展示
 ├── vllm_ascend_server.py                      # 基于 vLLM-Ascend 的服务化推理
 ├── yaml_practice_manager.py                   # 基于 YAML 的最佳实践管理
-└── ...                                        # 其他外部依赖适配，如调优计划、精度缓存、量化配置导出
+├── yaml_quant_config_exporter.py              # 基于 YAML 的量化配置导出
+├── yaml_quant_config_loader.py                # 基于 YAML 的量化配置加载
+└── ...                                        # 其他外部依赖适配，如调优计划、精度缓存
 ```
 
 ### `model/` 目录结构

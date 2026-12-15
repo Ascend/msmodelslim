@@ -38,7 +38,7 @@ from typing import (
 )
 
 from msmodelslim.utils.config import CONFIG_FILE_PATH
-from msmodelslim.utils.exception import ModelslimError
+from msmodelslim.utils.exception import ModelslimError, PrecheckError
 from msmodelslim.utils.logging import get_logger
 
 
@@ -63,9 +63,36 @@ class PrecheckResult:
     error: Optional[BaseException] = None
 
 
+def _failure_label(result: PrecheckResult) -> str:
+    """Short user-facing label; drop ``group.`` prefix when present."""
+    prefix = "%s." % result.group if result.group else ""
+    if prefix and result.check_id.startswith(prefix):
+        return result.check_id[len(prefix) :]
+    return result.check_id
+
+
+def _failure_detail(result: PrecheckResult) -> str:
+    """Complete exception text behind one failed check."""
+    error = result.error
+    if isinstance(error, ModelslimError):
+        return repr(error)
+    detail = result.reason or ("" if error is None else str(error))
+    if result.suggestion and result.suggestion != detail:
+        detail = "%s, TIP: %s" % (detail, result.suggestion) if detail else "TIP: %s" % result.suggestion
+    return detail
+
+
+def _failure_line(result: PrecheckResult) -> str:
+    """One failed check as ``label: <complete exception>``."""
+    detail = _failure_detail(result)
+    label = _failure_label(result)
+    return "%s: %s" % (label, detail) if detail else label
+
+
 @dataclass(frozen=True)
 class PrecheckReport:
     results: tuple[PrecheckResult, ...]
+    precheck_item_key: str
 
     @property
     def failed(self) -> bool:
@@ -84,6 +111,49 @@ class PrecheckReport:
                 for result in self.results
             ]
         }
+
+    def log_config_skips(self) -> None:
+        """Log configuration skips once per group.
+
+        Only a check disabled by configuration is announced here. The config key
+        name comes from ``precheck_item_key`` captured at ``PrecheckManager.run``.
+        """
+        logger = get_logger()
+        for item in dict.fromkeys(result.group for result in self.results if result.config_skipped):
+            logger.info(
+                "%s skipped; if you want this check, add %s to %s in %s",
+                item,
+                item,
+                self.precheck_item_key,
+                CONFIG_FILE_PATH,
+            )
+
+    def raise_if_failed(self) -> None:
+        """Fail-fast: re-raise a single ``ModelslimError``, else ``PrecheckError``.
+
+        Multiple failures (or a single non-``ModelslimError``) are aggregated into
+        one ``PrecheckError``. ``precheck_item_key`` only shapes the skip tip for
+        skippable groups; failed items stay on ``precheck_failures``.
+        """
+        failed = [result for result in self.results if result.status == PrecheckStatus.FAIL]
+        if not failed:
+            return
+        if len(failed) == 1 and isinstance(failed[0].error, ModelslimError):
+            error = failed[0].error
+        else:
+            lines = ["Precheck failed"]
+            lines.extend(_failure_line(result) for result in failed)
+            skippable_groups = list(dict.fromkeys(result.group for result in failed if result.skippable))
+            action = ""
+            if skippable_groups:
+                action = "remove %s from %s in %s to skip" % (
+                    ", ".join(skippable_groups),
+                    self.precheck_item_key,
+                    CONFIG_FILE_PATH,
+                )
+            error = PrecheckError("\n".join(lines), action=action)
+        error.precheck_failures = tuple(failed)
+        raise error
 
 
 # Reserved by bind(); check functions must use different parameter names.
@@ -187,16 +257,16 @@ class PrecheckRule:
             return self._func()
         raise NotImplementedError("PrecheckRule.check must be overridden by a subclass or built from a check function")
 
-    def run(self, enabled: bool) -> PrecheckResult:
+    def run(self, enabled: bool, *, precheck_item_key: str) -> PrecheckResult:
         """Run an enabled rule, or return a configured SKIP result."""
         if self.skippable and not enabled:
             return PrecheckResult(
                 self.group,
                 self.id,
                 PrecheckStatus.SKIP,
-                reason="removed from quant_precheck_item in %s" % CONFIG_FILE_PATH,
-                suggestion="add %s to quant_precheck_item in %s to re-enable this check"
-                % (self.group, CONFIG_FILE_PATH),
+                reason="removed from %s in %s" % (precheck_item_key, CONFIG_FILE_PATH),
+                suggestion="add %s to %s in %s to re-enable this check"
+                % (self.group, precheck_item_key, CONFIG_FILE_PATH),
                 skippable=True,
                 config_skipped=True,
             )
@@ -358,15 +428,14 @@ class PrecheckManager:
             return
         self._rules.append(rule)
 
-    def run(self, configured_items: Collection[str] = ()) -> PrecheckReport:
+    def run(self, configured_items: Collection[str] = (), *, precheck_item_key: str) -> PrecheckReport:
+        """Execute rules; ``precheck_item_key`` only names the config key in SKIP tips."""
         enabled = set(configured_items)
         results = [
-            rule.run(enabled=(not rule.skippable) or rule.id in enabled or rule.group in enabled)
+            rule.run(
+                enabled=(not rule.skippable) or rule.id in enabled or rule.group in enabled,
+                precheck_item_key=precheck_item_key,
+            )
             for rule in self._rules
         ]
-        return PrecheckReport(tuple(results))
-
-
-# Reporting is application policy: each caller renders a PrecheckReport in the way
-# its own users expect (log lines, exception type, exit behaviour), so the
-# framework only produces data and never prints or raises by itself.
+        return PrecheckReport(tuple(results), precheck_item_key=precheck_item_key)

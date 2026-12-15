@@ -34,7 +34,7 @@ import pytest
 from torch import nn
 
 from msmodelslim.core.const import DeviceType
-from msmodelslim.infra.dataset_loader.vlm_dataset_loader import VlmCalibSample
+from msmodelslim.app.quant.vlm_quant.dataset_loader_infra import VlmCalibSample
 from msmodelslim.model.wan2_2.constants import TASK_TYPES
 from msmodelslim.model.wan2_2.expert_sub_adapter import (
     Wan2_2ExpertSubAdapter,

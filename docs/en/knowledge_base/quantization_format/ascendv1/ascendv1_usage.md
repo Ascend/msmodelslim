@@ -61,7 +61,7 @@ flowchart LR
 
 **Action**:
 
-1. Make the model adapter inherit from [`AscendV1SaveInterface`](../../../../../msmodelslim/core/quant_service/modelslim_v1/save/interface.py) and implement as needed:
+1. Make the model adapter inherit from [`AscendV1SaveInterface`](../../../../../msmodelslim/core/quantization_format/ascendV1_format/save/interface.py) and implement as needed:
    - `ascendv1_save_module_preprocess(prefix, module, model)`: return a new `(prefix, module)` before saving the module
    - `ascendv1_save_postprocess(model, save_directory)`: directory postprocessing after all exported files have been written
 2. The saver calls the above hooks only when `isinstance(adapter, AscendV1SaveInterface)` holds; if the interface is not implemented, the default write-to-disk path is used.

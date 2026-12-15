@@ -40,8 +40,7 @@ class TestFileDatasetLoader:
     @patch("msmodelslim.infra.file_dataset_loader.json_safe_load", return_value=["q1", "q2"])
     @patch("msmodelslim.infra.file_dataset_loader.check_read_permission")
     @patch("msmodelslim.infra.file_dataset_loader.get_valid_read_path", side_effect=_passthrough)
-    def test_get_json_dataset_return_list(self, mock_get_valid, mock_perm, mock_load):
-        """正常路径：.json 文件经 json_safe_load 解析为字符串列表"""
+    def test_get_dataset_by_name_return_list_when_json(self, mock_get_valid, mock_perm, mock_load):
         result = FileDatasetLoader(Path("/data")).get_dataset_by_name("questions.json")
 
         assert result == ["q1", "q2"]
@@ -51,22 +50,19 @@ class TestFileDatasetLoader:
     @patch("msmodelslim.infra.file_dataset_loader.SafeGenerator.load_jsonl", return_value=["l1", "l2"])
     @patch("msmodelslim.infra.file_dataset_loader.check_read_permission")
     @patch("msmodelslim.infra.file_dataset_loader.get_valid_read_path", side_effect=_passthrough)
-    def test_get_jsonl_dataset_return_list(self, mock_get_valid, mock_perm, mock_jsonl):
-        """正常路径：非 .json 文件经 SafeGenerator.load_jsonl 解析为列表"""
+    def test_get_dataset_by_name_return_list_when_jsonl(self, mock_get_valid, mock_perm, mock_jsonl):
         result = FileDatasetLoader(Path("/data")).get_dataset_by_name("questions.jsonl")
 
         assert result == ["l1", "l2"]
         mock_jsonl.assert_called_once()
 
-    def test_get_dataset_raise_schema_error_when_id_not_str(self):
-        """异常：dataset_id 非字符串时立即抛 SchemaValidateError"""
+    def test_get_dataset_by_name_raise_schema_error_when_id_not_str(self):
         with pytest.raises(SchemaValidateError):
             FileDatasetLoader(Path("/data")).get_dataset_by_name(123)
 
     @patch("msmodelslim.infra.file_dataset_loader.json_safe_load", return_value={"not": "a list"})
     @patch("msmodelslim.infra.file_dataset_loader.check_read_permission")
     @patch("msmodelslim.infra.file_dataset_loader.get_valid_read_path", side_effect=_passthrough)
-    def test_get_dataset_raise_invalid_error_when_json_not_list(self, mock_get_valid, mock_perm, mock_load):
-        """异常：JSON 根节点不是列表时抛 InvalidDatasetError"""
+    def test_get_dataset_by_name_raise_invalid_error_when_json_not_list(self, mock_get_valid, mock_perm, mock_load):
         with pytest.raises(InvalidDatasetError):
             FileDatasetLoader(Path("/data")).get_dataset_by_name("data.json")

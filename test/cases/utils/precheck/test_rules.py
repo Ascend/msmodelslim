@@ -293,7 +293,7 @@ def test_disk_probe_failure_is_a_silent_pass_by_manager(monkeypatch):
     manager = PrecheckManager()
     manager.register(rules.check_disk_space.bind("model", "save"))
 
-    report = manager.run({rules.DISK_SPACE_GROUP})
+    report = manager.run({rules.DISK_SPACE_GROUP}, precheck_item_key="precheck_item")
     result = report.results[0]
 
     assert not report.failed
@@ -353,7 +353,7 @@ def test_npu_index_probe_failure_is_a_silent_pass_by_manager(monkeypatch):
     manager = PrecheckManager()
     manager.register(rules.npu_index_check.bind(DeviceType.NPU, [0]))
 
-    report = manager.run()
+    report = manager.run(precheck_item_key="precheck_item")
     result = report.results[0]
 
     assert not report.failed
@@ -503,11 +503,11 @@ def test_npu_probe_failure_is_a_silent_pass_by_manager(monkeypatch):
             DeviceType.NPU,
             0,
             free_ratio_min=0.9,
-            rule_id="npu.NPU:0",
+            rule_id="NPU:0",
         )
     )
 
-    report = manager.run({rules.NPU_OCCUPANCY_GROUP})
+    report = manager.run({rules.NPU_OCCUPANCY_GROUP}, precheck_item_key="precheck_item")
     result = report.results[0]
 
     assert not report.failed

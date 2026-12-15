@@ -40,7 +40,8 @@ from msmodelslim.app.auto_tuning.practice_history_infra import (
     TuningHistoryManagerInfra,
 )
 from msmodelslim.app.auto_tuning.practice_manager_infra import PracticeManagerInfra
-from msmodelslim.core.quant_service import IQuantService
+from msmodelslim.app.quant.model_quant.application import ModelQuantApplication
+from msmodelslim.core.task.quant.interface import IQuantTaskFactory
 from msmodelslim.core.tune_strategy import (
     ITuningStrategy,
     ITuningStrategyFactory,
@@ -48,6 +49,7 @@ from msmodelslim.core.tune_strategy import (
     EvaluateAccuracy,
 )
 from msmodelslim.model import IModel, IModelFactory
+from msmodelslim.utils.exception import ToDoError
 from msmodelslim.utils.exception import SchemaValidateError, SecurityError
 
 
@@ -147,10 +149,16 @@ def _make_model_factory(adapter):
     return f
 
 
-def _make_quant_service():
-    qs = MagicMock(spec=IQuantService)
-    qs.quantize = MagicMock()
-    return qs
+def _make_model_quant_app():
+    app = MagicMock(spec=ModelQuantApplication)
+    app.execute_task = MagicMock()
+    return app
+
+
+def _make_quant_task_factory():
+    factory = MagicMock(spec=IQuantTaskFactory)
+    factory.create = MagicMock(return_value=MagicMock(name="quant_task"))
+    return factory
 
 
 def _make_eval_service(eval_result=None):
@@ -199,9 +207,10 @@ def _build_app(
         evaluation_service=_make_eval_service(),
         tuning_history_manager=_make_history_manager(history),
         tuning_accuracy_manager=_make_accuracy_manager(accuracy),
-        quantization_service=_make_quant_service(),
+        model_quant_app=_make_model_quant_app(),
         model_factory=_make_model_factory(adapter),
         strategy_factory=_make_strategy_factory(strategy),
+        quant_task_factory=_make_quant_task_factory(),
     )
 
 
@@ -214,6 +223,40 @@ class _ConcretePlanManager(TuningPlanManagerInfra):
 
 
 # ----------------------- 测试类 -----------------------
+
+
+class TestAutoTuningApplicationInit:
+    """测试 AutoTuningApplication 构造期 quant_task_factory 注入门禁。"""
+
+    def test_init_raise_todo_error_when_quant_task_factory_none(self):
+        """场景：未注入 quant_task_factory。预期：ToDoError。"""
+        with pytest.raises(ToDoError, match="quant_task_factory is required"):
+            AutoTuningApplication(
+                plan_manager=_ConcretePlanManager(_make_plan()),
+                practice_manager=_make_practice_manager(),
+                evaluation_service=_make_eval_service(),
+                tuning_history_manager=_make_history_manager(_make_history()),
+                tuning_accuracy_manager=_make_accuracy_manager(_make_accuracy()),
+                model_quant_app=_make_model_quant_app(),
+                model_factory=_make_model_factory(_make_model_adapter()),
+                strategy_factory=_make_strategy_factory(_make_strategy(lambda: iter(()))),
+                quant_task_factory=None,
+            )
+
+    def test_init_raise_todo_error_when_quant_task_factory_wrong_type(self):
+        """场景：注入类型错误。预期：ToDoError。"""
+        with pytest.raises(ToDoError, match="quant_task_factory must be IQuantTaskFactory"):
+            AutoTuningApplication(
+                plan_manager=_ConcretePlanManager(_make_plan()),
+                practice_manager=_make_practice_manager(),
+                evaluation_service=_make_eval_service(),
+                tuning_history_manager=_make_history_manager(_make_history()),
+                tuning_accuracy_manager=_make_accuracy_manager(_make_accuracy()),
+                model_quant_app=_make_model_quant_app(),
+                model_factory=_make_model_factory(_make_model_adapter()),
+                strategy_factory=_make_strategy_factory(_make_strategy(lambda: iter(()))),
+                quant_task_factory=object(),
+            )
 
 
 class TestAutoTuningApplicationTune:
@@ -332,7 +375,7 @@ class TestAutoTuningApplicationTune:
         adapter = _make_model_adapter()
         eval_result = _make_eval_result()
         accuracy = _make_accuracy(count=1, hit_result=eval_result)
-        quant = _make_quant_service()
+        model_quant_app = _make_model_quant_app()
         eval_svc = _make_eval_service()
         history = _make_history()
 
@@ -349,9 +392,10 @@ class TestAutoTuningApplicationTune:
             evaluation_service=eval_svc,
             tuning_history_manager=_make_history_manager(history),
             tuning_accuracy_manager=_make_accuracy_manager(accuracy),
-            quantization_service=quant,
+            model_quant_app=model_quant_app,
             model_factory=_make_model_factory(adapter),
             strategy_factory=_make_strategy_factory(strategy),
+            quant_task_factory=_make_quant_task_factory(),
         )
 
         with tempfile.TemporaryDirectory() as save_path:
@@ -362,17 +406,17 @@ class TestAutoTuningApplicationTune:
                 plan_id="plan-001",
             )
 
-        # 缓存命中 -> 不应调用 quantize/evaluate
-        assert quant.quantize.call_count == 0
+        # 缓存命中 -> 不应调用 execute_task/evaluate
+        assert model_quant_app.execute_task.call_count == 0
         assert eval_svc.evaluate.call_count == 0
         # 但 accuracy.get_accuracy 至少被调用一次
         assert accuracy.get_accuracy.call_count >= 1
 
     def test_tune_runs_quantize_and_evaluate_when_cache_misses(self):
-        """边界：Path 2 — get_accuracy 返回 None 时调用 quantize + evaluate。"""
+        """边界：Path 2 — get_accuracy 返回 None 时调用 execute_task + evaluate。"""
         adapter = _make_model_adapter()
         accuracy = _make_accuracy(count=0, hit_result=None)  # cache miss
-        quant = _make_quant_service()
+        model_quant_app = _make_model_quant_app()
         eval_svc = _make_eval_service()
         history = _make_history()
         save_record = []
@@ -387,9 +431,10 @@ class TestAutoTuningApplicationTune:
             evaluation_service=eval_svc,
             tuning_history_manager=_make_history_manager(history),
             tuning_accuracy_manager=_make_accuracy_manager(accuracy),
-            quantization_service=quant,
+            model_quant_app=model_quant_app,
             model_factory=_make_model_factory(adapter),
             strategy_factory=_make_strategy_factory(strategy),
+            quant_task_factory=_make_quant_task_factory(),
         )
 
         with tempfile.TemporaryDirectory() as save_path:
@@ -400,8 +445,8 @@ class TestAutoTuningApplicationTune:
                 plan_id="plan-001",
             )
 
-        # 缓存未命中 -> 应调用 quantize + evaluate
-        assert quant.quantize.call_count == 1
+        # 缓存未命中 -> 应调用 execute_task + evaluate
+        assert model_quant_app.execute_task.call_count == 1
         assert eval_svc.evaluate.call_count == 1
         # accuracy.append_accuracy 在新评估后调用
         assert accuracy.append_accuracy.call_count == 1

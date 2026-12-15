@@ -30,7 +30,7 @@ from torch import nn
 from msmodelslim.core.convert.config import ConvertConfig
 from msmodelslim.core.convert.protocol import ConvertContext
 from msmodelslim.core.convert.types import IRKind, SourceIR, TensorRef
-from msmodelslim.core.quant_service.modelslim_convert.virtual_module import ModelFreeLinear
+from msmodelslim.core.convert.virtual_module import ModelFreeLinear
 from msmodelslim.core.quantization_algorithm.convert.int4_to_float import (
     Int4PackedToFloatProcessor,
     _dequant_per_group,

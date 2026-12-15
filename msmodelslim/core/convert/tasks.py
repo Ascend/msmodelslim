@@ -180,7 +180,7 @@ class IRTask:
 
     def create_empty_module(self) -> nn.Module:
         """Build placeholder module for this task; filled by lazy_init in worker."""
-        from msmodelslim.core.quant_service.modelslim_convert.virtual_module import (
+        from msmodelslim.core.convert.virtual_module import (
             create_model_free_module,
         )
 

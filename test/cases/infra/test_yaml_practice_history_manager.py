@@ -30,7 +30,7 @@ from msmodelslim.infra.yaml_practice_history_manager import (
     YamlTuningHistory,
     YamlTuningHistoryManager,
 )
-from msmodelslim.core.practice import PracticeConfig
+from msmodelslim.core.task.practice.config import PracticeConfig
 from msmodelslim.core.tune_strategy import EvaluateResult, EvaluateAccuracy
 from msmodelslim.utils.hash import calculate_md5
 

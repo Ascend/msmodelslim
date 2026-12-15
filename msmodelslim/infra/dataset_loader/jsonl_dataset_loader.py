@@ -22,14 +22,14 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Union
+from typing import Any, Dict, List, Optional, Set
 
 from msmodelslim.utils.exception import InvalidDatasetError
 from msmodelslim.utils.logging import get_logger
 from msmodelslim.utils.security import get_valid_read_path
 
 from .base_dataset_loader import BaseDatasetLoader
-from .vlm_dataset_loader import VlmCalibSample
+from msmodelslim.app.quant.vlm_quant.dataset_loader_infra import VlmCalibSample
 
 
 def _non_empty_text(v: Any, hint: str) -> str:
@@ -88,6 +88,7 @@ class JsonlDatasetLoader(BaseDatasetLoader):
     - Strict: each entry must be a JSON object containing at least "text".
     - Optional fields: image/audio/video. If present, paths must exist and file suffix must be supported.
     """
+
     SUPPORTED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png"}
     SUPPORTED_AUDIO_EXTENSIONS = {".wav", ".mp3"}
     SUPPORTED_VIDEO_EXTENSIONS = {".mp4"}
@@ -166,15 +167,9 @@ class JsonlDatasetLoader(BaseDatasetLoader):
         for i, item in enumerate(entries, 1):
             hint = f"{resolved_path.name} entry {i}"
             text = _non_empty_text(item.get("text"), hint) if item.get("text") else self.default_text
-            image = _resolve_media_path(
-                item.get("image"), base_dir, "image", self.supported_image_extensions, hint
-            )
-            audio = _resolve_media_path(
-                item.get("audio"), base_dir, "audio", self.supported_audio_extensions, hint
-            )
-            video = _resolve_media_path(
-                item.get("video"), base_dir, "video", self.supported_video_extensions, hint
-            )
+            image = _resolve_media_path(item.get("image"), base_dir, "image", self.supported_image_extensions, hint)
+            audio = _resolve_media_path(item.get("audio"), base_dir, "audio", self.supported_audio_extensions, hint)
+            video = _resolve_media_path(item.get("video"), base_dir, "video", self.supported_video_extensions, hint)
             dataset.append(VlmCalibSample(text=text, image=image, audio=audio, video=video))
 
         get_logger().info("Loaded %d entries from %s", len(dataset), resolved_path)

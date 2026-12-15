@@ -54,7 +54,7 @@ def test_manager_runs_rules_in_registration_order():
     manager.register(second)
     manager.register(first)
 
-    report = manager.run()
+    report = manager.run(precheck_item_key="precheck_item")
 
     assert calls == ["second", "first"]
     assert [result.check_id for result in report.results] == ["second", "first"]
@@ -71,7 +71,7 @@ def test_manager_binds_function_args_and_kwargs():
     manager = PrecheckManager()
     manager.register(bound_check.bind(3, suffix="ok"))
 
-    report = manager.run()
+    report = manager.run(precheck_item_key="precheck_item")
 
     assert calls == [(3, "ok")]
     assert not report.failed
@@ -85,7 +85,7 @@ def test_manager_converts_required_rule_exception_to_fail():
     manager = PrecheckManager()
     manager.register(broken)
 
-    report = manager.run()
+    report = manager.run(precheck_item_key="precheck_item")
 
     assert report.failed
     assert report.results[0].reason == "boom"
@@ -99,7 +99,7 @@ def test_manager_converts_optional_rule_exception_to_fail():
     manager = PrecheckManager()
     manager.register(unavailable)
 
-    report = manager.run({"npu"})
+    report = manager.run({"npu"}, precheck_item_key="precheck_item")
 
     assert report.failed
     assert report.results[0].status == PrecheckStatus.FAIL
@@ -113,7 +113,7 @@ def test_manager_converts_false_to_skip():
     manager = PrecheckManager()
     manager.register(unavailable)
 
-    result = manager.run().results[0]
+    result = manager.run(precheck_item_key="precheck_item").results[0]
 
     assert result.status == PrecheckStatus.SKIP
     assert not result.config_skipped
@@ -127,7 +127,7 @@ def test_fail_without_action_leaves_suggestion_empty():
     manager = PrecheckManager()
     manager.register(broken)
 
-    report = manager.run()
+    report = manager.run(precheck_item_key="precheck_item")
 
     result = report.results[0]
     assert result.status == PrecheckStatus.FAIL
@@ -152,17 +152,17 @@ def test_run_marks_unconfigured_optional_rules_as_skip():
     manager.register(required)
     manager.register(optional)
 
-    report = manager.run()
+    report = manager.run(precheck_item_key="precheck_item")
 
     assert calls == ["required"]  # 未启用的可选项不执行
     assert [result.check_id for result in report.results] == ["required", "disk"]
     skipped = report.results[1]
     assert skipped.status == PrecheckStatus.SKIP
-    assert "quant_precheck_item" in skipped.reason
+    assert "precheck_item" in skipped.reason
     assert skipped.config_skipped is True
     assert skipped.skippable
 
-    report = manager.run({"disk"})
+    report = manager.run({"disk"}, precheck_item_key="precheck_item")
 
     assert calls == ["required", "required", "disk"]
     assert [(result.check_id, result.status) for result in report.results] == [
@@ -175,7 +175,7 @@ def test_run_executes_mandatory_rules_regardless_of_config():
     manager = PrecheckManager()
     manager.register(precheck.PrecheckRule(check=lambda: _pass_result("required"), rule_id="required"))
 
-    report = manager.run({"required", "unknown"})
+    report = manager.run({"required", "unknown"}, precheck_item_key="precheck_item")
 
     assert [result.check_id for result in report.results] == ["required"]
     assert not report.failed
@@ -202,7 +202,7 @@ def test_bind_rejects_argument_type_mismatch():
 
     manager = PrecheckManager()
     manager.register(typed_check.bind(1, ratio=2.0, rule_id="typed_ok"))
-    assert not manager.run().failed
+    assert not manager.run(precheck_item_key="precheck_item").failed
 
 
 def test_bind_checks_container_element_types():
@@ -215,7 +215,7 @@ def test_bind_checks_container_element_types():
 
     manager = PrecheckManager()
     manager.register(list_check.bind([0, 1], rule_id="list_ok"))
-    assert not manager.run().failed
+    assert not manager.run(precheck_item_key="precheck_item").failed
 
 
 def test_bind_accepts_any_annotated_values():
@@ -226,7 +226,7 @@ def test_bind_accepts_any_annotated_values():
     manager = PrecheckManager()
     manager.register(flexible_check.bind(object(), payload=123))
 
-    assert not manager.run().failed
+    assert not manager.run(precheck_item_key="precheck_item").failed
 
 
 def test_manager_register_skips_duplicate(monkeypatch):
@@ -243,7 +243,8 @@ def test_manager_register_skips_duplicate(monkeypatch):
 
 def test_report_to_dict_uses_stable_fields():
     report = PrecheckReport(
-        (PrecheckResult("path.permission", "model_path", PrecheckStatus.FAIL, "不可读", "检查权限"),)
+        (PrecheckResult("path.permission", "model_path", PrecheckStatus.FAIL, "不可读", "检查权限"),),
+        precheck_item_key="precheck_item",
     )
 
     assert report.to_dict() == {
@@ -272,7 +273,7 @@ def test_precheck_rule_decorator_wraps_function_into_rule():
     manager = PrecheckManager()
     manager.register(check_disk.bind(7))
 
-    report = manager.run({"disk"})
+    report = manager.run({"disk"}, precheck_item_key="precheck_item")
     result = report.results[0]
     assert result.check_id == "disk"
     assert result.status == PrecheckStatus.PASS
@@ -291,7 +292,7 @@ def test_precheck_rule_decorator_bare_form_uses_function_name():
 
     manager = PrecheckManager()
     manager.register(zero_arg_check)
-    assert manager.run().results[0].reason == "ok"
+    assert manager.run(precheck_item_key="precheck_item").results[0].reason == "ok"
 
 
 def test_decorated_rule_stays_callable_like_wrapped_function():
@@ -307,9 +308,9 @@ def test_bind_overrides_rule_id_and_keeps_metadata():
     def check_card(device_index):
         return "card %s" % device_index
 
-    bound = check_card.bind(3, rule_id="npu.NPU:3")
+    bound = check_card.bind(3, rule_id="NPU:3")
 
-    assert bound.id == "npu.NPU:3"
+    assert bound.id == "NPU:3"
     assert bound.group == "npu"
     assert bound.skippable
     assert not bound.needs_binding
@@ -346,7 +347,7 @@ def test_register_accepts_custom_rule_subclass():
     rule = AlwaysFail()
     manager.register(rule)
 
-    report = manager.run()
+    report = manager.run(precheck_item_key="precheck_item")
     assert report.failed
     assert report.results[0].group == "custom"
     assert report.results[0].reason == "custom failure"
@@ -364,7 +365,7 @@ def test_custom_rule_subclass_with_constructor_args():
     manager = PrecheckManager()
     manager.register(BoundRule(42))
 
-    result = manager.run().results[0]
+    result = manager.run(precheck_item_key="precheck_item").results[0]
     assert result.status == PrecheckStatus.PASS
     assert result.reason == "value=42"
 
@@ -430,5 +431,5 @@ def test_register_warns_when_unbound_rule_uses_default_args(monkeypatch):
     manager = PrecheckManager()
     manager.register(with_defaults)
 
-    assert manager.run().results[0].status == PrecheckStatus.PASS
+    assert manager.run(precheck_item_key="precheck_item").results[0].status == PrecheckStatus.PASS
     assert any("without bind()" in call.args[0] for call in logger.warning.call_args_list)

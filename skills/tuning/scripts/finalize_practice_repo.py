@@ -45,7 +45,7 @@ def practice_repo_finalize(
     trust_remote_code: bool = False,
 ) -> Dict[str, Any]:
     from msmodelslim.app.auto_tuning.model_info_interface import ModelInfoInterface
-    from msmodelslim.core.practice import PracticeConfig
+    from msmodelslim.core.task.practice.config import PracticeConfig
     from msmodelslim.infra.yaml_practice_manager import YamlPracticeManager
     from msmodelslim.model import PluginModelFactory
     from msmodelslim.utils.config import msmodelslim_config

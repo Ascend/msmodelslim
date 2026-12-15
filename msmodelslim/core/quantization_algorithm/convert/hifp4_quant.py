@@ -28,7 +28,7 @@ from torch import nn
 
 from msmodelslim.core.convert.protocol import ConvertContext
 from msmodelslim.core.convert.types import IRKind, LossLevel
-from msmodelslim.core.quant_service.modelslim_convert.virtual_module import ModelFreeLinear
+from msmodelslim.core.convert.virtual_module import ModelFreeLinear
 from msmodelslim.core.quantization_schema.w4a8_hifx_mx_dynamic import W4A8HiFxMXDynamicPerBlockFakeQuantLinear
 from msmodelslim.core.quantization_algorithm.convert.base import BaseConvertProcessor
 

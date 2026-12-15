@@ -11,17 +11,17 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
-import msmodelslim.core.quant_service.modelslim_convert.virtual_module  # noqa: F401
+import msmodelslim.core.convert.virtual_module  # noqa: F401
 from msmodelslim.core.convert.config import ConvertConfig
 from msmodelslim.core.convert.protocol import ConvertContext
 from msmodelslim.core.convert.types import IRKind, SourceIR, TensorRef
+from msmodelslim.core.convert.virtual_module import ModelFreeLinear
 from msmodelslim.core.dtype_ops import (
     int4_quantize_dynamic_per_channel_sym,
     int8_quantize_dynamic_per_channel_asym,
     int8_quantize_dynamic_per_channel_sym,
 )
-from msmodelslim.core.quant_service.modelslim_convert.virtual_module import ModelFreeLinear
-from msmodelslim.core.quant_service.modelslim_v1.save.ascendv1 import AscendV1Config, AscendV1Saver
+from msmodelslim.core.quantization_format.ascendV1_format.save.ascendv1 import AscendV1Config, AscendV1Saver
 from msmodelslim.core.quantization_schema.api import calculate_qparam, dequantize, fake_quantize
 from msmodelslim.core.quantization_schema.const import int4_per_channel_sym
 from msmodelslim.core.quantization_schema.qal import QDType, QParam, QScope, QStorage
@@ -66,7 +66,9 @@ class _Adapter:
 
 def _capture_saver():
     tmp = tempfile.mkdtemp()
-    with patch("msmodelslim.core.quant_service.modelslim_v1.save.ascendv1.dist.is_initialized", return_value=False):
+    with patch(
+        "msmodelslim.core.quantization_format.ascendV1_format.save.ascendv1.dist.is_initialized", return_value=False
+    ):
         saver = AscendV1Saver(nn.Linear(_IN, _OUT), AscendV1Config(save_directory=tmp, part_file_size=0), _Adapter(tmp))
     saver.safetensors_writer = MagicMock()
     saved = {}

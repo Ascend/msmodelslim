@@ -22,10 +22,10 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import List, Optional, Set, TYPE_CHECKING
+from typing import List, Optional, TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from .vlm_dataset_loader import VlmCalibSample
+    from msmodelslim.app.quant.vlm_quant.dataset_loader_infra import VlmCalibSample
 
 
 class BaseDatasetLoader(ABC):
@@ -38,6 +38,7 @@ class BaseDatasetLoader(ABC):
     """
 
     DEFAULT_TEXT = "Describe this image in detail."
+
     def __init__(
         self,
         default_text: Optional[str] = None,

@@ -36,8 +36,7 @@ from torch.nn.functional import scaled_dot_product_attention
 
 from msmodelslim.core import quantization_schema as qir
 from msmodelslim.core.base.protocol import BatchProcessRequest
-from msmodelslim.core.quantization_algorithm.quant.fa3.processor import FA3QuantProcessor, FA3QuantProcessorConfig
-from msmodelslim.core.quant_service.modelslim_v1.save.ascendv1 import AscendV1Config, AscendV1Saver
+from msmodelslim.core.quantization_format.ascendV1_format.save.ascendv1 import AscendV1Config, AscendV1Saver
 from msmodelslim.core.quantization_format.ascendV1_format.decoder import _parse_fa_quant_type
 from msmodelslim.core.quantization_format.ascendV1_format.format import (
     ASCENDV1_DESC_JSON_NAME,
@@ -47,7 +46,11 @@ from msmodelslim.core.quantization_format.ascendV1_format.format import (
 from msmodelslim.core.quantization_format.ascendV1_format.tensor_store import AscendV1TensorStore
 from msmodelslim.core.quantization_schema.api import fake_quantize
 from msmodelslim.core.quantization_schema.attention import FakeQuantCacheINT8PerChannel
-from msmodelslim.core.quantization_algorithm.quant.fa3.processor import FA3QuantPlaceHolder
+from msmodelslim.core.quantization_algorithm.quant.fa3.processor import (
+    FA3QuantPlaceHolder,
+    FA3QuantProcessor,
+    FA3QuantProcessorConfig,
+)
 from msmodelslim.core.quantization_schema.const import (
     fp4_e2m1_per_block_sym,
     fp8_e4m3_per_head_sym,

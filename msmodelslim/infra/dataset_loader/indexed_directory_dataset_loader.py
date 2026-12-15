@@ -21,13 +21,13 @@ See the Mulan PSL v2 for more details.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import List, Optional, Set
+from typing import List, Optional
 
 from msmodelslim.utils.exception import InvalidDatasetError
 from msmodelslim.utils.security import get_valid_read_path
 
 from .jsonl_dataset_loader import JsonlDatasetLoader
-from .vlm_dataset_loader import VlmCalibSample
+from msmodelslim.app.quant.vlm_quant.dataset_loader_infra import VlmCalibSample
 
 
 class IndexedDirectoryDatasetLoader(JsonlDatasetLoader):
@@ -43,6 +43,7 @@ class IndexedDirectoryDatasetLoader(JsonlDatasetLoader):
 
     Loading reuses JsonlDatasetLoader parsing through inheritance.
     """
+
     def __init__(
         self,
         default_text: Optional[str] = None,

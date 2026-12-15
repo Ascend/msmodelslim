@@ -205,7 +205,7 @@ msmodelslim quant --model_path ~/qwen36_27b_base --save_path ~/qwen36_27b_w8a8 -
 量化耗时约 3 分钟，出现如下输出即表示完成：
 
 ```output
-msmodelslim.app.naive_quantization - INFO - ===========SUCCESS===========
+msmodelslim.app.quant.one_click_quant - INFO - ===========SUCCESS===========
 ```
 
 若量化中止或报错，未出现上述成功标志，请按以下步骤排查：

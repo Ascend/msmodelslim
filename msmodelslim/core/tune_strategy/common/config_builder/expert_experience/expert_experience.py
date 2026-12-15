@@ -23,7 +23,7 @@ import yaml
 from pydantic import BaseModel, Field, field_validator, AfterValidator
 from typing import Annotated
 
-from msmodelslim.core.practice import Metadata
+from msmodelslim.core.task.practice.config import Metadata
 from msmodelslim.core.quantization_algorithm.base import AutoProcessorConfig, AutoProcessorConfigList
 from msmodelslim.core.quantization_algorithm.quant.linear import LinearProcessorConfig
 from msmodelslim.utils.exception import UnsupportedError

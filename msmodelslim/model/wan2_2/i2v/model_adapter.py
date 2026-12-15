@@ -29,7 +29,7 @@ import torch.nn as nn
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
 from msmodelslim.core.const import DeviceType
-from msmodelslim.infra.dataset_loader.vlm_dataset_loader import VlmCalibSample
+from msmodelslim.app.quant.vlm_quant.dataset_loader_infra import VlmCalibSample
 from msmodelslim.utils.exception import SchemaValidateError
 
 from ..base_model_adapter import Wan2_2BaseModelAdapter  # pylint: disable=relative-beyond-top-level

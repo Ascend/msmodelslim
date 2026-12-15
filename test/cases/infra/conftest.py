@@ -34,11 +34,11 @@ mock_security_library()
 def pytest_configure(config):
     """注册量化任务插件，使 PracticeConfig 全量校验（dispatch）可用。"""
     from msmodelslim.utils.plugin.plugin_utils import register_plugin
-    from msmodelslim.core.quant_service.modelslim_v0.quant_config import get_plugin as v0_gp
-    from msmodelslim.core.quant_service.modelslim_v1.quant_config import get_plugin as v1_gp
-    from msmodelslim.core.quant_service.modelslim_convert.quant_config import get_plugin as cvt_gp
-    from msmodelslim.core.quant_service.multimodal_sd_v1.quant_config import get_plugin as sd_gp
-    from msmodelslim.core.quant_service.multimodal_vlm_v1.quant_config import get_plugin as vlm_gp
+    from msmodelslim.core.task.quant.v0.config import get_plugin as v0_gp
+    from msmodelslim.core.task.quant.llm.config import get_plugin as v1_gp
+    from msmodelslim.core.task.convert.config import get_plugin as cvt_gp
+    from msmodelslim.core.task.quant.sd.config import get_plugin as sd_gp
+    from msmodelslim.core.task.quant.vlm.config import get_plugin as vlm_gp
 
     for getter in (v0_gp, v1_gp, cvt_gp, sd_gp, vlm_gp):
         register_plugin(getter)

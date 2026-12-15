@@ -158,7 +158,7 @@ flowchart LR
    ```
 
    - **`LayerWiseRunner`（逐层量化调度器）**：逐层加载模型参数至 NPU，利用捕获到的激活张量完成当前层的统计与量化，量化完成后立即卸载释放显存。整机显存占用仅受限于单层权重与当前 Batch 的激活大小。
-   - **调度约束说明**：在多模态生成模型量化服务（`multimodal_sd_modelslim_v1`）中，由于校准数据需按专家完整 dump，**目前不支持跨卡分布式数据并行（`dp_layer_wise`），也不支持整模型常驻（`model_wise`）**。即使配置了其他 runner 类型或传入多卡，量化服务也会统一转换为单卡 `layer_wise` 模式执行。
+   - **调度约束说明**：在多模态生成量化应用（`multimodal_sd_modelslim_v1`）中，由于校准数据需按专家完整 dump，**目前不支持跨卡分布式数据并行（`dp_layer_wise`），也不支持整模型常驻（`model_wise`）**。即使配置了其他 runner 类型或传入多卡，量化应用也会统一转换为单卡 `layer_wise` 模式执行。
 
 2. **配置指南**：
    - **固定配置 `runner: layer_wise`**。

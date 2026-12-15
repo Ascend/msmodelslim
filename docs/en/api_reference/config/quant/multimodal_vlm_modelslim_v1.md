@@ -1,4 +1,4 @@
-<!-- generated-by: skills/docs-management/scripts/gen_quant_config_docs.py ; class: msmodelslim.core.quant_service.multimodal_vlm_v1.quant_config.MultimodalVLMModelslimV1QuantConfig -->
+<!-- generated-by: skills/docs-management/scripts/gen_quant_config_docs.py ; class: msmodelslim.core.task.quant.vlm.config.MultimodalVLMModelslimV1QuantConfig -->
 # multimodal_vlm_modelslim_v1 Configuration Reference
 
 ## 1. Configuration Overview
@@ -8,7 +8,7 @@
 | Item | Content |
 |------|------|
 | Config Class | `MultimodalVLMModelslimV1QuantConfig` |
-| Source | [quant_config.py](../../../../../msmodelslim/core/quant_service/multimodal_vlm_v1/quant_config.py) |
+| Source | [config.py](../../../../../msmodelslim/core/task/quant/vlm/config.py) |
 
 ## 2. Parameter List
 

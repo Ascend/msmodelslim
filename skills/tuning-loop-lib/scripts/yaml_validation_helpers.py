@@ -65,7 +65,7 @@ def build_schema_errors(exc: Exception) -> list[dict[str, Any]]:
 def validate_practice_yaml(practice_path: str) -> dict[str, Any]:
     from pydantic import ValidationError
 
-    from msmodelslim.core.practice import PracticeConfig
+    from msmodelslim.core.task.practice.config import PracticeConfig
     from msmodelslim.utils.security import yaml_safe_load
 
     try:

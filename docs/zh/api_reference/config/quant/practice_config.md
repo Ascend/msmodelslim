@@ -1,4 +1,4 @@
-<!-- generated-by: tools.config_docgen ; class: msmodelslim.core.practice.interface.PracticeConfig -->
+<!-- generated-by: tools.config_docgen ; class: msmodelslim.core.task.practice.config.PracticeConfig -->
 > **自动生成文档，请勿手工修改。**
 >
 > 本页由 `tools.config_docgen` 根据源码注解生成。
@@ -13,7 +13,7 @@
 | 项目 | 内容 |
 |------|------|
 | 配置类 | `PracticeConfig` |
-| 源码 | [interface.py](../../../../../msmodelslim/core/practice/interface.py) |
+| 源码 | [config.py](../../../../../msmodelslim/core/task/practice/config.py) |
 
 ## 2. 参数列表
 
@@ -22,7 +22,7 @@
 | 字段路径 | 类型 | 必选/可选 | 默认值 | 取值范围或格式 | 含义 | 引用配置 |
 |----------|------|-----------|--------|----------------|------|----------|
 | `metadata` | `object` | 可选 | 见嵌套配置默认值 | — | 量化配置元数据（config_id/score/label/verified_*） | 本页 <a href="#2-2-metadata">§2.2</a> |
-| `task` | `object` | 可选 | 见嵌套配置默认值 | — | 量化任务描述（apiversion + spec） | 本页 <a href="#2-3-basequantconfig">§2.3</a> |
+| `task` | `object` | 可选 | 见嵌套配置默认值 | — | 量化任务描述（apiversion + spec） | 本页 <a href="#2-3-quanttaskconfig">§2.3</a> |
 
 **配置约束**
 
@@ -45,7 +45,7 @@
 
 - 无。
 
-<h3 id="2-3-basequantconfig">2.3 BaseQuantConfig</h3>
+<h3 id="2-3-quanttaskconfig">2.3 QuantTaskConfig</h3>
 
 **派生类**
 

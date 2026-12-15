@@ -36,11 +36,11 @@ except ImportError:
     raise ImportError("Please install qwen_omni_utils by: pip install qwen_omni_utils")
 
 from msmodelslim.core.const import DeviceType
-from msmodelslim.app.naive_quantization.model_info_interface import ModelInfoInterface
 from msmodelslim.core.base.protocol import ProcessRequest
 from msmodelslim.core.graph import AdapterConfig, MappingConfig
 from msmodelslim.model.common.layer_wise_forward import generated_decoder_layer_visit_func
 from msmodelslim.model.interface_hub import (
+    ModelInfoInterface,
     IterSmoothInterface,
     FlexSmoothQuantInterface,
     ModelSlimPipelineInterfaceV1,

@@ -1,5 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: UTF-8 -*-
+# pylint: disable=no-name-in-module
 
 """
 -------------------------------------------------------------------------
@@ -35,7 +36,6 @@ import torch.nn.functional as F
 from tqdm import tqdm
 
 import msmodelslim.core.quantization_schema as qir
-from msmodelslim.app.naive_quantization.model_info_interface import ModelInfoInterface
 from msmodelslim.core.base.protocol import ProcessRequest
 from msmodelslim.core.const import DeviceType
 from msmodelslim.core.graph import AdapterConfig, MappingConfig, FusionConfig
@@ -51,6 +51,7 @@ from ..glm_5.mtp_quant_module import MTPLayer, wrap_mtp_decoder, remove_zero_and
 from ..common.layer_wise_forward import generated_decoder_layer_visit_func, TransformersForwardBreak
 from ..common.transformers import TransformersModel
 from ..interface_hub import (
+    ModelInfoInterface,
     ModelSlimPipelineInterfaceV1,
     FlexSmoothQuantInterface,
     FA3QuantAdapterInterface,

@@ -10,9 +10,9 @@ msmodelslim.core.quantization_algorithm.convert.base 模块的单元测试
 import pytest
 from torch import nn
 
-# Prime the quant_service package before importing core.quantization_algorithm.convert to avoid a
+# Prime the convert package before importing quantization_algorithm.convert to avoid a
 # circular import inside msmodelslim.core.quantization_algorithm.convert.__init__.
-import msmodelslim.core.quant_service.modelslim_convert.virtual_module  # noqa: F401
+import msmodelslim.core.convert.virtual_module  # noqa: F401
 from msmodelslim.core.convert.types import IRKind, LossLevel
 from msmodelslim.core.quantization_algorithm.convert.base import BaseConvertProcessor
 

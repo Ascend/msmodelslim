@@ -1,4 +1,4 @@
-<!-- generated-by: skills/docs-management/scripts/gen_quant_config_docs.py ; class: msmodelslim.core.practice.interface.PracticeConfig -->
+<!-- generated-by: tools.config_docgen ; class: msmodelslim.core.task.practice.config.PracticeConfig -->
 # PracticeConfig Configuration Reference
 
 ## 1. Configuration Overview
@@ -8,7 +8,7 @@ Complete best-practice quantization task configuration: metadata + task (task â‰
 | Item | Content |
 |------|------|
 | Config Class | `PracticeConfig` |
-| Source | [interface.py](../../../../../msmodelslim/core/practice/interface.py) |
+| Source | [config.py](../../../../../msmodelslim/core/task/practice/config.py) |
 
 ## 2. Parameter List
 

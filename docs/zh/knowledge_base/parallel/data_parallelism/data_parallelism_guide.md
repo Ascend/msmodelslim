@@ -198,7 +198,7 @@ flowchart LR
 
    `--device_id 0 1 2 3 4 5 6 7` 指定参与量化的设备索引列表。
 
-3. 确认 runner 实际选择。`modelslim_v1` 的 `_choose_runner_type` 按以下规则决定执行管线（对应 [`quant_service.py`](../../../../../msmodelslim/core/quant_service/modelslim_v1/quant_service.py)）：
+3. 确认 runner 实际选择。`modelslim_v1` 的 `_choose_runner_type` 按以下规则决定执行管线（对应 [`application.py`](../../../../../msmodelslim/app/quant/llm_quant/application.py)）：
 
    | `spec.runner` 取值 | 设备列表 | 选择的 runner |
    | --- | --- | --- |
@@ -240,7 +240,7 @@ flowchart LR
 | `DistHelper` | 模块拓扑分类工具：`is_shared` / `is_local_only` | [dist_helper.py](../../../../../msmodelslim/utils/distributed/dist_helper.py) |
 | `sync_base_operation` 等 | 跨 rank 统计量归约工具函数 | [dist_ops.py](../../../../../msmodelslim/utils/distributed/dist_ops.py) |
 | `support_distributed()` | Processor 分布式支持声明（基类默认 `False`） | [quantization_algorithm/base.py](../../../../../msmodelslim/core/quantization_algorithm/base.py) |
-| `ascendv1_saver_distributed` | 分布式保存器（由 `ascendv1_saver` 自动转换） | [ascendv1_distributed.py](../../../../../msmodelslim/core/quant_service/modelslim_v1/save/ascendv1_distributed.py) |
+| `ascendv1_saver_distributed` | 分布式保存器（由 `ascendv1_saver` 自动转换） | [ascendv1_distributed.py](../../../../../msmodelslim/core/quantization_format/ascendV1_format/save/ascendv1_distributed.py) |
 | `--device npu --device_id 0 1 ...` | 多卡量化入口配置 | 《[一键量化使用指南](../../../user_guide/usage_one_click_quantization.md)》 |
 
 ## 10. 产品形态与资源限制

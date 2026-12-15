@@ -21,7 +21,7 @@ See the Mulan PSL v2 for more details.
 
 from pathlib import Path
 
-from msmodelslim.core.practice.interface import PracticeConfig
+from msmodelslim.core.task.practice.config import PracticeConfig
 from msmodelslim.utils.security import yaml_safe_load
 
 

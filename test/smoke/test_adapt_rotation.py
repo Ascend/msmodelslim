@@ -18,6 +18,7 @@ MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
 See the Mulan PSL v2 for more details.
 -------------------------------------------------------------------------
 """
+
 import os
 import shutil
 import tempfile
@@ -36,11 +37,18 @@ def _lab_calib_dir():
     return root / "lab_calib"
 
 
-@pytest.mark.parametrize("test_device, test_dtype", [
-    pytest.param("cpu", torch.float32),
-    pytest.param("npu", torch.float16, marks=pytest.mark.skipif(not is_npu_available(), reason="NPU not available")),
-    pytest.param("npu", torch.bfloat16, marks=pytest.mark.skipif(not is_npu_available(), reason="NPU not available")),
-])
+@pytest.mark.parametrize(
+    "test_device, test_dtype",
+    [
+        pytest.param("cpu", torch.float32),
+        pytest.param(
+            "npu", torch.float16, marks=pytest.mark.skipif(not is_npu_available(), reason="NPU not available")
+        ),
+        pytest.param(
+            "npu", torch.bfloat16, marks=pytest.mark.skipif(not is_npu_available(), reason="NPU not available")
+        ),
+    ],
+)
 @pytest.mark.smoke
 def test_adapt_rotation_only_process(test_device: str, test_dtype: torch.dtype):
     """AdaptRotation 冒烟：prior 阶段 stage1 优化旋转矩阵，主阶段 stage2 应用旋转，流程可跑通（不涉及保存，与 iter_smooth/kv_quant 一致）."""
@@ -48,7 +56,7 @@ def test_adapt_rotation_only_process(test_device: str, test_dtype: torch.dtype):
     lab_calib = _lab_calib_dir()
 
     try:
-        with patch("msmodelslim.cli.naive_quantization.__main__.get_dataset_dir", return_value=lab_calib):
+        with patch("msmodelslim.cli.quant.__main__.get_dataset_dir", return_value=lab_calib):
             model_adapter = invoke_test("adapt_rotation.yaml", tmp_dir, device=test_device)
 
         assert isinstance(model_adapter, FakeLlamaModelAdapter), "model_adapter should be FakeLlamaModelAdapter"

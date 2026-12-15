@@ -24,7 +24,7 @@ from pydantic import BaseModel, ConfigDict
 
 from msmodelslim.app.auto_tuning import TuningAccuracyManagerInfra, TuningAccuracyInfra
 from msmodelslim.app.auto_tuning.evaluation_service_infra import EvaluateServiceConfig
-from msmodelslim.core.practice import PracticeConfig
+from msmodelslim.core.task.practice.config import PracticeConfig
 from msmodelslim.core.tune_strategy import EvaluateResult
 from msmodelslim.utils.hash import calculate_md5
 from msmodelslim.utils.logging import get_logger

@@ -1,4 +1,5 @@
 # -*- coding: UTF-8 -*-
+# pylint: disable=too-many-lines
 
 """
 -------------------------------------------------------------------------
@@ -47,11 +48,11 @@ from transformers.models.qwen3_5_moe.modeling_qwen3_5_moe import (  # pylint: di
     Qwen3_5MoeRMSNorm,
 )
 from msmodelslim.core.const import DeviceType
-from msmodelslim.app.naive_quantization.model_info_interface import ModelInfoInterface
 from msmodelslim.core.base.protocol import ProcessRequest
 from msmodelslim.core.graph import AdapterConfig, MappingConfig
 from msmodelslim.model.common.layer_wise_forward import generated_decoder_layer_visit_func
 from msmodelslim.model.interface_hub import (
+    ModelInfoInterface,
     IterSmoothInterface,
     FlexSmoothQuantInterface,
     ModelSlimPipelineInterfaceV0,
@@ -63,7 +64,7 @@ from msmodelslim.model.interface_hub import (
     QuaRotInterface,
 )
 from msmodelslim.model.common.vlm_base import VLMBaseModelAdapter
-from msmodelslim.infra.dataset_loader.vlm_dataset_loader import VlmCalibSample
+from msmodelslim.app.quant.vlm_quant.dataset_loader_infra import VlmCalibSample
 from msmodelslim.core.infer_engine.interface import FakeQuantInferenceInterface
 from msmodelslim.utils.exception import InvalidModelError
 from msmodelslim.utils.logging import logger_setter, get_logger

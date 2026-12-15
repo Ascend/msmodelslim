@@ -161,28 +161,19 @@ class TestMainDispatcher:
     """Test suite for main() — 顶层 CLI dispatcher（按子命令路由）。"""
 
     @patch("msmodelslim.cli.__main__.sys")
-    @patch("msmodelslim.cli.naive_quantization.__main__.main")
-    def test_main_dispatches_to_naive_quantization_when_command_is_quant(self, mock_nq_main, mock_sys):
-        """主路径：command=quant 时应调用 cli.naive_quantization.__main__.main。"""
-        mock_sys.argv = [
-            "msmodelslim",
-            "quant",
-            "--model_type",
-            "qwen3",
-            "--model_path",
-            "/x",
-            "--save_path",
-            "/y",
-            "--config",
-            "/p",
-        ]
+    @patch("msmodelslim.cli.quant.__main__.main")
+    def test_main_dispatches_to_quant_when_command_is_quant(self, mock_nq_main, mock_sys):
+        """主路径：command=quant 时应调用 cli.quant.__main__.main。"""
+        mock_sys.argv = ["msmodelslim", "quant", "--model_type", "qwen3", "--model_path", "/x", "--save_path", "/y"]
         mock_nq_main.return_value = None
 
         main()
 
         mock_nq_main.assert_called_once()
         parsed_args = mock_nq_main.call_args.args[0]
-        assert parsed_args.config_path == "/p"
+        assert parsed_args.model_path == "/x"
+        assert parsed_args.save_path == "/y"
+        assert getattr(parsed_args, "config_path", None) is None
 
     @patch("msmodelslim.cli.__main__.sys")
     @patch("msmodelslim.cli.train.__main__.main")

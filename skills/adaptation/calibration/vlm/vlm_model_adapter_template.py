@@ -28,7 +28,6 @@ from typing import Any, Generator, List
 from torch import nn
 from transformers import AutoProcessor
 
-from msmodelslim.app.naive_quantization.model_info_interface import ModelInfoInterface
 from msmodelslim.core.base.protocol import ProcessRequest
 from msmodelslim.core.const import DeviceType
 from msmodelslim.model.common.layer_wise_forward import (
@@ -36,14 +35,14 @@ from msmodelslim.model.common.layer_wise_forward import (
     transformers_generated_forward_func,
 )
 from msmodelslim.model.common.vlm_base import VLMBaseModelAdapter
-from msmodelslim.model.interface_hub import ModelSlimPipelineInterfaceV1
+from msmodelslim.model.interface_hub import ModelInfoInterface, ModelSlimPipelineInterfaceV1
 from msmodelslim.utils.exception import InvalidModelError
 from msmodelslim.utils.logging import logger_setter
 from msmodelslim.utils.security import get_valid_read_path
 
 
 @logger_setter()
-class MyVLMModelAdapter(
+class MyVLMModelAdapter(  # pylint: disable=too-many-ancestors
     VLMBaseModelAdapter,
     ModelInfoInterface,
     ModelSlimPipelineInterfaceV1,

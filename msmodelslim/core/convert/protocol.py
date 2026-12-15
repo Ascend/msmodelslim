@@ -24,9 +24,10 @@ See the Mulan PSL v2 for more details.
 你可以把它看成 convert 子系统的“接口说明书 + 数据流规范”。
 
 设计目标：
-1. 让 app 层编排器（ConvertApplication）只依赖抽象接口，而不依赖具体实现类。
+1. 让 convert 运行时（ConvertPipeline / impl）只依赖抽象接口，而不依赖具体实现类。
 2. 让不同实现（reader / preprocess / executor / save）可替换、可测试。
 3. 把“输入是什么、输出是什么、阶段间怎么交接”写清楚，减少隐式约定。
+应用层（app/weight_convert、未来 app/qat）只做任务编排，直接调用本包运行时。
 
 重要约束（由 router 注册阶段强制校验）：
 - convert 专用 Processor 必须是离线数据无关型，
@@ -271,7 +272,7 @@ class IConvertExecutor(ABC):
     - 出错时可更早暴露并中止流程。
 
     典型调用方：
-    - ``ConvertApplication.run`` 中：
+    - ``ConvertPipeline.run`` 中：
       ``for result in executor.run(context, routed_tasks): ...``
     """
 

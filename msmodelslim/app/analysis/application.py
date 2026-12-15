@@ -27,10 +27,10 @@ from typing import List, Optional, Union
 from msmodelslim.core.analysis_service import IAnalysisService, AnalysisConfig, AnalysisScope
 from msmodelslim.core.runner.pipeline_interface import PipelineInterface
 from msmodelslim.core.const import DeviceType
-from msmodelslim.core.quant_service.multimodal_sd_v1.legacy_pipeline_interface import (
+from msmodelslim.app.quant.sd_quant.legacy_pipeline_interface import (
     LegacyMultimodalPipelineInterface,
 )
-from msmodelslim.core.quant_service.multimodal_sd_v1.pipeline_interface import MultimodalPipelineInterface
+from msmodelslim.app.quant.sd_quant.pipeline_interface import MultimodalPipelineInterface
 from msmodelslim.model import IModelFactory
 from msmodelslim.utils.exception import SchemaValidateError, UnsupportedError
 from msmodelslim.utils.exception_decorator import exception_catcher

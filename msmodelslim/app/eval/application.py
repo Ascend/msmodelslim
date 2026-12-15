@@ -30,13 +30,11 @@ from msmodelslim.core.infer_engine import (
     InferenceConfig,
 )
 from msmodelslim.core.infer_engine.interface import FakeQuantInferenceInterface
-from msmodelslim.core.quant_service import DatasetLoaderInfra
-from msmodelslim.core.quant_service.multimodal_sd_v1.legacy_pipeline_interface import (
+from msmodelslim.app.eval.dataset_loader_infra import DatasetLoaderInfra
+from msmodelslim.app.quant.sd_quant.legacy_pipeline_interface import (
     LegacyMultimodalPipelineInterface,
 )
-from msmodelslim.core.quant_service.multimodal_sd_v1.pipeline_interface import (
-    MultimodalPipelineInterface,
-)
+from msmodelslim.app.quant.sd_quant.pipeline_interface import MultimodalPipelineInterface
 from msmodelslim.core.quantization_format.format_handler import build_default_format_chain
 from msmodelslim.infra.file_dataset_loader import FileDatasetLoader
 from msmodelslim.model import IModelFactory

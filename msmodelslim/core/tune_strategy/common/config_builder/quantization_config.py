@@ -21,8 +21,8 @@ from typing import List, Optional
 from pydantic import BaseModel, ConfigDict, Field, AfterValidator
 from typing import Annotated
 
-from msmodelslim.core.practice import Metadata
-from msmodelslim.core.quant_service.modelslim_v1.quant_config import ModelslimV1ServiceConfig
+from msmodelslim.core.task.practice.config import Metadata
+from msmodelslim.core.task.quant.llm.config import ModelslimV1TaskConfig
 from msmodelslim.core.quantization_algorithm.base import AutoProcessorConfigList
 from msmodelslim.utils.validation.pydantic import validate_str_length
 
@@ -32,12 +32,12 @@ class QuantizationConfig(BaseModel):
     量化配置构造产物
 
     对应 YAML 中的完整量化配置结构，包含 apiversion、metadata、spec（process/dataset/save）
-    等组件，作为 Builder 的 build() 产出。当前仅支持 modelslim_v1，spec 为 ModelslimV1ServiceConfig。
+    等组件，作为 Builder 的 build() 产出。当前仅支持 modelslim_v1，spec 为 ModelslimV1TaskConfig。
     """
 
     apiversion: str = Field(description="量化服务 API 版本，如 modelslim_v1")
     metadata: Metadata = Field(default_factory=Metadata, description="配置元数据：config_id、label 等")
-    spec: ModelslimV1ServiceConfig = Field(description="量化规格：process、dataset、save、runner")
+    spec: ModelslimV1TaskConfig = Field(description="量化规格：process、dataset、save、runner")
 
 
 class TuningSearchSpace(BaseModel):

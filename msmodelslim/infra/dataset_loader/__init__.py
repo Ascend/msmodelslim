@@ -16,7 +16,9 @@ See the Mulan PSL v2 for more details.
 -------------------------------------------------------------------------
 """
 
-from .vlm_dataset_loader import VlmCalibSample, VLMDatasetLoader
+from msmodelslim.app.quant.vlm_quant.dataset_loader_infra import VlmCalibSample
+
+from .vlm_dataset_loader import VLMDatasetLoader
 from .base_dataset_loader import BaseDatasetLoader
 from .jsonl_dataset_loader import JsonlDatasetLoader
 from .indexed_directory_dataset_loader import IndexedDirectoryDatasetLoader

@@ -110,11 +110,11 @@ import msmodelslim.model.qwen3_omni_moe.model_adapter  # noqa: F401, E402
 from msmodelslim.core.const import DeviceType  # noqa: E402
 from msmodelslim.core.graph import AdapterConfig, MappingConfig  # noqa: E402
 from msmodelslim.utils.exception import InvalidDatasetError  # noqa: E402
-from msmodelslim.core.quant_service.modelslim_v1.save.ascendv1 import (  # noqa: E402
+from msmodelslim.core.quantization_format.ascendV1_format.save.ascendv1 import (  # noqa: E402
     AscendV1Config,
     AscendV1Saver,
 )
-from msmodelslim.core.quant_service.modelslim_v1.save.interface import AscendV1SaveInterface  # noqa: E402
+from msmodelslim.model.interface_hub import AscendV1SaveInterface  # noqa: E402
 from msmodelslim.core.quantization_schema.const import (  # noqa: E402
     int8_per_channel_sym,
     int8_per_token_sym,
@@ -1180,8 +1180,8 @@ class TestQwen3OmniMoeAscendV1SaveOptimization(unittest.TestCase):
                 "model.layers.0.mlp.down_proj", fq_linear
             )
             with (
-                patch("msmodelslim.core.quant_service.modelslim_v1.save.ascendv1.copy_files"),
-                patch("msmodelslim.core.quant_service.modelslim_v1.save.ascendv1.remove_quantization_config"),
+                patch("msmodelslim.core.quantization_format.ascendV1_format.save.ascendv1.copy_files"),
+                patch("msmodelslim.core.quantization_format.ascendV1_format.save.ascendv1.remove_quantization_config"),
             ):
                 saver.post_run()
 

@@ -31,7 +31,7 @@ from unittest.mock import Mock, MagicMock, patch
 import torch
 import pytest
 
-from msmodelslim.infra.dataset_loader.vlm_dataset_loader import VlmCalibSample
+from msmodelslim.app.quant.vlm_quant.dataset_loader_infra import VlmCalibSample
 from msmodelslim.model.hunyuan_video.model_adapter import (
     HunyuanVideoModelAdapter,
     SchemaValidateError,
@@ -384,11 +384,11 @@ class TestLoadPipeline:
 
 
 class TestValidateInferenceConfig:
-    """get_inference_config_class + quant_service.validate_inference_config"""
+    """get_inference_config_class + validate_inference_config"""
 
     @staticmethod
     def test_validate_inference_config_returns_config_when_valid(hunyuan_adapter_for_config_parse):
-        from msmodelslim.core.quant_service.multimodal_sd_v1.quant_config import (
+        from msmodelslim.core.task.quant.sd.config import (
             DumpConfig,
             MultimodalSDConfig,
             validate_inference_config,
@@ -404,7 +404,7 @@ class TestValidateInferenceConfig:
 
     @staticmethod
     def test_validate_inference_config_raises_schema_error_when_unknown_field(hunyuan_adapter_for_config_parse):
-        from msmodelslim.core.quant_service.multimodal_sd_v1.quant_config import (
+        from msmodelslim.core.task.quant.sd.config import (
             DumpConfig,
             MultimodalSDConfig,
             validate_inference_config,
@@ -416,7 +416,7 @@ class TestValidateInferenceConfig:
 
     @staticmethod
     def test_validate_inference_config_raises_schema_error_when_extra_field_task(hunyuan_adapter_for_config_parse):
-        from msmodelslim.core.quant_service.multimodal_sd_v1.quant_config import (
+        from msmodelslim.core.task.quant.sd.config import (
             DumpConfig,
             MultimodalSDConfig,
             validate_inference_config,
@@ -737,7 +737,7 @@ class TestHunyuanVideoPrepareCalibData:
 
     @staticmethod
     def test_prepare_calib_data_returns_none_per_expert_when_enable_dump_false(tmp_path):
-        from msmodelslim.core.quant_service.multimodal_sd_v1.quant_config import DumpConfig
+        from msmodelslim.core.task.quant.sd.config import DumpConfig
 
         adapter = HunyuanVideoModelAdapter.__new__(HunyuanVideoModelAdapter)
         adapter.model_args = MagicMock(task_config=TASK_TYPE)
@@ -1104,7 +1104,7 @@ class TestPrepareCalibDataExtended:
 
     @staticmethod
     def test_prepare_calib_data_loads_cached_when_enable_dump_true(tmp_path):
-        from msmodelslim.core.quant_service.multimodal_sd_v1.quant_config import DumpConfig
+        from msmodelslim.core.task.quant.sd.config import DumpConfig
 
         adapter = HunyuanVideoModelAdapter.__new__(HunyuanVideoModelAdapter)
         adapter.model_args = MagicMock(task_config=TASK_TYPE)

@@ -1,4 +1,4 @@
-<!-- generated-by: skills/docs-management/scripts/gen_quant_config_docs.py ; class: msmodelslim.core.quant_service.modelslim_v1.quant_config.ModelslimV1QuantConfig -->
+<!-- generated-by: skills/docs-management/scripts/gen_quant_config_docs.py ; class: msmodelslim.core.task.quant.llm.config.ModelslimV1QuantConfig -->
 # modelslim_v1 Configuration Reference
 
 ## 1. Configuration Overview
@@ -8,7 +8,7 @@
 | Item | Content |
 |------|------|
 | Config Class | `ModelslimV1QuantConfig` |
-| Source | [quant_config.py](../../../../../msmodelslim/core/quant_service/modelslim_v1/quant_config.py) |
+| Source | [config.py](../../../../../msmodelslim/core/task/quant/llm/config.py) |
 
 `modelslim_v1` is the new-generation quantization processing framework introduced by the quantization tool and is currently evolving quickly. Compared with `modelslim_v0`, `modelslim_v1` has the following advantages:
 

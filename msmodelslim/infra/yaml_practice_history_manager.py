@@ -27,7 +27,7 @@ from typing import List
 from pydantic import BaseModel, Field, ConfigDict
 
 from msmodelslim.app.auto_tuning import TuningHistoryManagerInfra, TuningHistoryInfra
-from msmodelslim.core.practice import PracticeConfig
+from msmodelslim.core.task.practice.config import PracticeConfig
 from msmodelslim.core.tune_strategy import EvaluateResult
 from msmodelslim.utils.hash import calculate_md5
 from msmodelslim.utils.logging import get_logger

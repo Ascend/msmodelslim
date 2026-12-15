@@ -198,7 +198,7 @@ Decision principle: any quantity that each device computes from its own local sl
 
    `--device_id 0 1 2 3 4 5 6 7` specifies the list of device indexes that participate in quantization.
 
-3. Confirm the runner actually selected. `_choose_runner_type` of `modelslim_v1` decides the execution pipeline by the following rules (corresponding to [`quant_service.py`](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/core/quant_service/modelslim_v1/quant_service.py)):
+3. Confirm the runner actually selected. `_choose_runner_type` of `modelslim_v1` decides the execution pipeline by the following rules (corresponding to [`application.py`](../../../../../msmodelslim/app/quant/llm_quant/application.py)):
 
    | `spec.runner` Value | Device List | Selected Runner |
    | --- | --- | --- |
@@ -240,7 +240,7 @@ Decision principle: any quantity that each device computes from its own local sl
 | `DistHelper` | Module topology classification utility: `is_shared` / `is_local_only` | [dist_helper.py](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/utils/distributed/dist_helper.py) |
 | `sync_base_operation` and others | Cross-rank statistics reduction utility functions | [dist_ops.py](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/utils/distributed/dist_ops.py) |
 | `support_distributed()` | Processor distributed support declaration (the base class returns `False`) | [processor/base.py](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/processor/base.py) |
-| `ascendv1_saver_distributed` | Distributed saver (converted automatically from `ascendv1_saver`) | [ascendv1_distributed.py](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/core/quant_service/modelslim_v1/save/ascendv1_distributed.py) |
+| `ascendv1_saver_distributed` | Distributed saver (converted automatically from `ascendv1_saver`) | [ascendv1_distributed.py](../../../../../msmodelslim/core/quantization_format/ascendV1_format/save/ascendv1_distributed.py) |
 | `--device npu --device_id 0 1 ...` | Multi-device quantization entry configuration | [One-Click Quantization Usage Guide](../../../user_guide/usage_one_click_quantization.md) |
 
 ## 10. Product Form and Resource Constraints

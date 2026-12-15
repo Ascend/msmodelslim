@@ -24,20 +24,19 @@ See the Mulan PSL v2 for more details.
 # Just implement the interfaces for components you need.
 
 from msmodelslim.app.auto_tuning.model_info_interface import ModelInfoInterface as atmi
-from msmodelslim.app.naive_quantization.model_info_interface import ModelInfoInterface as nami
-from msmodelslim.core.quant_service.modelslim_v0.pipeline_interface import (
-    PipelineInterface as ModelSlimPipelineInterfaceV0,
-)
-from msmodelslim.core.quant_service.modelslim_v1.save.interface import (
+from msmodelslim.app.quant.one_click_quant.model_info_interface import ModelInfoInterface as nami
+from msmodelslim.app.quant.llm_quant.llm_quant_interface import LLMQuantInterface
+from msmodelslim.core.quantization_format.ascendV1_format.save.interface import (
     AscendV1GlobalModelDtypeInterface,
     AscendV1SaveInterface,
 )
-from msmodelslim.core.quant_service.multimodal_sd_v1.legacy_pipeline_interface import (
+from msmodelslim.app.quant.sd_quant.legacy_pipeline_interface import (
     LegacyMultimodalPipelineInterface,
 )
-from msmodelslim.core.quant_service.multimodal_sd_v1.pipeline_interface import MultimodalPipelineInterface
+from msmodelslim.app.quant.sd_quant.pipeline_interface import MultimodalPipelineInterface
+from msmodelslim.app.quant.v0_quant.v0_quant_interface import V0QuantInterface
+from msmodelslim.app.quant.vlm_quant.vlm_quant_interface import VLMQuantInterface
 from msmodelslim.core.runner.optional_interface import LayerWiseOffloadOptionalInterface
-from msmodelslim.core.runner.pipeline_interface import PipelineInterface as ModelSlimPipelineInterfaceV1
 from msmodelslim.core.tune_strategy.standing_high_with_experience.standing_high_with_experience_interface import (
     StandingHighWithExperienceInterface,
 )
@@ -80,7 +79,12 @@ class AttentionAnalysisInterface(amseai): ...
 class MSEModelWiseAnalysisInterface(mmseai): ...
 
 
-# 迁移期兼容
+# 协议名兼容（旧名 → 当前标准协议）；适配器请优先使用各 App 的 *QuantInterface。
+class ModelSlimPipelineInterfaceV1(LLMQuantInterface, VLMQuantInterface):
+    """兼容旧名：合并 LLM/VLM 两套量化适配协议。"""
+
+
+ModelSlimPipelineInterfaceV0 = V0QuantInterface
 MultimodalSDPipelineInterface = LegacyMultimodalPipelineInterface
 
 
@@ -89,6 +93,8 @@ __all__ = [
     'IModel',  # Necessary, including model_type, model_path, trust_remote_code, etc.
     # app interface
     'ModelInfoInterface',  # For Naive Quantization, get model info from model.
+    # train interface
+    'ITrainModelLoader',  # For CoreTrainer tokenizer / model loading.
     # analysis_method interface
     'AttentionAnalysisInterface',  # For Attention Analysis (attn_mse); required when using attn_mse metric.
     'MSEModelWiseAnalysisInterface',  # For mse_model_wise sensitive layer analysis block I/O; optional.
@@ -103,11 +109,14 @@ __all__ = [
     'FlatQuantInterface',  # For FlatQuant, describing the architecture of model.
     'TLQBlockDataInterface',  # For TLQ block I/O (hidden extract/inject/loss mask); optional.
     # remaining interface
-    'ModelSlimPipelineInterfaceV0',  # For ModelSlim V0 quant service, describing the pipeline of model inference.
+    'V0QuantInterface',  # V0 量化适配协议（当前标准接口）。
+    'ModelSlimPipelineInterfaceV0',  # 兼容旧名，等同 V0QuantInterface。
     'LegacyMultimodalPipelineInterface',  # 主仓兼容的多模态生成 pipeline 接口。
     'MultimodalSDPipelineInterface',  # 迁移期别名，与 LegacyMultimodalPipelineInterface 相同。
     'MultimodalPipelineInterface',  # 多模态生成量化 pipeline（当前标准接口）。
-    'ModelSlimPipelineInterfaceV1',  # For ModelSlim V1 quant service, describing the pipeline of model inference.
+    'LLMQuantInterface',  # LLM 量化 App 适配协议（继承 runner PipelineInterface）。
+    'VLMQuantInterface',  # VLM 量化 App 适配协议（继承 runner PipelineInterface）。
+    'ModelSlimPipelineInterfaceV1',  # 兼容旧名：合并 LLMQuantInterface + VLMQuantInterface。
     'LayerWiseOffloadOptionalInterface',  # Optional interface for layer-wise runner offload customization.
     'StandingHighWithExperienceInterface',  # For standing_high_with_experience anti_outlier capability probe.
     # FA3 activation quantization interface

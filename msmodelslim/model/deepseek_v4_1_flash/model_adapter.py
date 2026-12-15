@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: UTF-8 -*-
 
-# pylint: disable=C0302,R0901,E1102  # large adapter, 13-mixin hierarchy, torch dynamic callables
+# pylint: disable=no-name-in-module,not-callable,too-many-ancestors,too-many-lines  # large adapter, 13-mixin hierarchy, torch dynamic callables
 """
 -------------------------------------------------------------------------
 This file is part of the MindStudio project.
@@ -61,7 +61,6 @@ if TYPE_CHECKING:
 
 from msmodelslim.core.base.protocol import ProcessRequest
 from msmodelslim.core.const import DeviceType
-from msmodelslim.core.quant_service.modelslim_v1.save.interface import AscendV1SaveInterface
 from msmodelslim.model.deepseek_v4_1_flash.inference.model import (
     RotationPlan,
     RotationScheme,
@@ -85,6 +84,7 @@ from msmodelslim.model.common.pausable_forward import (
 )
 from msmodelslim.model.base import BaseModelAdapter
 from msmodelslim.model.interface_hub import (
+    AscendV1SaveInterface,
     DynamicCacheAdapterInterface,
     FA3QuantAdapterInterface,
     FakeQuantInferenceInterface,

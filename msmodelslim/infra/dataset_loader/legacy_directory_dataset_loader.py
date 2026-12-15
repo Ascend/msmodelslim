@@ -29,7 +29,7 @@ from msmodelslim.utils.logging import get_logger
 from msmodelslim.utils.security import get_valid_read_path
 
 from .base_dataset_loader import BaseDatasetLoader
-from .vlm_dataset_loader import VlmCalibSample
+from msmodelslim.app.quant.vlm_quant.dataset_loader_infra import VlmCalibSample
 
 
 class LegacyDirectoryDatasetLoader(BaseDatasetLoader):
@@ -49,6 +49,7 @@ class LegacyDirectoryDatasetLoader(BaseDatasetLoader):
     - invalid lines/items are skipped with warnings (instead of failing fast)
     - images not referenced in json/jsonl are appended with default_text
     """
+
     SUPPORTED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png"}
 
     def __init__(
@@ -65,7 +66,6 @@ class LegacyDirectoryDatasetLoader(BaseDatasetLoader):
         return resolved_path.is_file() and resolved_path.suffix.lower() in self.supported_description_file_extensions
 
     def load_data(self, resolved_path: Path) -> List[VlmCalibSample]:
-
         # Dispatch based on type
         if resolved_path.is_dir():
             # Type 2, 3, or 4: Directory (images only, images+json/jsonl, or mixed)
@@ -90,7 +90,7 @@ class LegacyDirectoryDatasetLoader(BaseDatasetLoader):
     def _load_text_from_file(self, file_path: Union[Path, str], file_suffix: str = ".jsonl") -> List[VlmCalibSample]:
         """
         Load pure text dataset from json/jsonl file (Type 1).
-        
+
         For .jsonl:
             Each line must be an independent JSON value:
             - Plain string: "Who are you?"
@@ -100,10 +100,10 @@ class LegacyDirectoryDatasetLoader(BaseDatasetLoader):
             The entire file must be a single valid JSON value:
             - A list of strings or dicts (same formats as above)
             - Or a single string/dict
-        
+
         Args:
             file_path: Path to json/jsonl file
-        
+
         Returns:
             List of VlmCalibSample: [VlmCalibSample(text="...", image=None), ...]
         """
@@ -186,14 +186,14 @@ class LegacyDirectoryDatasetLoader(BaseDatasetLoader):
     def _load_from_directory(self, directory: Union[Path, str]) -> List[VlmCalibSample]:
         """
         Load dataset from directory (Type 2, 3, or 4).
-        
+
         Logic:
         - If no json/jsonl: Type 2 (pure images with default text)
         - If has json/jsonl: Type 3 or 4 (images with custom text, or mixed)
-        
+
         Args:
             directory: Path to directory
-        
+
         Returns:
             List of VlmCalibSample: [VlmCalibSample(text="...", image="..." or None), ...]
         """
@@ -201,9 +201,7 @@ class LegacyDirectoryDatasetLoader(BaseDatasetLoader):
 
         # Find images in directory
         image_files = [
-            f
-            for f in directory.iterdir()
-            if f.is_file() and f.suffix.lower() in self.supported_image_extensions
+            f for f in directory.iterdir() if f.is_file() and f.suffix.lower() in self.supported_image_extensions
         ]
         if not image_files:
             raise InvalidDatasetError(
@@ -254,24 +252,24 @@ class LegacyDirectoryDatasetLoader(BaseDatasetLoader):
     ) -> List[VlmCalibSample]:
         """
         Load mixed dataset from JSONL file (Type 3 or 4).
-        
+
         JSONL can contain:
         - Image+text: {"image": "img.jpg", "text": "What is this?"}
         - Text-only: {"text": "Who are you?"} or just "Who are you?"
-        
+
         For Type 3 (pure images with custom text):
         - All entries must have 'image' field
         - Image count must match available images
-        
+
         For Type 4 (mixed):
         - Can have both image+text and text-only entries
         - Image entries must reference existing images
-        
+
         Args:
             jsonl_path: Path to JSONL file
             base_directory: Base directory for resolving relative image paths
             available_images: List of available image files in directory
-        
+
         Returns:
             List of VlmCalibSample: [VlmCalibSample(text="...", image="..." or None), ...]
         """
@@ -351,7 +349,7 @@ class LegacyDirectoryDatasetLoader(BaseDatasetLoader):
                         resolved = self._resolve_image_path(image_ref, base_directory, image_filenames, hint)
                         if resolved is None:
                             return None, 0, 0
-                        
+
                         # 图文混合场景：无效文本时使用default_text
                         text_val = self._get_text_with_warning(item, hint, self.default_text)
                         return VlmCalibSample(text=text_val, image=resolved), 1, 0
@@ -367,7 +365,7 @@ class LegacyDirectoryDatasetLoader(BaseDatasetLoader):
                     _accumulate(_parse_item(item, f"Index {idx}"))
             else:
                 _accumulate(_parse_item(content, "Root"))
-        
+
         # 以目录中的图片为标准构建最终数据集
         # 1.JSON/JSONL中的图片（需存在于校准目录），校准图片+custom_text
         # 2.校准目录中，在JSON/JSONL中不存在，校准图片+default_text
@@ -378,7 +376,7 @@ class LegacyDirectoryDatasetLoader(BaseDatasetLoader):
             if abs_img_path in processed_images:
                 get_logger().debug("Image %s already processed, skipping", img_path.name)
                 continue
-            
+
             # 图片不在JSON中，使用默认文本
             get_logger().warning("Image %s not found in JSON, using default text", abs_img_path)
             dataset.append(VlmCalibSample(text=self.default_text, image=abs_img_path))
@@ -444,7 +442,7 @@ class LegacyDirectoryDatasetLoader(BaseDatasetLoader):
         # Case 1: plain string -> text-only
         if isinstance(item, str):
             return self._handle_plain_string(item, f"Line {line_num}")
-    
+
         # Case 2: dict
         if isinstance(item, dict):
             hint = f"Line {line_num}"

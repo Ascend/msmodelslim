@@ -38,7 +38,7 @@ from script_utils import emit_result, ensure_msmodelslim, with_plugin_timeout_re
 
 
 def _load_practice(practice_path: str):
-    from msmodelslim.core.practice import PracticeConfig
+    from msmodelslim.core.task.practice.config import PracticeConfig
     from msmodelslim.utils.security import yaml_safe_load
 
     content = yaml_safe_load(practice_path)

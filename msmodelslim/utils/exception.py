@@ -100,6 +100,7 @@ ModelslimTimeoutError: Type[ModelslimError] = TrivialError.create_exception(
 ContextCapacityError: Type[ModelslimError] = TrivialError.create_exception(
     "ContextCapacityError", 205, "Context capacity exhausted across all storage tiers."
 )
+PrecheckError: Type[ModelslimError] = TrivialError.create_exception("PrecheckError", 304, "Precheck failed.")
 
 # ToDoError
 ToDoError: Type[ModelslimError] = ModelslimError.create_exception("ToDoError", 400, "Bug to be fixed soon.")

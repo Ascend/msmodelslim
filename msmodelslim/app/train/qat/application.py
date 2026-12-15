@@ -223,9 +223,7 @@ class QATApplication:
             device_indices=device_indices,
         )
 
-        from msmodelslim.core.quant_service.modelslim_convert.factory import (
-            create_convert_application,
-        )
+        from msmodelslim.core.convert.factory import create_convert_pipeline
 
         get_logger().info(
             "===========QAT DEPLOY=========== checkpoint=%s dst_format=%s out=%s modules=%s",
@@ -234,7 +232,7 @@ class QATApplication:
             deploy_save_path,
             len(convert_cfg.module_rules),
         )
-        create_convert_application().run(convert_cfg)
+        create_convert_pipeline().run(convert_cfg)
         get_logger().info("QAT deploy finished: %s", deploy_save_path)
 
 

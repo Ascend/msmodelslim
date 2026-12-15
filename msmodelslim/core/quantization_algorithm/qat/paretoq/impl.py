@@ -332,8 +332,8 @@ class ParetoQImpl(QATLinearAlgorithm):
         context: ConvertContext | None = None,
     ) -> ParetoQFakeQuantLinear:
         """convert 侧：从虚拟模块（W + 已训练 α）物化 ParetoQ 壳；禁止 minmax 重算 α。"""
-        # 懒导入，避免 impl ↔ modelslim_convert 包初始化环。
-        from msmodelslim.core.quant_service.modelslim_convert.virtual_module import (
+        # 懒导入，避免 impl ↔ convert 包初始化环。
+        from msmodelslim.core.convert.virtual_module import (
             ModelFreeLinear,
         )
 

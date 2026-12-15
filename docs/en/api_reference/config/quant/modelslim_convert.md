@@ -1,4 +1,4 @@
-<!-- generated-by: skills/docs-management/scripts/gen_quant_config_docs.py ; class: msmodelslim.core.quant_service.modelslim_convert.quant_config.ModelslimConvertQuantConfig -->
+<!-- generated-by: skills/docs-management/scripts/gen_quant_config_docs.py ; class: msmodelslim.core.task.convert.config.ModelslimConvertQuantConfig -->
 # `modelslim_convert` Configuration Reference
 
 This document describes the configuration of the `modelslim_convert` weight conversion task. It explains the type, default value, and value range of the `apiversion`, `spec`, `preprocess`, `linears`, `save`, `parallel`, and `defaults` fields in the ModelslimConvertQuantConfig configuration class, for users who need to write YAML configurations for `modelslim_convert` weight conversion tasks.
@@ -10,7 +10,7 @@ This document describes the configuration of the `modelslim_convert` weight conv
 | Item | Content |
 |------|------|
 | Config Class | `ModelslimConvertQuantConfig` |
-| Source | [quant_config.py](../../../../../msmodelslim/core/quant_service/modelslim_convert/quant_config.py) |
+| Source | [config.py](../../../../../msmodelslim/core/task/convert/config.py) |
 
 ## 2. Parameter List
 

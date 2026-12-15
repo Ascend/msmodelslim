@@ -27,8 +27,8 @@ from unittest.mock import MagicMock, patch
 import torch
 from torch import nn
 
-from msmodelslim.core.quant_service.multimodal_sd_v1.quant_config import DumpConfig
-from msmodelslim.infra.dataset_loader.vlm_dataset_loader import VlmCalibSample
+from msmodelslim.core.task.quant.sd.config import DumpConfig
+from msmodelslim.app.quant.vlm_quant.dataset_loader_infra import VlmCalibSample
 from msmodelslim.model.wan2_2.t2v.model_adapter import Wan2_2T2VModelAdapter
 
 

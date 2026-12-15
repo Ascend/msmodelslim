@@ -26,9 +26,9 @@ from pydantic import Field, model_validator, AfterValidator
 from msmodelslim.core.analysis_service import AnalysisConfig, AnalysisScope, PipelineAnalysisService
 from msmodelslim.core.const import DeviceType
 from msmodelslim.core.context import ContextConfig, ContextFactory
-from msmodelslim.core.quant_service.modelslim_v1.quant_config import ModelslimV1ServiceConfig
-from msmodelslim.core.quant_service.modelslim_v1.save import AscendV1Config
-from msmodelslim.core.practice import PracticeConfig, Metadata
+from msmodelslim.core.task.quant.llm.config import ModelslimV1TaskConfig
+from msmodelslim.core.quantization_format.ascendV1_format.save import AscendV1Config
+from msmodelslim.core.task.practice.config import PracticeConfig, Metadata
 from msmodelslim.core.quantizer.base import QConfig
 from msmodelslim.core.quantizer.linear import LinearQConfig
 from msmodelslim.core.runner.pipeline_interface import PipelineInterface
@@ -47,9 +47,9 @@ from msmodelslim.utils.validation.pydantic import at_least_one_element
 from msmodelslim.utils.config_map import ConfigSet
 
 
-def _create_default_template() -> ModelslimV1ServiceConfig:
+def _create_default_template() -> ModelslimV1TaskConfig:
     """创建默认的V1模板PracticeConfig"""
-    return ModelslimV1ServiceConfig(
+    return ModelslimV1TaskConfig(
         process=[
             LinearProcessorConfig(
                 type="linear_quant",
@@ -84,7 +84,7 @@ class StandingHighStrategyConfig(StrategyConfig):
         description="离群值抑制处理器链列表，至少1个；每个元素是一条处理器链，链内每个处理器是 `type` 分派的处理器配置（如 smooth_quant 等）"
     )
 
-    template: ModelslimV1ServiceConfig = Field(
+    template: ModelslimV1TaskConfig = Field(
         default_factory=_create_default_template,
         description="完整的PracticeConfig模板，用于提取所有配置（包括线性层量化）。如果未提供，将使用默认的V1模板",
     )
@@ -221,7 +221,7 @@ class StandingHighStrategy(BaseTuningStrategy, ITuningStrategy):
 
         return PracticeConfig(
             apiversion="modelslim_v1",
-            spec=ModelslimV1ServiceConfig(
+            spec=ModelslimV1TaskConfig(
                 runner=template.runner, process=process, save=template.save, dataset=template.dataset
             ),
             metadata=Metadata(
@@ -272,7 +272,7 @@ class StandingHighStrategy(BaseTuningStrategy, ITuningStrategy):
 
         return PracticeConfig(
             apiversion="modelslim_v1",
-            spec=ModelslimV1ServiceConfig(
+            spec=ModelslimV1TaskConfig(
                 runner=template.runner, process=process, save=template.save, dataset=template.dataset
             ),
             metadata=Metadata(

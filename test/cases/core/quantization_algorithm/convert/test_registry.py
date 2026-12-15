@@ -5,9 +5,8 @@
 msmodelslim.core.quantization_algorithm.convert.registry 模块的单元测试
 """
 
-# Prime the quant_service package before importing core.quantization_algorithm.convert to avoid a
-# circular import inside msmodelslim.core.quantization_algorithm.convert.__init__.
-import msmodelslim.core.quant_service.modelslim_convert.virtual_module  # noqa: F401
+# Prime convert.virtual_module before importing convert processors to avoid a circular import.
+import msmodelslim.core.convert.virtual_module  # noqa: F401
 from msmodelslim.core.convert.router import IRRouter
 from msmodelslim.core.convert.types import IRKind
 from msmodelslim.core.quantization_algorithm.convert.registry import register_convert_processors

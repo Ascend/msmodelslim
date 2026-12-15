@@ -27,13 +27,13 @@ MANUAL_KEEP = {"processor_group.md", "auto_precision_tuning.md"}
 
 SLUG_OVERRIDES = {
     "ModelslimV1QuantConfig": "modelslim_v1",
-    "ModelslimV1ServiceConfig": "modelslim_v1_spec",
+    "ModelslimV1TaskConfig": "modelslim_v1_spec",
     "MultimodalVLMModelslimV1QuantConfig": "multimodal_vlm_modelslim_v1",
-    "MultimodalVLMServiceConfig": "multimodal_vlm_modelslim_v1_spec",
+    "MultimodalVLMTaskConfig": "multimodal_vlm_modelslim_v1_spec",
     "MultimodalSDModelslimV1QuantConfig": "multimodal_sd_modelslim_v1",
-    "MultimodalSDServiceConfig": "multimodal_sd_modelslim_v1_spec",
+    "MultimodalSDTaskConfig": "multimodal_sd_modelslim_v1_spec",
     "ModelslimConvertQuantConfig": "modelslim_convert",
-    "ModelslimConvertServiceConfig": "modelslim_convert_spec",
+    "ModelslimConvertTaskConfig": "modelslim_convert_spec",
     "AdaptRotationStage1ProcessorConfig": "adapt_rotation_stage1",
     "AdaptRotationStage2ProcessorConfig": "adapt_rotation_stage2",
     "TuningPlanConfig": "tuning_plan",
@@ -58,12 +58,12 @@ APIVERSION_BY_ROOT = {
 
 SKIP_CLASS_NAMES = {
     "BaseModel",
-    "BaseQuantConfig",
+    "BaseQuantConfig",  # 兼容旧名；现为 QuantTaskConfig
+    "QuantTaskConfig",
     "AutoProcessorConfig",
     "QuantFormatConfig",
     "AutoSaverBaseConfig",
     "TypedConfig",
-    "QuantServiceConfig",
 }
 
 TARGET_GROUP_KEYWORDS = {
@@ -103,11 +103,11 @@ CONFIG_SOURCE_MODULES = (
     "msmodelslim.core.quantization_algorithm.kv_smooth.processor",
     "msmodelslim.core.quantization_algorithm.quarot",
     "msmodelslim.core.quantization_format.registry",
-    "msmodelslim.core.quant_service.modelslim_v1.quant_config",
-    "msmodelslim.core.quant_service.multimodal_vlm_v1.quant_config",
-    "msmodelslim.core.quant_service.multimodal_sd_v1.quant_config",
-    "msmodelslim.core.quant_service.modelslim_convert.quant_config",
-    "msmodelslim.core.quant_service.modelslim_convert.config_mapper",
+    "msmodelslim.core.task.quant.llm.config",
+    "msmodelslim.core.task.quant.vlm.config",
+    "msmodelslim.core.task.quant.sd.config",
+    "msmodelslim.core.task.convert.config",
+    "msmodelslim.core.task.convert.config_mapper",
     "msmodelslim.app.auto_tuning.plan_manager_infra",
     "msmodelslim.app.auto_tuning.evaluation_service_infra",
     "msmodelslim.core.tune_strategy.interface",

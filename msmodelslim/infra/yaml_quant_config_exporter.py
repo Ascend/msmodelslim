@@ -21,27 +21,24 @@ See the Mulan PSL v2 for more details.
 
 from pathlib import Path
 
-from msmodelslim.app.naive_quantization.practice_manager_infra import QuantConfigExportInfra
-from msmodelslim.core.practice.interface import PracticeConfig
+from msmodelslim.app.quant.quant_config_export_infra import QuantConfigExportInfra
+from msmodelslim.core.task.quant.interface import IQuantTask
 
 
 class YamlQuantConfigExporter(QuantConfigExportInfra):
-    """YAML格式的量化配置导出器"""
+    """把本次使用的完整量化配置留痕到 YAML。"""
 
-    def export_quant_config(self, quant_config: PracticeConfig, model_type: str, save_path: Path) -> None:
+    def export_quant_config(self, quant_task: IQuantTask, model_type: str, save_path: Path) -> None:
         """
-        导出量化配置到YAML文件
+        导出量化配置到 YAML 文件。
 
         Args:
-            quant_config: 量化配置对象
+            quant_task: 量化任务
             model_type: 模型类型
             save_path: 保存路径
         """
         from msmodelslim.utils.security import yaml_safe_dump
 
-        # 构建文件名
         filename = f"{model_type}_best_practice.yaml"
         file_path = save_path / filename
-
-        # 导出配置
-        yaml_safe_dump(quant_config.model_dump(mode='json'), str(file_path), check_user_stat=False)
+        yaml_safe_dump(quant_task.config.model_dump(mode="json"), str(file_path), check_user_stat=False)

@@ -1,5 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: UTF-8 -*-
+# pylint: disable=no-name-in-module,too-many-lines
 
 """
 -------------------------------------------------------------------------
@@ -34,7 +35,6 @@ from torch import distributed as dist
 from torch import nn
 from tqdm import tqdm
 
-from msmodelslim.app.naive_quantization.model_info_interface import ModelInfoInterface
 from msmodelslim.core.base.protocol import ProcessRequest
 from msmodelslim.core.const import DeviceType
 from msmodelslim.core.graph import AdapterConfig, MappingConfig, FusionConfig
@@ -55,6 +55,7 @@ from ..common.layer_wise_forward import TransformersForwardBreak
 from ..common.transformers import TransformersModel
 from ..glm_5.convert_fp8_to_bf16 import auto_convert_module_fp8_to_bf16
 from ..interface_hub import (
+    ModelInfoInterface,
     ModelSlimPipelineInterfaceV1,
     FlexSmoothQuantInterface,
     FA3QuantAdapterInterface,

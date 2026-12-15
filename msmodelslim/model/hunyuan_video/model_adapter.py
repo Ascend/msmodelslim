@@ -35,7 +35,7 @@ from tqdm import tqdm
 from pydantic import BaseModel, ConfigDict
 
 from msmodelslim.core.const import DeviceType
-from msmodelslim.infra.dataset_loader.vlm_dataset_loader import VlmCalibSample
+from msmodelslim.app.quant.vlm_quant.dataset_loader_infra import VlmCalibSample
 from msmodelslim.core.base.protocol import ProcessRequest
 from msmodelslim.model.base import BaseModelAdapter
 from msmodelslim.model.common.layer_wise_forward import (

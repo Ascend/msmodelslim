@@ -24,7 +24,8 @@ from datetime import timedelta
 from pathlib import Path
 
 from msmodelslim.app.auto_tuning import AutoTuningApplication
-from msmodelslim.core.quant_service.proxy import QuantServiceProxy, QuantServiceProxyConfig
+from msmodelslim.app.quant.model_quant.application import ModelQuantApplication
+from msmodelslim.core.task.quant.factory import QuantTaskFactory
 from msmodelslim.core.tune_strategy.plugin_factory import PluginTuningStrategyFactory
 from msmodelslim.cli.utils import parse_device_string
 from msmodelslim.infra.file_dataset_loader import FileDatasetLoader
@@ -34,6 +35,7 @@ from msmodelslim.infra.yaml_plan_manager import YamlTuningPlanManager
 from msmodelslim.infra.yaml_practice_history_manager import YamlTuningHistoryManager
 from msmodelslim.infra.yaml_practice_accuracy_manager import YamlTuningAccuracyManager
 from msmodelslim.infra.yaml_practice_manager import YamlPracticeManager
+from msmodelslim.infra.yaml_quant_config_loader import YamlQuantConfigLoader
 from msmodelslim.model import PluginModelFactory
 from msmodelslim.utils.config import msmodelslim_config
 from msmodelslim.utils.security.path import get_valid_read_path
@@ -64,13 +66,16 @@ def main(args):
     dataset_loader = FileDatasetLoader(dataset_dir)
     vlm_dataset_loader = VLMDatasetLoader(dataset_dir)
     evaluation_service = ServiceOrientedEvaluateService()
-    quant_service = QuantServiceProxy(
-        QuantServiceProxyConfig(apiversion="proxy"),
-        dataset_loader,
-        vlm_dataset_loader,
-        context_factory=ContextFactory(config=ContextConfig()),
-    )
     model_factory = PluginModelFactory()
+    quant_task_factory = QuantTaskFactory()
+    model_quant_app = ModelQuantApplication(
+        model_factory=model_factory,
+        quant_task_factory=quant_task_factory,
+        quant_config_load_infra=YamlQuantConfigLoader(),
+        dataset_loader=dataset_loader,
+        context_factory=ContextFactory(config=ContextConfig()),
+        vlm_dataset_loader=vlm_dataset_loader,
+    )
     tuning_history_manager = YamlTuningHistoryManager()
     tuning_accuracy_manager = YamlTuningAccuracyManager()
 
@@ -82,9 +87,10 @@ def main(args):
         evaluation_service=evaluation_service,
         tuning_history_manager=tuning_history_manager,
         tuning_accuracy_manager=tuning_accuracy_manager,
-        quantization_service=quant_service,
+        model_quant_app=model_quant_app,
         model_factory=model_factory,
         strategy_factory=strategy_factory,
+        quant_task_factory=quant_task_factory,
     )
 
     device_type, device_indices = parse_device_string(args.device)

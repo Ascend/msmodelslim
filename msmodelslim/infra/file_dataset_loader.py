@@ -22,8 +22,12 @@ See the Mulan PSL v2 for more details.
 from pathlib import Path
 from typing import List, Any
 
-from msmodelslim.core.quant_service import DatasetLoaderInfra as qsdl
-from msmodelslim.core.tune_strategy.dataset_loader_infra import DatasetLoaderInfra as tsdl
+from msmodelslim.app.quant.llm_quant.dataset_loader_infra import DatasetLoaderInfra as LLMDatasetLoaderInfra
+from msmodelslim.app.quant.v0_quant.dataset_loader_infra import DatasetLoaderInfra as V0DatasetLoaderInfra
+from msmodelslim.core.analysis_service.dataset_loader_infra import (
+    DatasetLoaderInfra as AnalysisDatasetLoaderInfra,
+)
+from msmodelslim.core.tune_strategy.dataset_loader_infra import DatasetLoaderInfra as TuneDatasetLoaderInfra
 from msmodelslim.utils.exception import InvalidDatasetError, SchemaValidateError
 from msmodelslim.utils.security import get_valid_read_path, check_read_permission
 from msmodelslim.utils.security.model import SafeGenerator
@@ -31,8 +35,10 @@ from msmodelslim.utils.security.path import json_safe_load
 
 
 class FileDatasetLoader(
-    qsdl,
-    tsdl,
+    LLMDatasetLoaderInfra,
+    V0DatasetLoaderInfra,
+    TuneDatasetLoaderInfra,
+    AnalysisDatasetLoaderInfra,
 ):
     def __init__(self, dataset_dir: Path):
         self.dir = dataset_dir

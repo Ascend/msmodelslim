@@ -400,7 +400,7 @@ class TestCompressedTensorsQuantFormatSweepUnprocessedModules:
 
     def test_on_float_module_write_passthrough_checkpoint_key(self, quant_format):
         from msmodelslim.core.convert.types import IRKind, SourceIR, TensorRef
-        from msmodelslim.core.quant_service.modelslim_convert.virtual_module import PassthroughModule
+        from msmodelslim.core.convert.virtual_module import PassthroughModule
 
         ref = TensorRef(
             logical_name="weight",
@@ -423,7 +423,7 @@ class TestCompressedTensorsQuantFormatSweepUnprocessedModules:
     def test_sweep_unprocessed_modules_export_passthrough_when_not_visited(self, quant_format):
         """与 AscendV1 相同：补扫时 named_parameters 给出 checkpoint key。"""
         from msmodelslim.core.convert.types import IRKind, SourceIR, TensorRef
-        from msmodelslim.core.quant_service.modelslim_convert.virtual_module import PassthroughModule
+        from msmodelslim.core.convert.virtual_module import PassthroughModule
 
         ref = TensorRef(
             logical_name="weight",
@@ -447,7 +447,7 @@ class TestCompressedTensorsQuantFormatSweepUnprocessedModules:
 
     def test_on_float_module_write_prefix_when_passthrough_key_equals_full_name(self, quant_format):
         from msmodelslim.core.convert.types import IRKind, SourceIR, TensorRef
-        from msmodelslim.core.quant_service.modelslim_convert.virtual_module import PassthroughModule
+        from msmodelslim.core.convert.virtual_module import PassthroughModule
 
         ref = TensorRef(
             logical_name="down_proj",

@@ -9,7 +9,7 @@ import torch
 from msmodelslim.core.convert.config import ConvertConfig
 from msmodelslim.core.convert.protocol import ConvertContext
 from msmodelslim.core.convert.types import IRKind, LossLevel, SourceIR, TensorRef
-from msmodelslim.core.quant_service.modelslim_convert.virtual_module import ModelFreeLinear
+from msmodelslim.core.convert.virtual_module import ModelFreeLinear
 from msmodelslim.core.quantization_schema.w8a8_mx_dynamic import W8A8MXDynamicPerBlockFakeQuantLinear
 from msmodelslim.core.quantization_algorithm.convert.fp8_block_to_mxfp8 import Fp8BlockToMxFp8Processor
 

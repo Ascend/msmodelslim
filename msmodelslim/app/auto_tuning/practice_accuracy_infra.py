@@ -19,7 +19,7 @@ See the Mulan PSL v2 for more details.
 from abc import ABC, abstractmethod
 from typing import Optional
 
-from msmodelslim.core.practice import PracticeConfig
+from msmodelslim.core.task.practice.config import PracticeConfig
 from msmodelslim.core.tune_strategy import EvaluateResult
 from .evaluation_service_infra import EvaluateServiceConfig
 

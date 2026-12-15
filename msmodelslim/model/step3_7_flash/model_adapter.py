@@ -1,4 +1,5 @@
 # -*- coding: UTF-8 -*-
+# pylint: disable=no-name-in-module
 
 """
 -------------------------------------------------------------------------
@@ -32,7 +33,6 @@ from safetensors import safe_open
 
 from msmodelslim.core.base.protocol import ProcessRequest
 from msmodelslim.core.const import DeviceType
-from msmodelslim.core.quant_service.modelslim_v1.save.interface import AscendV1SaveInterface
 from msmodelslim.utils.logging import logger_setter, get_logger
 from msmodelslim.utils.security import get_valid_read_path, json_safe_load, MAX_READ_FILE_SIZE_512G
 from ..step3_5_flash.moe_utils import convert_step35_moe_to_unpacked
@@ -41,6 +41,7 @@ from ..common.layer_wise_forward import (
 )
 from ..common.vlm_base import VLMBaseModelAdapter
 from ..interface_hub import (
+    AscendV1SaveInterface,
     ModelInfoInterface,
     ModelSlimPipelineInterfaceV1,
     LayerWiseOffloadOptionalInterface,

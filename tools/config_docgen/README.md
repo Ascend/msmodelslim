@@ -46,7 +46,7 @@ exit_code = main(["--check"])
 
 输入包括：
 
-- `msmodelslim/core/quant_service/`、`msmodelslim/core/practice/` 中的任务配置和服务规格；
+- `msmodelslim/core/task/quant/`、`msmodelslim/core/task/practice/` 中的任务配置和服务规格；
 - `msmodelslim/core/quantization_algorithm/` 中的处理器配置；
 - `msmodelslim/core/quantization_format/` 中的保存格式配置；
 - `msmodelslim/core/tune_strategy/`、`msmodelslim/infra/` 中的自动调优配置；

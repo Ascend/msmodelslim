@@ -22,7 +22,7 @@ See the Mulan PSL v2 for more details.
 from abc import ABC, abstractmethod
 
 from typing import List, Optional  # noqa: F401
-from msmodelslim.core.practice import PracticeConfig
+from msmodelslim.core.task.practice.config import PracticeConfig
 from msmodelslim.core.tune_strategy import EvaluateResult
 
 

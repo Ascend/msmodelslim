@@ -30,7 +30,6 @@ import torch
 import torch.distributed as dist
 from torch import nn
 
-from msmodelslim.app.naive_quantization.model_info_interface import ModelInfoInterface
 from msmodelslim.core.base.protocol import ProcessRequest
 from msmodelslim.core.const import DeviceType
 from msmodelslim.core.infer_engine.interface import FakeQuantInferenceInterface
@@ -45,6 +44,7 @@ from ..common.layer_wise_forward import generated_decoder_layer_visit_func, Tran
 from ..common.transformers import TransformersModel
 from ..common.weight_helper import get_state_dict
 from ..interface_hub import (
+    ModelInfoInterface,
     ModelSlimPipelineInterfaceV1,
     FlexSmoothQuantInterface,
     IterSmoothInterface,

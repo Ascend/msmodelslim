@@ -21,7 +21,7 @@ See the Mulan PSL v2 for more details.
 
 from abc import ABC, abstractmethod
 
-from msmodelslim.core.practice import PracticeConfig
+from msmodelslim.core.task.practice.config import PracticeConfig
 
 
 class PracticeManagerInfra(ABC):

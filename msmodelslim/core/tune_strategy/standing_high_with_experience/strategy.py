@@ -21,7 +21,7 @@ from typing import List, Literal, Optional, Generator
 from pydantic import Field, field_validator
 
 from msmodelslim.core.const import DeviceType, QuantType
-from msmodelslim.core.practice import PracticeConfig
+from msmodelslim.core.task.practice.config import PracticeConfig
 from msmodelslim.core.tune_strategy import ITuningStrategy
 from msmodelslim.core.tune_strategy.base import BaseTuningStrategy
 from msmodelslim.core.tune_strategy.dataset_loader_infra import DatasetLoaderInfra

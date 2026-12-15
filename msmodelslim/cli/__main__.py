@@ -790,21 +790,22 @@ def main():
         default=None,
         help='Device index (integer) to use for quantization, e.g. 0 or 0 1 2 3',
     )
-    quant_parser.add_argument(
+    quant_config_group = quant_parser.add_mutually_exclusive_group(required=False)
+    quant_config_group.add_argument(
         '-c',
         '--config',
         '--config_path',
         dest='config_path',
         metavar='<FILE>',
         type=str,
-        help='Explicit path to quantization config file',
+        help='Explicit path to quantization config file (mutually exclusive with --quant_type)',
     )
-    quant_parser.add_argument(
+    quant_config_group.add_argument(
         '--quant_type',
         dest='quant_type',
         type=QuantType,
         choices=QuantType,
-        help='Type of quantization to apply',
+        help='Type of quantization to apply (mutually exclusive with --config; default w8a8 when neither is set)',
     )
     quant_parser.add_argument(
         '--trust_remote_code',
@@ -1274,7 +1275,7 @@ def main():
         torch.set_num_threads(threads)
 
     if args.command == 'quant':
-        from msmodelslim.cli.naive_quantization.__main__ import main as quant_main
+        from msmodelslim.cli.quant.__main__ import main as quant_main
 
         quant_main(args)
     elif args.command == 'train':

@@ -1,4 +1,4 @@
-<!-- generated-by: tools.config_docgen ; class: msmodelslim.core.quant_service.modelslim_convert.quant_config.ModelslimConvertQuantConfig -->
+<!-- generated-by: tools.config_docgen ; class: msmodelslim.core.task.convert.config.ModelslimConvertQuantConfig -->
 > **自动生成文档，请勿手工修改。**
 >
 > 本页由 `tools.config_docgen` 根据源码注解生成。
@@ -13,7 +13,7 @@
 | 项目 | 内容 |
 |------|------|
 | 配置类 | `ModelslimConvertQuantConfig` |
-| 源码 | [quant_config.py](../../../../../msmodelslim/core/quant_service/modelslim_convert/quant_config.py) |
+| 源码 | [config.py](../../../../../msmodelslim/core/task/convert/config.py) |
 
 ## 2. 参数列表
 
@@ -28,7 +28,7 @@
 
 - 无。
 
-<h3 id="2-2-modelslim-convert-spec">2.2 ModelslimConvertServiceConfig</h3>
+<h3 id="2-2-modelslim-convert-spec">2.2 ModelslimConvertTaskConfig</h3>
 
 `modelslim_convert` 服务的 spec 结构。
 

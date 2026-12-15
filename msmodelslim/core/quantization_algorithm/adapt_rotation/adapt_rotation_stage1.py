@@ -229,7 +229,7 @@ class AdaptRotationStage1Processor(AutoSessionProcessor):
         if ctx is None:
             raise UnsupportedError(
                 "AdaptRotation stage1 requires context to store adapted_matrix for stage2, but get_current_context() returned None.",
-                action="Ensure AdaptRotation stage1 runs within quant_service prior stage (ContextManager).",
+                action="Ensure AdaptRotation stage1 runs within the prior stage under ContextManager.",
             )
         ns = ctx["adapt_rotation"]  # pylint: disable=unsubscriptable-object
         adapted_matrix_cpu = adapted_matrix.cpu() if hasattr(adapted_matrix, "cpu") else adapted_matrix

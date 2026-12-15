@@ -27,10 +27,10 @@ from typing import Optional, Dict, Any
 import hashlib  # noqa: F401
 import torch
 
-from msmodelslim.core.quant_service import KeyInfoPersistenceInfra
+from msmodelslim.app.quant.model_quant.key_info_persistence_infra import KeyInfoPersistenceInfra
 from msmodelslim.core.context import IContext, get_current_context
-from msmodelslim.core.quant_service.modelslim_v1.save.utils.json import JsonWriter
-from msmodelslim.core.quant_service.modelslim_v1.save.utils.safetensors import (
+from msmodelslim.core.quantization_format.ascendV1_format.save.utils.json import JsonWriter
+from msmodelslim.core.quantization_format.ascendV1_format.save.utils.safetensors import (
     SafetensorsWriter,
 )
 from msmodelslim.utils.exception import SchemaValidateError

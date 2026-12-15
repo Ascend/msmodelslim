@@ -323,7 +323,7 @@ class TestQwen3_5ModelAdapterHandleDataset(unittest.TestCase):
             adapter._model_path = Path('/fake/path')
             adapter._trust_remote_code = False
             adapter._collect_inputs_to_device = MagicMock(return_value={"input_ids": torch.tensor([[1]])})
-            from msmodelslim.infra.dataset_loader.vlm_dataset_loader import VlmCalibSample
+            from msmodelslim.app.quant.vlm_quant.dataset_loader_infra import VlmCalibSample
 
             mock_processor = MagicMock()
             mock_processor.apply_chat_template.return_value = {"input_ids": torch.tensor([[1]])}

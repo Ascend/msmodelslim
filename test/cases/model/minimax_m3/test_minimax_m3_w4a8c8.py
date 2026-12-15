@@ -21,8 +21,8 @@ See the Mulan PSL v2 for more details.
 
 from pathlib import Path
 
-from msmodelslim.core.practice.interface import Metadata
-from msmodelslim.core.quant_service.modelslim_v1.quant_config import ModelslimV1QuantConfig
+from msmodelslim.core.task.practice.config import Metadata
+from msmodelslim.core.task.quant.llm.config import ModelslimV1QuantConfig
 from msmodelslim.core.quantization_schema.qal import QDType, QScope
 from msmodelslim.core.quantization_algorithm.quant.fa3 import FA3QuantProcessorConfig
 from msmodelslim.utils.security import yaml_safe_load
