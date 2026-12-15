@@ -11,6 +11,7 @@ msModelSlim 支持多种先进的量化算法，涵盖了从离群值抑制到�
 | 算法名称 | 核心思想 | 适用场景 | 词条 | 使用指南 |
 | :--- | :--- | :--- | :--- | :--- |
 | **QuaRot** | 应用正交旋转矩阵平滑激活值分布 | 抑制激活离群值，提升精度 | [QuaRot 词条](quarot/term_quarot.md) | [QuaRot 使用指南](quarot/usage_quarot.md) |
+| **OSCAR** | 基于校准数据拟合 Q/K 共享旋转与 Attention 加权 V 旋转 | Attention 激活离群明显、需要数据驱动旋转的低比特量化 | [OSCAR 词条](oscar/term_oscar.md) | [OSCAR 使用指南](oscar/usage_oscar.md) |
 | **Adapt Rotation** | 在 QuaRot 基础上使用基于校准数据迭代优化 Hadamard 旋转矩阵 | 优化旋转矩阵，进一步提升低比特量化精度 | [Adapt Rotation 词条](adapt_rotation/term_adapt_rotation.md) | [Adapt Rotation 使用指南](adapt_rotation/usage_adapt_rotation.md) |
 | **SmoothQuant** | 协同缩放激活与权重，平滑离群值 | 抑制激活离群值 | [SmoothQuant 词条](smooth_quant/term_smooth_quant.md) | [SmoothQuant 使用指南](smooth_quant/usage_smooth_quant.md) |
 | **Iterative Smooth** | 迭代式平滑缩放，更精细的分布调整 | 复杂分布下的精度优化 | [Iterative Smooth 词条](iterative_smooth/term_iterative_smooth.md) | [Iterative Smooth 使用指南](iterative_smooth/usage_iterative_smooth.md) |
@@ -87,6 +88,7 @@ msModelSlim 支持多种先进的量化算法，涵盖了从离群值抑制到�
 
 - 常用 **Flex Smooth Quant** 与 **QuaRot**：可独立使用，也可串联叠加。前者二阶段网格搜索 alpha / beta，适配面广；后者正交旋转平滑激活离群，精度收益往往更明显，但对模型适配要求更高。
 - **OASQ** 适合激活存在明显通道级离群、希望按离群/正常通道分流平滑尺度的场景，可作为后续线性量化或可训练量化的前置步骤。
+- **OSCAR** 适合 Attention Q/K/V 激活通道离群明显、且模型 adapter 已实现挂点注入的场景；它使用校准数据拟合每层旋转，通常与 FA3 或线性量化组合使用。
 - **Flex AWQ SSZ** 在 4bit 低精度场景下效果较好，但搜索相对较慢，适合精度优先、可接受更长量化时间的场景。
 
 ### 5.3 敏感层分析

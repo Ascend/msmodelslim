@@ -67,6 +67,7 @@ from msmodelslim.core.quantization_algorithm.quarot import (
     QuaRotInterface,
 )
 from msmodelslim.core.quantization_algorithm.trainable_linear_quant.interface import TLQBlockDataInterface
+from msmodelslim.core.quantization_algorithm.oscar import OscarInterface
 from msmodelslim.core.train.protocol import ITrainModelLoader
 
 
@@ -127,6 +128,7 @@ __all__ = [
     'FakeQuantInferenceInterface',  # Adapter contract for fake-quant inference engines.
     # QuaRot interface
     'QuaRotInterface',  # For QuaRot.
+    'OscarInterface',  # For OSCAR config, pre-fold and placeholders.
     'AdaptRotationInterface',  # For AdaptRotation stage1/stage2.
     'LAOSOnlineRotationInterface',  # For LAOS online rotation.
     'OnlineQuaRotInterface',  # For QuaRotOnline.

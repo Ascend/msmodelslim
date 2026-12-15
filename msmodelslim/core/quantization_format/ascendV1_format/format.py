@@ -22,12 +22,16 @@ AscendV1Format: the concrete IFormatLoader for AscendV1 exports.
 """
 
 import os
+import re
 from typing import Any, Dict, List, Optional, Set
 
 import torch
 from torch import nn
 
 from msmodelslim.core.quantization_schema.attention import FakeQuantCacheINT8PerChannel
+from msmodelslim.core.quantization_algorithm.oscar.interface import OscarInterface
+from msmodelslim.core.quantization_algorithm.oscar.common.types import OscarInfo
+from msmodelslim.core.quantization_schema.quarot import OnlineRotationInfo, OnlineRotationWrapper, RotationType
 from msmodelslim.core.quantization_schema.auto import (
     AutoFakeQuantActivation,
     AutoFakeQuantLinear,
@@ -54,6 +58,9 @@ ASCENDV1_DESC_JSON_NAME = "quant_model_description.json"
 ASCENDV1_SAFETENSORS_NAME = "quant_model_weights.safetensors"
 
 FLOAT_LABEL = "FLOAT"
+
+# OSCAR stores its fitted rotations as FLOAT tensors next to each attention module.
+OSCAR_TENSOR_SUFFIXES = (".q_rot", ".k_rot", ".v_rot", ".o_rot")
 
 META_KEYS = {
     "model_quant_type",
@@ -105,6 +112,7 @@ class AscendV1Format(IFormatLoader):
         self._weight_group_sizes = self._load_weight_group_sizes()
         self._decoder = AscendV1FormatDecoder(self.store)
         self._adapter: Optional[object] = None
+        self._oscar_plans: Dict[str, OscarInfo] = {}
 
     # ---- IFormatLoader ----
 
@@ -145,10 +153,16 @@ class AscendV1Format(IFormatLoader):
         return self._weight_group_sizes.get(name, self.group_size)
 
     def apply_ir(self, model: nn.Module) -> None:
-        """Apply FakeQuant IR to every described Linear / FA3 / KV-cache in the full tree."""
+        """Apply FakeQuant IR to every described Linear / FA3 / KV-cache / OSCAR in the full tree.
+
+        Construction order: FA3 quant IRs first, then the adapter patches the
+        attention forward for OSCAR; the OSCAR IRs themselves are rebuilt during
+        hydrate because their matrices come from the exported FLOAT tensors.
+        """
         self._apply_linear_ir(model)
         self._apply_fa3_ir(model)
         self._apply_kv_cache_ir(model)
+        self._apply_oscar_ir(model)
 
     def hydrate(self, model: nn.Module, prefix: Optional[str] = None, skip_prefixes: Optional[Set[str]] = None) -> None:
         """Load FakeQuant / FLOAT weights for modules in scope."""
@@ -169,6 +183,7 @@ class AscendV1Format(IFormatLoader):
             and self._in_scope(key, prefix, skip_prefixes)
         ]
         hydrated += len(self._copy_float_keys(model, float_keys))
+        self._install_oscar_modules(model, prefix=prefix, skip_prefixes=skip_prefixes)
         self._materialize_runtime_tensors(model, prefix=prefix, skip_prefixes=skip_prefixes)
         if prefix:
             get_logger().debug("Hydrated AscendV1 prefix=%s, touches=%d", prefix, hydrated)
@@ -278,8 +293,6 @@ class AscendV1Format(IFormatLoader):
         self._inject_fa3_placeholders(model)
 
         # Auto-discover attention layers (same logic as DynamicCacheQuantProcessor).
-        import re
-
         attention_layers: Dict[int, str] = {}
         for name, module in model.named_modules():
             class_name = module.__class__.__name__.lower()
@@ -306,6 +319,125 @@ class AscendV1Format(IFormatLoader):
                 inserted += 1
         if inserted:
             get_logger().info("Applied AscendV1 IR structure: inserted %d KV-cache IR modules", inserted)
+
+    def _apply_oscar_ir(self, model: nn.Module) -> None:
+        """Inject the shared attention wrapper and remember plans for hydrate.
+
+        Gated on the export carrying rotation tensors. The adapter implements
+        ``OscarInterface`` for a whole model family, so the capability alone would run
+        this for every Qwen3.5 export (C8 / FA3 / linear-only): it would add identity
+        mount points and force the OSCAR attention forward on checkpoints that never
+        carried rotations. The other IRs decide the same way — by what the export
+        actually contains.
+        """
+        if not isinstance(self._adapter, OscarInterface):
+            return
+        if not self._description_has_oscar_tensors():
+            return
+        plans = self._adapter.get_oscar_info(model)
+        self._adapter.inject_oscar_placeholders("", model, lambda _name: True)
+        self._check_oscar_targets(model, plans)
+        present = [
+            (attention_name, application)
+            for attention_name, plan in plans.items()
+            for rotation in plan.rotations
+            for application in rotation.applications
+            if application.fold_target is None and application.module_path in self.description
+        ]
+        missing = sorted(
+            {
+                application.module_path
+                for plan in plans.values()
+                for rotation in plan.rotations
+                for application in rotation.applications
+                if application.fold_target is None and application.module_path not in self.description
+            }
+        )
+        if missing:
+            get_logger().info(
+                "OSCAR: %d planned rotation(s) are not in the export (folded into weights or absent): %s",
+                len(missing),
+                missing,
+            )
+        if not present:
+            self._oscar_plans = {}
+            return
+        self._oscar_plans = plans
+        layers = sorted({attention_name for attention_name, _binding in present})
+        get_logger().info("Applied AscendV1 IR structure: prepared %d OSCAR attention layers", len(layers))
+
+    def _description_has_oscar_tensors(self) -> bool:
+        """Return whether the export carries at least one OSCAR rotation tensor."""
+        return any(
+            isinstance(name, str) and name.endswith(OSCAR_TENSOR_SUFFIXES) and label == FLOAT_LABEL
+            for name, label in self.description.items()
+            if name not in META_KEYS
+        )
+
+    @staticmethod
+    def _check_oscar_targets(model: nn.Module, plans: Dict[str, OscarInfo]) -> None:
+        """Fail fast when a plan names a different module than the one it mounted."""
+        for plan in plans.values():
+            for rotation in plan.rotations:
+                for application in rotation.applications:
+                    if application.fold_target is not None:
+                        continue
+                    try:
+                        mounted = model.get_submodule(application.module_path)
+                    except AttributeError:
+                        continue
+                    if mounted is not application.target_module:
+                        raise SchemaValidateError(
+                            f"OSCAR target '{application.module_path}' is not the module the adapter mounted",
+                            action="Make OscarApplication.module_path the full path of target_module.",
+                        )
+
+    @staticmethod
+    def _install_online_rotation(model: nn.Module, target: str, matrix: torch.Tensor) -> None:
+        """Install one exported rotation at its full module path."""
+        parent_name, _, child_name = target.rpartition(".")
+        if not parent_name:
+            raise SchemaValidateError(
+                f"OSCAR online target must be a full module path, got {target!r}",
+                action="Use a path like model.layers.0.self_attn.q_rot",
+            )
+        parent = model.get_submodule(parent_name)
+        if hasattr(parent, child_name):
+            delattr(parent, child_name)
+        info = OnlineRotationInfo(
+            rotation_matrix=matrix,
+            rotation_type=RotationType.REPLACE,
+            layer_name=child_name,
+        )
+        parent.add_module(child_name, OnlineRotationWrapper(nn.Identity(), child_name, info))
+
+    def _install_oscar_modules(
+        self, model: nn.Module, prefix: Optional[str] = None, skip_prefixes: Optional[Set[str]] = None
+    ) -> None:
+        """Rebuild OSCAR OnlineRotationWrapper children from the adapter plan and exported tensors."""
+        if not self._oscar_plans:
+            return
+        installed = 0
+        for attention_name, plan in sorted(self._oscar_plans.items()):
+            if prefix is not None and not self._in_scope(attention_name, prefix, skip_prefixes):
+                continue
+            try:
+                model.get_submodule(attention_name)
+            except AttributeError:
+                get_logger().warning("Skip OSCAR layer %s: absent from the inference shell", attention_name)
+                continue
+            for rotation in plan.rotations:
+                for application in rotation.applications:
+                    if application.fold_target is not None:
+                        continue
+                    key = application.module_path
+                    if key not in self.description:
+                        continue
+                    raw = self.store.get(key).to(dtype=torch.float32, device=self.device)
+                    self._install_online_rotation(model, key, raw)
+                    installed += 1
+        if installed:
+            get_logger().info("Hydrated %d OSCAR rotation modules", installed)
 
     def _resolve_fa3_module_name(self, model: nn.Module, target) -> Optional[str]:
         if target.module_name:
@@ -394,24 +526,27 @@ class AscendV1Format(IFormatLoader):
 
     def _copy_float_keys(self, model: nn.Module, float_keys: List[str]) -> Set[str]:
         loaded: Set[str] = set()
+        modules = dict(model.named_modules())
+        state = model.state_dict()
         with torch.no_grad():
             for key in float_keys:
                 if not self.store.has(key):
                     continue
                 parent_name = key.rsplit(".", 1)[0] if "." in key else ""
-                modules = dict(model.named_modules())
                 parent = modules.get(parent_name)
                 if isinstance(parent, (AutoFakeQuantLinear, AutoFakeQuantActivation)):
                     continue
                 if parent is not None and _is_meta_module(parent):
                     _materialize_module_cpu(parent)
-                state = model.state_dict()
+                    modules = dict(model.named_modules())
+                    state = model.state_dict()
                 if key not in state:
                     continue
                 target = state[key]
                 if target.device.type == "meta":
                     if parent is not None:
                         _materialize_module_cpu(parent)
+                    modules = dict(model.named_modules())
                     state = model.state_dict()
                     target = state[key]
                 tensor = self.store.get(key).to(dtype=target.dtype, device="cpu")

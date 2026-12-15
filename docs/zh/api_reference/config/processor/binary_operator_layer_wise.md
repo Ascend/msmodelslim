@@ -55,6 +55,7 @@
 | `LoadProcessorConfig` | `load` | 模块加载/卸载处理器配置。 | 《[load 配置说明](load.md)》 |
 | `OASQProcessorConfig` | `oasq` | OASQ（Outlier-Aware Smooth Quantization）处理器配置。 | 《[oasq 配置说明](oasq.md)》 |
 | `OnlineQuaRotProcessorConfig` | `online_quarot` | 在线 QuaRot 旋转处理器配置。 | 《[online_quarot 配置说明](online_quarot.md)》 |
+| `OscarProcessorConfig` | `oscar` | OSCAR 离线旋转处理器配置；目标层与折叠策略由模型 adapter 声明。 | 《[oscar 配置说明](oscar.md)》 |
 | `QuaRotProcessorConfig` | `quarot` | QuaRot（离线旋转）处理器配置。 | 《[quarot 配置说明](quarot.md)》 |
 | `QuantSaveProcessorConfig` | `saver` | 统一保存处理器配置。 | 《[saver 配置说明](saver.md)》 |
 | `SmoothQuantProcessorConfig` | `smooth_quant` | SmoothQuant 平滑量化处理器配置。 | 《[smooth_quant 配置说明](smooth_quant.md)》 |

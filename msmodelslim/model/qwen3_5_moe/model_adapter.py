@@ -26,8 +26,9 @@ import os
 from collections import defaultdict
 from contextlib import contextmanager
 from functools import lru_cache
+from importlib import import_module
 from pathlib import Path
-from typing import List, Any, Generator, Tuple, Dict, Optional, Callable
+from typing import Any, Callable, Dict, Generator, List, Optional, Tuple
 from unittest.mock import patch
 import types
 
@@ -51,6 +52,7 @@ from msmodelslim.core.const import DeviceType
 from msmodelslim.core.base.protocol import ProcessRequest
 from msmodelslim.core.graph import AdapterConfig, MappingConfig
 from msmodelslim.model.common.layer_wise_forward import generated_decoder_layer_visit_func
+
 from msmodelslim.model.interface_hub import (
     ModelInfoInterface,
     IterSmoothInterface,
@@ -61,6 +63,7 @@ from msmodelslim.model.interface_hub import (
     AscendV1SaveInterface,
     FA3QuantAdapterInterface,
     FA3QuantPlaceHolder,
+    OscarInterface,
     QuaRotInterface,
 )
 from msmodelslim.model.common.vlm_base import VLMBaseModelAdapter
@@ -101,6 +104,23 @@ def default_dtype(dtype):
         torch.set_default_dtype(original_dtype)
 
 
+def _is_full_attention(module: nn.Module) -> bool:
+    cls_name = module.__class__.__name__
+    if "Linear" in cls_name or "Vision" in cls_name:
+        return False
+    if not cls_name.endswith("Attention"):
+        return False
+    if not all(hasattr(module, attr) for attr in ("q_proj", "k_proj", "v_proj")):
+        return False
+    layer_types = getattr(getattr(module, "config", None), "layer_types", None)
+    if layer_types is None:
+        return True
+    idx = getattr(module, "layer_idx", None)
+    if idx is None or idx >= len(layer_types):
+        return True
+    return layer_types[idx] != "linear_attention"
+
+
 @logger_setter()
 class Qwen3_5ModelAdapter(  # pylint: disable=too-many-ancestors
     VLMBaseModelAdapter,
@@ -110,6 +130,7 @@ class Qwen3_5ModelAdapter(  # pylint: disable=too-many-ancestors
     IterSmoothInterface,
     FlexSmoothQuantInterface,
     FA3QuantAdapterInterface,
+    OscarInterface,
     QuaRotInterface,
     LayerWiseOffloadOptionalInterface,
     AscendV1SaveInterface,
@@ -333,6 +354,78 @@ class Qwen3_5ModelAdapter(  # pylint: disable=too-many-ancestors
         get_logger().info("Full model loaded for V0 (dtype=float16, device_map=%s)", device_map)
         return model
 
+    # ------------------------------------------------------------------ OSCAR
+    def get_oscar_info(self, model: nn.Module, prefix: str = "") -> dict[str, OscarInterface.OscarInfo]:
+        """Create OSCAR mount points and return one rotation plan per full-attention layer."""
+
+        oscar_infos: dict[str, OscarInterface.OscarInfo] = {}
+        for name, module in model.named_modules():
+            if not _is_full_attention(module):
+                continue
+            full_name = f"{prefix}.{name}" if prefix and name else prefix or name
+            for activation in ("q", "k", "v", "o"):
+                target = f"{full_name}.{activation}_rot"
+                parent_name, _, child_name = target.rpartition(".")
+                parent = model.get_submodule(parent_name)
+                if not hasattr(parent, child_name):
+                    parent.add_module(child_name, nn.Identity())
+            module._oscar_placeholders_ready = True  # pylint: disable=protected-access
+            q_rot = model.get_submodule(f"{full_name}.q_rot")
+            k_rot = model.get_submodule(f"{full_name}.k_rot")
+            v_rot = model.get_submodule(f"{full_name}.v_rot")
+            o_rot = model.get_submodule(f"{full_name}.o_rot")
+            oscar_infos[full_name] = OscarInterface.OscarInfo(
+                rotations=(
+                    OscarInterface.OscarRotation(
+                        required_modules=(q_rot,),
+                        custom_compute=None,
+                        composition="r_h_pbr",
+                        applications=(
+                            OscarInterface.OscarApplication(
+                                activation_name="q",
+                                target_module=q_rot,
+                                module_path=f"{full_name}.q_rot",
+                                transpose=False,
+                                fold_target=None,
+                                fold_side="right",
+                            ),
+                            OscarInterface.OscarApplication(
+                                activation_name="k",
+                                target_module=k_rot,
+                                module_path=f"{full_name}.k_rot",
+                                transpose=False,
+                                fold_target=None,
+                                fold_side="right",
+                            ),
+                        ),
+                    ),
+                    OscarInterface.OscarRotation(
+                        required_modules=(q_rot, k_rot, v_rot),
+                        custom_compute=OscarInterface.compute_value_rotation,
+                        composition="r_h_pbr",
+                        applications=(
+                            OscarInterface.OscarApplication(
+                                activation_name="v",
+                                target_module=v_rot,
+                                module_path=f"{full_name}.v_rot",
+                                transpose=False,
+                                fold_target=None,
+                                fold_side="right",
+                            ),
+                            OscarInterface.OscarApplication(
+                                activation_name="o",
+                                target_module=o_rot,
+                                module_path=f"{full_name}.o_rot",
+                                transpose=True,
+                                fold_target=None,
+                                fold_side="right",
+                            ),
+                        ),
+                    ),
+                ),
+            )
+        return oscar_infos
+
     def inject_fa3_placeholders(
         self, root_name: str, root_module: nn.Module, should_inject: Callable[[str], bool]
     ) -> None:
@@ -346,27 +439,9 @@ class Qwen3_5ModelAdapter(  # pylint: disable=too-many-ancestors
         forward 对齐 config.ini 中 qwen3_5_moe 约束的 transformers==5.2.0：
         Qwen3_5Attention / Qwen3_5MoeAttention（含 cache_position + cache_kwargs）。
         """
-        from importlib import import_module
-
-        def _is_full_attention(module: nn.Module) -> bool:
-            cls_name = module.__class__.__name__
-            # Qwen3_5Attention / Qwen3_5MoeAttention；排除 LinearAttention / GatedDeltaNet 等
-            if "Linear" in cls_name:
-                return False
-            if not cls_name.endswith("Attention"):
-                return False
-            # 每层都实例化了 self_attn，但 linear_attention 层的 self_attn 不会被执行：
-            # 按 config.layer_types 过滤，只量化真正 full_attention 的层
-            config = getattr(module, "config", None)
-            layer_types = getattr(config, "layer_types", None)
-            if layer_types is None:
-                return True
-            idx = getattr(module, "layer_idx", None)
-            if idx is None or idx >= len(layer_types):
-                return True
-            return layer_types[idx] != "linear_attention"
 
         def _wrap_attention_forward(attn_mod: nn.Module):
+            attn_mod._qwen35_attn_impl_module = attn_mod.forward.__module__  # pylint: disable=protected-access
             attn_module = import_module(attn_mod.forward.__module__)
             apply_rotary_pos_emb = attn_module.apply_rotary_pos_emb
             eager_attention_forward = attn_module.eager_attention_forward
@@ -395,6 +470,13 @@ class Qwen3_5ModelAdapter(  # pylint: disable=too-many-ancestors
 
                 cos, sin = position_embeddings
                 query_states, key_states = apply_rotary_pos_emb(query_states, key_states, cos, sin)
+
+                if hasattr(self, "q_rot"):
+                    query_states = self.q_rot(query_states)
+                if hasattr(self, "k_rot"):
+                    key_states = self.k_rot(key_states)
+                if hasattr(self, "v_rot"):
+                    value_states = self.v_rot(value_states)
 
                 if past_key_values is not None:
                     # transformers==5.2.0: sin/cos + cache_position for static cache
@@ -427,12 +509,16 @@ class Qwen3_5ModelAdapter(  # pylint: disable=too-many-ancestors
                     **kwargs,
                 )
 
+                # o_rot is a per-head rotation: apply it while the head dim is still last.
+                if hasattr(self, "o_rot"):
+                    attn_output = self.o_rot(attn_output)
                 attn_output = attn_output.reshape(*input_shape, -1).contiguous()
                 attn_output = attn_output * torch.sigmoid(gate)
                 attn_output = self.o_proj(attn_output)
                 return attn_output, attn_weights
 
             attn_mod.forward = types.MethodType(new_forward, attn_mod)
+            attn_mod._qwen35_forward_patched = True  # pylint: disable=protected-access
 
         for name, module in root_module.named_modules():
             if not _is_full_attention(module):
@@ -444,8 +530,22 @@ class Qwen3_5ModelAdapter(  # pylint: disable=too-many-ancestors
             root_module.set_submodule(f"{prefix}fa_q", FA3QuantPlaceHolder(ratio=0.9999))
             root_module.set_submodule(f"{prefix}fa_k", FA3QuantPlaceHolder(ratio=0.9999))
             root_module.set_submodule(f"{prefix}fa_v", FA3QuantPlaceHolder(ratio=0.9999))
-            _wrap_attention_forward(module)
+            if not getattr(module, "_qwen35_forward_patched", False):
+                _wrap_attention_forward(module)
             get_logger().info("Injected FA3 placeholders into %s", full_name)
+
+    def inject_oscar_placeholders(
+        self, root_name: str, root_module: nn.Module, should_inject: Callable[[str], bool]
+    ) -> None:
+        """OSCAR mount points are created by get_oscar_info; only ensure the forward is patched."""
+        for name, module in root_module.named_modules():
+            if not getattr(module, "_oscar_placeholders_ready", False):
+                continue
+            full_name = f"{root_name}.{name}" if root_name else name
+            if not should_inject(full_name):
+                continue
+            if not getattr(module, "_qwen35_forward_patched", False):
+                self.inject_fa3_placeholders(root_name, root_module, should_inject)
 
     def init_model(self, device: DeviceType = DeviceType.NPU) -> nn.Module:
         """

@@ -46,6 +46,8 @@ __all__ = [
     "FlexAWQSSZProcessor",
     "LinearQuantProcessor",
     "DynamicCacheProcessorConfig",
+    "OscarProcessorConfig",
+    "OscarProcessor",
     "DynamicCacheQuantProcessor",
     "FA3QuantProcessorConfig",
     "FA3QuantProcessor",
@@ -83,6 +85,7 @@ from .anti_outlier import (
 )
 from .base import AutoProcessorConfig
 from .quant.kvcache import DynamicCacheProcessorConfig, DynamicCacheQuantProcessor
+from .oscar import OscarProcessor, OscarProcessorConfig
 from .quant.autoround import AutoroundQuantProcessor
 from .trainable_linear_quant import (
     TrainableLinearQuantProcessor,

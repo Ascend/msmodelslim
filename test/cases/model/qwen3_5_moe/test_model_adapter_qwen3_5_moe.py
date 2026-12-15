@@ -32,6 +32,8 @@ import torch
 from torch import nn
 
 from msmodelslim.core.graph import AdapterConfig
+from msmodelslim.core.quantization_algorithm.oscar.attention.qkv_rotation import compute_value_rotation
+from msmodelslim.core.quantization_schema.quarot import OnlineRotationInfo, OnlineRotationWrapper, RotationType
 from msmodelslim.model.qwen3_5_moe.model_adapter import (
     Qwen3_5ModelAdapter,
     remove_zero_and_shift,
@@ -456,6 +458,212 @@ class TestQwen3_5ModelAdapterGetStateDict(unittest.TestCase):
 
                 result = adapter._get_state_dict(mock_module, prefix="model.layers.0")
                 self.assertIsInstance(result, dict)
+
+
+# Stubs used when the fake attention's forward module is the test module itself.
+def apply_rotary_pos_emb(query, key, cos, sin):
+    return query, key
+
+
+def eager_attention_forward(_module, _query, _key, value, _attention_mask, dropout=None, scaling=None, **_kwargs):
+    # The adapter calls these two by keyword: dropout=..., scaling=...
+    _ = dropout, scaling
+    return value.transpose(1, 2).contiguous(), None
+
+
+ALL_ATTENTION_FUNCTIONS = types.SimpleNamespace(get_interface=lambda _name, _fallback: eager_attention_forward)
+
+
+class _FakeQuantLinear(nn.Linear):
+    """Simulates a fake-quantized linear: a coarse output grid leaves quant noise."""
+
+    def forward(self, x):
+        return torch.round(super().forward(x) * 16.0) / 16.0
+
+
+class _RecordingModule(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.seen = None
+
+    def forward(self, x):
+        self.seen = x.detach().clone()
+        return x
+
+
+class _RecordingCache:
+    """Mimics DynamicCache.update: records the K/V handed to the cache (C8 observes these)."""
+
+    def __init__(self):
+        self.updated = None
+
+    def update(self, key_states, value_states, layer_idx, cache_kwargs=None):
+        self.updated = (key_states.detach().clone(), value_states.detach().clone())
+        return key_states, value_states
+
+
+class _FullAttention(nn.Module):
+    def __init__(self, layer_idx, layer_types):
+        super().__init__()
+        self.q_proj = nn.Linear(4, 4)
+        self.k_proj = nn.Linear(4, 4)
+        self.v_proj = nn.Linear(4, 4)
+        self.layer_idx = layer_idx
+        self.attention_dropout = 0.0
+        self.config = types.SimpleNamespace(layer_types=layer_types)
+
+    def forward(
+        self,
+        hidden_states,
+        position_embeddings,
+        attention_mask=None,
+        past_key_values=None,
+        cache_position=None,
+        **kwargs,
+    ):
+        # Stub only: adapter tests never execute this fake forward.
+        return hidden_states
+
+
+class _LinearAttention(_FullAttention):
+    pass
+
+
+class _VisionAttention(_FullAttention):
+    pass
+
+
+def _rotation_wrapper(name, rotation, transpose):
+    matrix = rotation if transpose else rotation.T
+    info = OnlineRotationInfo(matrix, RotationType.REPLACE, name)
+    return OnlineRotationWrapper(nn.Identity(), name, info)
+
+
+class _QuantizedFullAttention(_FullAttention):
+    """Full-attention fake with fake-quantized projections and no OSCAR mounts yet."""
+
+    DIM, HEADS, HEAD_DIM = 8, 2, 4
+
+    def __init__(self, layer_types):
+        super().__init__(1, layer_types)
+        dim, heads, head_dim = self.DIM, self.HEADS, self.HEAD_DIM
+        self.head_dim = head_dim
+        self.scaling = 1.0
+        self.config = types.SimpleNamespace(layer_types=layer_types, _attn_implementation="eager")
+        self.q_proj = _FakeQuantLinear(dim, 2 * heads * head_dim, bias=False)
+        self.k_proj = _FakeQuantLinear(dim, heads * head_dim, bias=False)
+        self.v_proj = _FakeQuantLinear(dim, heads * head_dim, bias=False)
+        self.o_proj = nn.Linear(heads * head_dim, dim, bias=False)
+        self.q_norm = lambda x: x
+        self.k_norm = lambda x: x
+
+
+class TestQwen3_5ModelAdapterOscar(unittest.TestCase):
+    def setUp(self):
+        # Unit tests must not depend on a real checkpoint at /fake/path: mock config loading
+        # and the VLM processor while keeping the adapter's pure target/fixture logic.
+        fake_config = types.SimpleNamespace(model_type='qwen3_5_moe', torch_dtype=None)
+        fake_processor = types.SimpleNamespace(tokenizer=None)
+        with (
+            patch.object(Qwen3_5ModelAdapter, '_load_config', return_value=fake_config),
+            patch(
+                'msmodelslim.model.qwen3_5_moe.model_adapter.AutoProcessor.from_pretrained',
+                return_value=fake_processor,
+            ),
+        ):
+            self.adapter = Qwen3_5ModelAdapter(model_type='Qwen3_5_MoE', model_path=Path('/fake/path'))
+        self.layer_types = ["linear_attention", "full_attention"]
+
+    def test_get_oscar_info_only_targets_full_attention_layers(self):
+        model = nn.Module()
+        model.add_module("full", _FullAttention(1, self.layer_types))
+        model.add_module("linear", _LinearAttention(0, self.layer_types))
+        model.add_module("vision", _VisionAttention(1, self.layer_types))
+        model.add_module("proj", nn.Linear(4, 4))
+
+        configs = self.adapter.get_oscar_info(model)
+        self.adapter.inject_oscar_placeholders("", model, lambda _name: True)
+
+        # linear_attention layers, vision attention and plain linears are all excluded.
+        assert list(configs) == ["full"]
+        assert getattr(model.full, "_oscar_placeholders_ready", False) is True
+        assert not getattr(model.linear, "_oscar_placeholders_ready", False)
+        assert not getattr(model.vision, "_oscar_placeholders_ready", False)
+        # get_oscar_info creates the mounts used for observation and rotation install.
+        for activation in ("q", "k", "v", "o"):
+            mount = getattr(model.full, f"{activation}_rot")
+            assert isinstance(mount, nn.Identity)
+        info = configs["full"]
+        assert tuple(info.rotations[0].required_modules) == (model.full.q_rot,)
+        assert info.rotations[1].custom_compute is compute_value_rotation
+        assert {a.activation_name for r in info.rotations for a in r.applications} == {"q", "k", "v", "o"}
+        assert {a.module_path for r in info.rotations for a in r.applications} == {
+            f"full.{activation}_rot" for activation in ("q", "k", "v", "o")
+        }
+        # The shared FA3 forward is patched and carries the fa placeholders.
+        assert hasattr(model.full, "fa_q")
+        assert model.full._qwen35_forward_patched is True
+
+    def test_patched_forward_collects_quantized_rotated_states(self):
+        """OSCAR observers see pre-rotation states; fa/cache see rotated states.
+
+        Locks two recipe-order contracts:
+        - linear_quant before oscar: the observer reads q_proj/k_proj/v_proj outputs, so the
+          collected statistics include the weight fake-quant noise (意见3);
+        - oscar before fa3_quant(static): the fa placeholders sit after the rotation modules in
+          this forward, so a static K/V scale calibrates on rotated activations (意见2).
+        """
+        dim, heads, head_dim = (
+            _QuantizedFullAttention.DIM,
+            _QuantizedFullAttention.HEADS,
+            _QuantizedFullAttention.HEAD_DIM,
+        )
+        generator = torch.Generator().manual_seed(0)
+        rotation = torch.linalg.qr(torch.randn(head_dim, head_dim, generator=generator))[0]
+
+        attn = _QuantizedFullAttention(self.layer_types)
+        root = nn.Module()
+        root.add_module("attn", attn)
+        self.adapter.get_oscar_info(root)
+        self.adapter.inject_oscar_placeholders("", root, lambda _name: True)
+
+        # The processor replaces the identity mounts with the fitted rotations at postprocess.
+        attn.set_submodule("q_rot", _rotation_wrapper("q_rot", rotation, transpose=False))
+        attn.set_submodule("k_rot", _rotation_wrapper("k_rot", rotation, transpose=False))
+        attn.set_submodule("v_rot", _rotation_wrapper("v_rot", rotation, transpose=False))
+        attn.set_submodule("o_rot", _rotation_wrapper("o_rot", rotation, transpose=True))
+        # Swap the injected passthrough placeholders for recorders (static-scale position).
+        attn.set_submodule("fa_k", _RecordingModule())
+        attn.set_submodule("fa_v", _RecordingModule())
+
+        collected = {}
+        handles = [
+            module.register_forward_pre_hook(
+                lambda _module, args, _name=activation: collected.__setitem__(_name, args[0].detach().clone())
+            )
+            for activation, module in (("q", attn.q_rot), ("k", attn.k_rot), ("v", attn.v_rot))
+        ]
+        cache = _RecordingCache()
+        hidden = torch.randn(1, 3, dim, generator=generator)
+        with torch.no_grad():
+            attn(hidden, (None, None), past_key_values=cache)
+        for handle in handles:
+            handle.remove()
+
+        def _states(proj):
+            return proj(hidden).view(1, 3, heads, head_dim).transpose(1, 2)
+
+        # The observer sees post-fake-quant, pre-rotation states; it must not see k_rot output.
+        expected_k = _states(attn.k_proj)
+        assert torch.allclose(collected["k"], expected_k, atol=1e-6)
+        raw_k = torch.nn.functional.linear(hidden, attn.k_proj.weight).view(1, 3, heads, head_dim).transpose(1, 2)
+        assert not torch.allclose(collected["k"], raw_k)
+
+        # The static K/V placeholders and C8 cache see rotated states (rotations before both).
+        assert torch.allclose(attn.fa_k.seen, attn.k_rot(collected["k"]), atol=1e-6)
+        assert torch.allclose(attn.fa_v.seen, attn.v_rot(collected["v"]), atol=1e-6)
+        assert torch.allclose(cache.updated[0], attn.k_rot(collected["k"]), atol=1e-6)
+        assert torch.allclose(cache.updated[1], attn.v_rot(collected["v"]), atol=1e-6)
 
 
 if __name__ == '__main__':
