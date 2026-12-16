@@ -1522,7 +1522,7 @@ msmodelslim quant --model_path ${MODEL_PATH} --save_path ${SAVE_PATH} --device n
       <td>-</td>
     </tr>
     <tr>
-      <td rowspan="7"><strong><a href="../../../../example/multimodal_sd/README.md">多模态生成模型</a></strong></td>
+      <td rowspan="8"><strong><a href="../../../../example/multimodal_sd/README.md">多模态生成模型</a></strong></td>
       <td>SD3-Medium</td>
       <td>diffusers</td>
       <td>√</td>
@@ -1599,6 +1599,17 @@ msmodelslim quant --model_path ${MODEL_PATH} --save_path ${SAVE_PATH} --device n
       <td>-</td>
       <td>√(一键量化)</td>
     </tr>
+    <tr>
+      <td>MiniMax-H3</td>
+      <td>transformers==4.57.1, diffusers&gt;=0.42.1</td>
+      <td>√<sup>5</sup></td>
+      <td>-</td>
+      <td>-</td>
+      <td>-</td>
+      <td>-</td>
+      <td>-</td>
+      <td>√<sup>5</sup></td>
+    </tr>
   </tbody>
 </table>
 </div>
@@ -1609,3 +1620,4 @@ msmodelslim quant --model_path ${MODEL_PATH} --save_path ${SAVE_PATH} --device n
 - <sup>2</sup> 其中FLUX.1-dev、HunyuanVideo、Wan2.2、Qwen-Image-Edit-2509支持[MXFP量化](https://www.opencompute.org/documents/ocp-microscaling-formats-mx-v1-0-spec-final-pdf)。
 - <sup>3</sup> Kimi-K3、Kimi-K3.1-Pro的w4a8含INT与MXFP两套实践（共用`quant_type=w4a8`）；MXFP需额外指定`--tags vLLM-Ascend Ascend_950`，详见[Kimi-K3量化案例](../../../../example/multimodal_vlm/Kimi-K3/README.md)与[Kimi-K3.1-Pro量化案例](../../../../example/multimodal_vlm/Kimi-K3.1/README.md)。
 - <sup>4</sup> Qwen3.6-35B-A3B 的 w8a8c8 为混合精度方案：线性层 MXFP8（W8A8）、路由专家 MXFP4（W4A4）、Attention 采用 FA3 量化（Q/K MXFP8 per-block 动态 + V MXFP8 per-channel 静态），并含 KV Cache 量化；当前仅适配 vLLM-Ascend + Ascend_950，量化时需指定 `--tags vLLM-Ascend Ascend_950`，详见[Qwen3.5 量化说明](../../../../example/Qwen3_5/README.md)。
+- <sup>5</sup> MiniMax-H3采用分组件混合量化，w8a8与w4a4f4列对应同一套bundle：INT bundle为FL2VA/Video VAE/Audio VAE W8A8、Ref2VA部分块W4A4；MXFP bundle为W8A8 MXFP8与W4A4 MXFP4混合。需通过`--config`指定`lab_practice/minimax_h3/`下的配置，详见[MiniMax-H3量化示例](../../../../example/multimodal_sd/MiniMax-H3/README.md)。

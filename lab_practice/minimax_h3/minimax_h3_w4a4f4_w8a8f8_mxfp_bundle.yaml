@@ -2,6 +2,10 @@ apiversion: multimodal_sd_modelslim_v1
 metadata:
   config_id: minimax_h3_w4a4f4_w8a8f8_mxfp_bundle
   score: 90
+  verified_tags:
+    MiniMax-H3:
+      - - vLLM-Ascend
+        - Ascend_950
   label:
     w_bit: 4
     a_bit: 4

@@ -53,6 +53,7 @@ MiniMax-H3 分组件 W4A4/W8A8 混合量化的配置、校准数据和命令见 
 | **Wan2.2** | Wan2.2-I2V-A14B | [Wan2.2-I2V-A14B](https://huggingface.co/Wan-AI/Wan2.2-I2V-A14B) | ✅ | | | | | |✅ | | |  [FA3+W8A8动态量化](#wan22-fa3w8a8动态量化)|
 | **Wan2.2** | Wan2.2-TI2V-5B | [Wan2.2-TI2V-5B](https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B) | ✅ | | | | | |✅ | | | [FA3+W8A8动态量化](#wan22-fa3w8a8动态量化)|
 | **Wan2.2** | Wan2.2-T2V-A14B | [Wan2.2-T2V-A14B](https://huggingface.co/Wan-AI/Wan2.2-T2V-A14B) | | | | ✅ | | | ✅ | | | [FA3+W4A4动态量化](#wan22-fa3w4a4动态量化) |
+| **MiniMax-H3** | MiniMax-H3 | [MiniMax-H3](https://huggingface.co/MiniMaxAI/MiniMax-H3) | ✅ | | | ✅ | | | ✅ | | | [W4A4/W8A8分组件量化](#minimax-h3-分组件量化) |
 | **Qwen-Image-Edit** | Qwen-Image-Edit-2509 | [Qwen-Image-Edit-2509](https://huggingface.co/Qwen/Qwen-Image-Edit-2509) | ✅ | | | ✅ | | |✅ | | | [W8A8F8动态量化](#qwen-image-edit-2509-w8a8f8动态量化) / [W4A4F4动态量化](#qwen-image-edit-2509-w4a4f4动态量化) |
 
 **说明：**
@@ -124,6 +125,10 @@ MiniMax-H3 分组件 W4A4/W8A8 混合量化的配置、校准数据和命令见 
 ### <span id="wan22-fa3w4a4动态量化">Wan2.2 FA3+W4A4动态量化</span>
 
 请参考《[Wan2.2 量化使用说明](./Wan2_2/README.md)》
+
+### <span id="minimax-h3-分组件量化">MiniMax-H3 W4A4/W8A8 分组件混合量化</span>
+
+请参考《[MiniMax-H3 量化使用说明](./MiniMax-H3/README.md)》
 
 ### <span id="qwen-image-edit-2509-w8a8f8动态量化">Qwen-Image-Edit-2509 W8A8F8 动态量化</span>
 
