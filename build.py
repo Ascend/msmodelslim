@@ -33,8 +33,8 @@ class BuildManager:
     统一构建管理：预编译制品与依赖拉取 → 编译 → 安装 / 测试。
 
     用法:
-        python build.py                             完整构建（拉取依赖 + Release 编译）
-        python build.py local                       本地构建（跳过依赖与制品拉取, Release 编译）
+        python build.py                             完整构建（拉取依赖 + Release 编译 + 安装）
+        python build.py local                       本地构建（跳过依赖与制品拉取, Release 编译 + 安装）
         python build.py test                        单元测试（拉取依赖 + Debug 编译 + 执行测试）
         python build.py test local                  单元测试（跳过依赖与制品拉取, Debug 编译 + 执行测试）
         python build.py test -e full_ut=true        全量 UT（拉取全量依赖 + 安装 + 执行全部测试用例）
@@ -103,6 +103,20 @@ class BuildManager:
         env["MSMODELSLIM_SKIP_BINARY_DOWNLOAD"] = "1"
         self._execute_command(["bash", "install.sh"], cwd=self.project_root, env=env)
 
+    def _install_built_wheel(self):
+        """local 模式下直接安装本次构建生成的 wheel，不解析运行时依赖。
+
+        不走 install.sh：其内部的 pip 安装会对运行时依赖做解析，
+        离线环境会因拉不到依赖而失败，在线环境可能升级/降级环境中已有依赖，
+        与 local 模式跳过依赖安装的语义相悖。
+        """
+        artifacts_dir = self.project_root / "artifacts"
+        newest_wheel = max(artifacts_dir.glob("*.whl"), key=lambda p: p.stat().st_mtime)
+        self._execute_command(
+            [sys.executable, "-m", "pip", "install", "--no-deps", "--no-index", "--force-reinstall", str(newest_wheel)],
+            cwd=self.project_root,
+        )
+
     def _prepare_test_dependencies(self):
         """安装测试专用依赖（来源 test/requirements.txt）。"""
         self._execute_command(
@@ -167,14 +181,14 @@ class BuildManager:
         is_full_ut = extra_opts.get('FULL_UT', '').lower() == 'true'
 
         # 在非 local 场景下按需更新依赖和预编译制品；local 场景仅使用本地已有文件。
+        # 产品构建（非 test）的安装统一放到构建完成之后执行，保证装上的就是本次构建的包：
+        # local 模式直接安装本次生成的 wheel（不解析依赖），完整模式仍通过 install.sh 安装。
         if not is_local:
             self._prepare_prebuilt_binaries()
             if is_test and is_full_ut:
                 self._prepare_all_dependencies()
             elif is_test:
                 self._prepare_test_dependencies()
-                self._install_runtime_package()
-            else:
                 self._install_runtime_package()
 
         if is_test:
@@ -198,6 +212,10 @@ class BuildManager:
             build_env["WHL_VERSION"] = self.args.version
             self._execute_command(["python3", "setup.py", "bdist_wheel"], cwd=self.project_root, env=build_env)
             self._archive_artifacts()
+            if is_local:
+                self._install_built_wheel()
+            else:
+                self._install_runtime_package()
 
 
 if __name__ == "__main__":
