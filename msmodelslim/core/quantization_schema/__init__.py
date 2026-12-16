@@ -70,6 +70,7 @@ __all__ = [
     "FakeQuantActivationPerToken",
     "FakeQuantActivationPerBlock",
     "HIF4FakeQuantActivationPerBlock",
+    "HIF4FakeQuantActivationPerChannel",
     "HIF8FakeQuantActivationPerTensor",
     "HIF8FakeQuantActivationPerHead",
     "FlatQuantOnlineWrapper",
@@ -102,6 +103,7 @@ __all__ = [
     "mxfp8_per_token_sym",
     "float_per_tensor_sym",
     "hif4_per_block_sym",
+    "hif4_per_channel_sym",
     "hif8_per_tensor_sym",
     "hif8_per_head_sym",
     "fp8_e4m3_per_head_sym",
@@ -130,6 +132,7 @@ from .activation import (
     FakeQuantActivationPerToken,
     FakeQuantActivationPerBlock,
     HIF4FakeQuantActivationPerBlock,
+    HIF4FakeQuantActivationPerChannel,
 )
 from .api.impl import int_quantization, fp_quantization, mx_quantization
 from .attention import FakeQuantCacheINT8PerChannel
@@ -163,6 +166,7 @@ from .const import (
     mxfp8_per_block_sym,
     mxfp8_per_token_sym,
     hif4_per_block_sym,
+    hif4_per_channel_sym,
     mxfp8_per_channel_sym,
     fp8_e4m3_per_token_sym,
     fp8_e4m3_per_tensor_sym,

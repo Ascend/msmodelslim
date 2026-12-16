@@ -100,7 +100,38 @@ FA3 的首要决策是 `qconfig` 统一配置还是 `details` 分路配置。先
 
 ### 步骤 4：编写量化配置并执行命令
 
-**目标**：整合上述步骤生成完整的 YAML 量化配置文件，并通过 CLI 启动量化流程。
+**目标**：编写完整的YAML量化配置文件，并通过CLI启动量化流程。
+
+**操作**：根据模型结构、实际应用场景和目标推理算子的支持情况选择量化配置。**`qconfig.dtype`和`qconfig.scope`不能自由组合**。
+
+#### 已支持量化配置
+
+在`spec.process`中添加`- type: fa3_quant`，从下表选择一行YAML配置，将`qconfig`或`details`与`type`对齐。两者不能同时配置。
+
+| 量化方式 | YAML配置（任选一行） |
+| --- | --- |
+| INT8 per-head | `qconfig: {dtype: int8, scope: per_head, symmetric: true, method: minmax}` |
+| INT8 per-channel | `qconfig: {dtype: int8, scope: per_channel, symmetric: true, method: minmax}` |
+| INT8 per-token | `qconfig: {dtype: int8, scope: per_token, symmetric: true, method: minmax}` |
+| FP8 per-head | `qconfig: {dtype: fp8_e4m3, scope: per_head, symmetric: true, method: minmax}` |
+| FP8 per-tensor | `qconfig: {dtype: fp8_e4m3, scope: per_tensor, symmetric: true, method: minmax}` |
+| FP8 per-token | `qconfig: {dtype: fp8_e4m3, scope: per_token, symmetric: true, method: minmax}` |
+| HiF8 per-head | `qconfig: {dtype: hif8, scope: per_head, symmetric: true, method: minmax}` |
+| HiF8 per-tensor | `qconfig: {dtype: hif8, scope: per_tensor, symmetric: true, method: minmax}` |
+| HiF8 per-head（固定尺度） | `qconfig: {dtype: hif8, scope: per_head, symmetric: true, method: static, ext: {static_scale: 8}}` |
+| HiF8 per-tensor（固定尺度） | `qconfig: {dtype: hif8, scope: per_tensor, symmetric: true, method: static, ext: {static_scale: 8}}` |
+| FP4 per-token | `qconfig: {dtype: fp4_e2m1, scope: per_token, symmetric: true, method: minmax}` |
+| FP4 per-block | `qconfig: {dtype: fp4_e2m1, scope: per_block, symmetric: true, method: minmax}` |
+| MXFP8 per-block | `qconfig: {dtype: mxfp8, scope: per_block, symmetric: true, method: minmax}` |
+| MXFP8 per-channel（V） | `details: {fa_v: {dtype: mxfp8, scope: per_channel, symmetric: true, method: minmax}}` |
+| MXFP4 per-block | `qconfig: {dtype: mxfp4, scope: per_block, symmetric: true, method: minmax}` |
+| HiF4 per-block | `qconfig: {dtype: hif4, scope: per_block, symmetric: true, method: minmax}` |
+| HiF4 per-channel（V） | `details: {fa_v: {dtype: hif4, scope: per_channel, symmetric: true, method: minmax}}` |
+
+- **V分支配置**：当模型适配器为V分支单独注入`fa_v`占位模块时，可通过`details.fa_v`配置MXFP8或HiF4按通道静态量化，为每个注意力头的每个特征通道独立校准尺度。Q、K分支可按需修改，分别通过`details.fa_q`和`details.fa_k`配置。
+- **静态量化**：推理时尺度保持不变。尺度可以通过校准得到，也可以预先指定。`per_head`、`per_tensor`和`per_channel`使用`method: minmax`时，需配置`spec.dataset`，通过校准数据计算尺度。
+- **HiF8固定尺度**：`method: static`表示直接使用`ext.static_scale`指定的尺度，该分支无需校准。仅HiF8的`per_head`和`per_tensor`支持此方法。`ext.static_scale`可选`8`、`15`或`32768`，默认为`8`。`per_tensor`为整个张量设置一个尺度，`per_head`为每个注意力头设置相同的尺度。
+- **动态量化**：`per_token`和`per_block`在前向计算时根据当前输入动态确定尺度。
 
 #### 完整示例：FA3 Quant 与 W8A8 动态量化（推荐起点）
 

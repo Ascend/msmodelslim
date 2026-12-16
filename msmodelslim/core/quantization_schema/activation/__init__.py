@@ -24,6 +24,7 @@ from .per_tensor import FakeQuantActivationPerTensor
 from .per_token import FakeQuantActivationPerToken
 from .per_block import FakeQuantActivationPerBlock
 from .hif4_per_block import HIF4FakeQuantActivationPerBlock
+from .hif4_per_channel import HIF4FakeQuantActivationPerChannel
 from .fp8_per_head import FP8FakeQuantActivationPerHead
 from .fp8_per_tensor import FP8FakeQuantActivationPerTensor
 from .hif8_per_head import HIF8FakeQuantActivationPerHead
@@ -37,6 +38,7 @@ __all__ = [
     "FakeQuantActivationPerToken",
     "FakeQuantActivationPerBlock",
     "HIF4FakeQuantActivationPerBlock",
+    "HIF4FakeQuantActivationPerChannel",
     "FP8FakeQuantActivationPerHead",
     "FP8FakeQuantActivationPerTensor",
     "HIF8FakeQuantActivationPerHead",

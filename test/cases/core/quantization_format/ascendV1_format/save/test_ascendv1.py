@@ -20,6 +20,7 @@ See the Mulan PSL v2 for more details.
 -------------------------------------------------------------------------
 """
 
+import json
 import os
 import shutil
 import tempfile
@@ -29,14 +30,23 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 import torch
+from safetensors.torch import load_file
 from torch import nn
 
 import msmodelslim.core.quantization_schema as qir
+from msmodelslim.core.base.protocol import BatchProcessRequest
+from msmodelslim.core.quantization_algorithm.quant.fa3 import (
+    FA3QuantAdapterInterface,
+    FA3QuantPlaceHolder,
+    FA3QuantProcessor,
+    FA3QuantProcessorConfig,
+)
 from msmodelslim.core.quantization_format.ascendV1_format.save.interface import AscendV1GlobalModelDtypeInterface
 from msmodelslim.core.quantization_schema import AutoFakeQuantDynamicCache
 from msmodelslim.core.convert.types import IRKind, SourceIR, TensorRef
 from msmodelslim.core.quantization_format.ascendV1_format.save.ascendv1 import (
     ASCENDV1_DESC_JSON_NAME,
+    ASCENDV1_SAFETENSORS_NAME,
     WEIGHT_GROUP_SIZES_KEY,
     AscendV1Config,
     AscendV1Saver,
@@ -392,6 +402,23 @@ class TestOnHif8ActivationStatic:
         assert saver.json_append.get("fa_quant_type") == "FAKQuant"
 
 
+@pytest.mark.parametrize("branch", ["q", "k", "v"])
+def test_on_hif4_activation_per_channel_sets_faquant_when_saving_one_branch(branch):
+    """场景：单独保存一个 HiF4 静态分支。预期：直接写入全局标记和该分支的尺度。"""
+    saver = _make_mock_saver()
+    prefix = f"attn.fa_{branch}"
+    module = MagicMock(spec=qir.HIF4FakeQuantActivationPerChannel)
+    module.x_q_scheme = qir.hif4_per_channel_sym
+    module.scale_factor = module.scale_lv2 = module.scale_lv3 = torch.ones(2)
+
+    saver.on_hif4_activation_per_channel(prefix, module)
+
+    assert saver.json_append["fa_quant_type"] == "FAQuant"
+    saver.json_writer.write.assert_called_once_with("attn.quant_type", f"{branch.upper()}_HIF4_PER_CHANNEL")
+    assert saver.write_tensor.call_count == 1
+    assert saver.write_tensor.call_args.args[:2] == (prefix + ".scale", "FAQuant")
+
+
 class TestOnMxfp8ActivationPerChannel:
     """on_mxfp8_activation_per_channel：FA V 路 MXFP8 per-channel 静态导出"""
 
@@ -694,6 +721,63 @@ class _MinimalIModel(IModel):
     @property
     def trust_remote_code(self):
         return False
+
+
+@pytest.mark.parametrize("run_forward", [False, True], ids=["direct-export", "after-forward"])
+@pytest.mark.parametrize(
+    ("q_dtype", "expected_type"),
+    [
+        ("fp8_e4m3", "Q_FP8_PER_TENSOR_K_HIF4_DYNAMIC_V_HIF4_PER_CHANNEL"),
+        ("hif4", "QK_HIF4_DYNAMIC_V_HIF4_PER_CHANNEL"),
+    ],
+)
+def test_post_run_exports_independent_hif4_v_when_other_branches_follow_it(
+    tmp_path, run_forward, q_dtype, expected_type
+):
+    """场景：多批次校准独立 V，Q/K 后保存。预期：V 的打包尺度和全局标记与 Q/K 无关。"""
+    model = nn.Module()
+    model.attn = nn.Module()
+    for branch in ("fa_v", "fa_q", "fa_k"):
+        model.attn.add_module(branch, FA3QuantPlaceHolder())
+    config = FA3QuantProcessorConfig(
+        details={
+            "fa_v": QConfig(dtype="hif4", scope="per_channel", method="minmax", symmetric=True),
+            "fa_q": QConfig(
+                dtype=q_dtype, scope="per_block" if q_dtype == "hif4" else "per_tensor", method="minmax", symmetric=True
+            ),
+            "fa_k": QConfig(dtype="hif4", scope="per_block", method="minmax", symmetric=True),
+        }
+    )
+    processor = FA3QuantProcessor(model, config, MagicMock(spec=FA3QuantAdapterInterface))
+    request = BatchProcessRequest(name="attn", module=model.attn)
+    processor.preprocess(request)
+    first = torch.zeros(2, 2, 3, 3)
+    first[1, 0, 2, 0], first[0, 1, 1, 1] = -7.0, 60.0
+    model.attn.fa_q(torch.full((1, 4, 3, 3), 100.0))
+    model.attn.fa_k(first - 200.0)
+    model.attn.fa_v(first)
+    model.attn.fa_v(torch.tensor([[[[0.0, 14.0, 0.0]], [[-28.0, 0.0, 3 * 2.0**-48]]]]))
+    processor.postprocess(request)
+    if run_forward:
+        model.attn.fa_v(torch.full((1, 2, 5, 3), 100.0))
+
+    source, output = tmp_path / "source", tmp_path / "export"
+    source.mkdir()
+    output.mkdir()
+    saver = AscendV1Saver(model, AscendV1Config(save_directory=str(output), part_file_size=0), _MinimalIModel(source))
+    saver.postprocess(BatchProcessRequest(name="", module=model))
+    saver.post_run()
+    desc = json.loads((output / ASCENDV1_DESC_JSON_NAME).read_text(encoding="utf-8"))
+    tensors = load_file(str(output / ASCENDV1_SAFETENSORS_NAME))
+    assert desc["attn.quant_type"] == expected_type
+    assert desc["fa_quant_type"] == desc["attn.fa_v.scale"] == "FAQuant"
+    assert "attn.fa_v.offset" not in tensors and "attn.fa_v.offset" not in desc
+    assert "attn.fa_k.scale" not in tensors
+    scale = tensors["attn.fa_v.scale"]
+    assert scale.dtype == torch.float32
+    # Each row holds E6M2 and the repeated Lv2/Lv3 shift bits for one (head, feature).
+    words = torch.tensor([[-64], [-60], [0], [-56], [-52], [-65536]], dtype=torch.int32)
+    torch.testing.assert_close(scale.view(torch.int32), words, rtol=0, atol=0)
 
 
 class TestPostRunNotRecordFaLayerStatesOnSingleDevice:

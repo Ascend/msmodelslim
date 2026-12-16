@@ -966,6 +966,18 @@ class AscendV1Saver(AutoSaverProcessor):
         self.update_fa_quant_type(prefix, module)
         self.update_global_fa_quant_type("FAKQuant")
 
+    def on_hif4_activation_per_channel(self, prefix: str, module: qir.HIF4FakeQuantActivationPerChannel):
+        # A channel has one calibrated range for every token. Repeat its two local shifts
+        # in the 8 Lv2 and 16 Lv3 slots of the native 64-element HiF4 scale word.
+        scale = pack_hif4_scale_to_fp32(
+            module.scale_factor.cpu(),
+            module.scale_lv2.cpu().reshape(-1, 1, 1, 1).expand(-1, 8, 1, 1),
+            module.scale_lv3.cpu().reshape(-1, 1, 1, 1).expand(-1, 8, 2, 1),
+        ).reshape(-1, 1)
+        self.write_tensor(prefix + ".scale", "FAQuant", scale)
+        self.update_fa_quant_type(prefix, module)
+        self.update_global_fa_quant_type('FAQuant')
+
     def on_mxfp8_activation_per_channel(self, prefix: str, module: qir.MXFP8FakeQuantActivationPerChannel):
         # FA MXFP8 per-channel 静态：scale 为 E8M0 shared_exp，导出为 uint8(exp + 127)
         shared_exp = module.input_scale.to(torch.float32)

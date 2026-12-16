@@ -555,6 +555,29 @@ class TestFA3QuantProcessor(unittest.TestCase):
         out = layer.fa_v(torch.randn(1, 4, 3, 16))
         self.assertEqual(out.shape, (1, 4, 3, 16))
 
+    def test_postprocess_uses_branch_channel_ranges_when_query_has_more_heads_than_kv(self):
+        """场景：Q 头数多于 K/V，三个分支的范围不同。预期：分别使用各自的头和特征尺度。"""
+        model = self.simple_model
+        model.layer = nn.Module()
+        ranges = {
+            "fa_q": torch.tensor([[7.0, 14.0], [28.0, 56.0]]),
+            "fa_k": torch.tensor([[56.0, 7.0]]),
+            "fa_v": torch.tensor([[14.0, 28.0]]),
+        }
+        for branch in ranges:
+            model.layer.add_module(branch, FA3QuantPlaceHolder())
+        config = create_processor_config(qconfig=create_qconfig(QDType.HiF4, QScope.PER_CHANNEL))
+        processor = FA3QuantProcessor(model, config, self.adapter)
+        request = BatchProcessRequest(name="layer", module=model.layer)
+        processor.preprocess(request)
+        for branch, limits in ranges.items():
+            model.layer.get_submodule(branch)(-limits[:, None, :])
+        processor.postprocess(request)
+        for branch, limits in ranges.items():
+            expected = limits[:, None, :].expand(-1, 3, -1)
+            actual = model.layer.get_submodule(branch)(torch.full_like(expected, 100.0))
+            torch.testing.assert_close(actual, expected, rtol=0, atol=0)
+
     def test_postprocess_replaces_observer_with_int8_ir_when_per_channel_calibrated(self):
         from msmodelslim.core.quantization_algorithm.quant.fa3.processor import _FA3PerChannelObserver
 

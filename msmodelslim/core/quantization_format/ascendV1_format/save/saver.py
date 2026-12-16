@@ -104,6 +104,7 @@ class AutoSaverProcessor(AutoSessionProcessor):
             qir.HIF8FakeQuantActivationPerTensor: self.on_hif8_activation_per_tensor,
             qir.FP8FakeQuantActivationPerTensor: self.on_fp8_activation_per_tensor,
             qir.MXFP8FakeQuantActivationPerChannel: self.on_mxfp8_activation_per_channel,
+            qir.HIF4FakeQuantActivationPerChannel: self.on_hif4_activation_per_channel,
             qir.FakeQuantActivationPerToken: self.on_activation_per_token,
             qir.FakeQuantActivationPerBlock: self.on_activation_per_block,
             qir.HIF4FakeQuantActivationPerBlock: self.on_activation_per_block,
@@ -299,6 +300,9 @@ class AutoSaverProcessor(AutoSessionProcessor):
         raise NotImplementedError(
             f"You should implement the on_fp8_activation_per_tensor method for {self.__class__.__name__}"
         )
+
+    def on_hif4_activation_per_channel(self, prefix: str, module: qir.HIF4FakeQuantActivationPerChannel):
+        raise NotImplementedError(f"{self.__class__.__name__} does not support HiF4 per-channel activation export")
 
     def on_mxfp8_activation_per_channel(self, prefix: str, module: qir.MXFP8FakeQuantActivationPerChannel):
         raise NotImplementedError(

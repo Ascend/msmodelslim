@@ -538,6 +538,10 @@ W8A8 静态激活相关字段与 W8A8_DYNAMIC 权重量化字段的并集：
 
 静态分支落盘 `scale` / `offset`。FP8 和 HiF8 的 per-tensor scale 与零 offset 均为 float32，形状为 `(1,)`。per-head 静态写出 float32 类型的 scale，并写出一个取值为零的 zero-point，INT8 方案为零值 int8、FP8 方案为零值 float32。per-channel 静态（MXFP8）将 E8M0 共享指数编码为 uint8（exp + 127）写为 scale，并随附 uint8 零值 zero-point。动态分支（per-token / per-block）对应激活不落盘 `scale` / `offset`，仅写入上述 `{prefix}.quant_type`。算法配置见《[FA3 Quant](../../quantization_algorithm/fa3_quant/term_fa3_quant.md)》。
 
+**HiF4 per-channel**使用对称量化，只写入`scale`，省略`offset`。下表中的per-channel uint8编码和零值offset适用于MXFP8。
+
+以独立量化的V为例，层描述包含`V_HIF4_PER_CHANNEL`。`fa_v.scale`的形状为`[num_kv_heads * head_dim, 1]`，每个`(head, feature)`对应一个FP32字，按小端顺序存放E6M2基础尺度、8个Lv2位和16个Lv3位。同一通道的Lv2、Lv3移位分别填满对应槽位。
+
 **<span id="st-faquant">`quant_model_weights*.safetensors`</span>**
 
 | 张量名 | 数据类型 | 说明 |

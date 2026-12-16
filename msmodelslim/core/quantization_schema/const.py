@@ -42,6 +42,7 @@ hif8_per_tensor_sym = QScheme(scope=QScope.PER_TENSOR, dtype=QDType.HiF8, symmet
 hif8_per_head_sym = QScheme(scope=QScope.PER_HEAD, dtype=QDType.HiF8, symmetric=True)
 
 hif4_per_block_sym = QScheme(scope=QScope.PER_BLOCK, dtype=QDType.HiF4, symmetric=True)
+hif4_per_channel_sym = QScheme(scope=QScope.PER_CHANNEL, dtype=QDType.HiF4, symmetric=True)
 int4_per_token_asym = QScheme(scope=QScope.PER_TOKEN, dtype=QDType.INT4, symmetric=False)
 int4_per_token_sym = QScheme(scope=QScope.PER_TOKEN, dtype=QDType.INT4, symmetric=True)
 int4_per_tensor_asym = QScheme(scope=QScope.PER_TENSOR, dtype=QDType.INT4, symmetric=False)

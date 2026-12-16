@@ -30,6 +30,17 @@ MAX_LV2_IDX = 2
 MAX_LV1_IDX = 1
 
 
+@QFuncRegistry.register(dispatch_key=(QDType.HiF4, QScope.PER_CHANNEL, True), api_name="calculate_qparam")
+def calculate_hif4_per_channel_qparam(
+    min_val: torch.Tensor, max_val: torch.Tensor, q_dtype: QDType, q_scope: QScope, symmetric: bool, **kwargs
+) -> QParam:
+    amax = torch.maximum(min_val.abs(), max_val.abs()).float()
+    # Applying HiF4 block reductions along H * D would make distinct channels share scales.
+    # Reuse each channel's calibrated amax at all three levels to keep its range independent.
+    kwargs["max_levels"] = {MAX_LV1_IDX: amax, MAX_LV2_IDX: amax, MAX_LV3_IDX: amax}
+    return calculate_hifx_qparam(min_val, max_val, q_dtype, q_scope, symmetric, **kwargs)
+
+
 @QFuncRegistry.register(dispatch_key=(QDType.HiF4, QScope.PER_BLOCK, True), api_name="calculate_qparam")
 def calculate_hifx_qparam(
     min_val: torch.Tensor, max_val: torch.Tensor, q_dtype: QDType, q_scope: QScope, symmetric: bool, **kwargs
@@ -85,6 +96,7 @@ def calculate_hifx_qparam(
     )
 
 
+@QFuncRegistry.register(dispatch_key=(QDType.FLOAT, QDType.HiF4, QScope.PER_CHANNEL, True), api_name="quantize")
 @QFuncRegistry.register(dispatch_key=(QDType.FLOAT, QDType.HiF4, QScope.PER_BLOCK, True), api_name="quantize")
 def hif4_per_block_quantize(tensor: QStorage, q_param: QParam) -> QStorage:
     hifx_finfo = q_param.scheme.dtype.hifx_finfo
@@ -109,6 +121,8 @@ def hif4_per_block_quantize(tensor: QStorage, q_param: QParam) -> QStorage:
     return tensor_q
 
 
+@QFuncRegistry.register(dispatch_key=(QDType.HiF4, QDType.HiF4, QScope.PER_CHANNEL, True), api_name="dequantize")
+@QFuncRegistry.register(dispatch_key=(QDType.FLOAT, QDType.HiF4, QScope.PER_CHANNEL, True), api_name="dequantize")
 @QFuncRegistry.register(dispatch_key=(QDType.HiF4, QDType.HiF4, QScope.PER_BLOCK, True), api_name="dequantize")
 @QFuncRegistry.register(dispatch_key=(QDType.FLOAT, QDType.HiF4, QScope.PER_BLOCK, True), api_name="dequantize")
 def hif4_per_block_dequantize(tensor: QStorage, q_param: QParam) -> QStorage:

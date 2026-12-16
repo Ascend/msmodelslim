@@ -108,6 +108,11 @@ class TestAutoSaverProcessor:
         """场景：查询 support_distributed。预期：False。"""
         assert saver.support_distributed() is False
 
+    def test_on_hif4_activation_per_channel_raises_when_saver_has_no_handler(self, saver):
+        """场景：saver 没有实现按通道保存 HiF4。预期：报告该格式暂不支持。"""
+        with pytest.raises(NotImplementedError, match="HiF4 per-channel"):
+            saver.on_hif4_activation_per_channel("attn.fa_v", MagicMock(spec=qir.HIF4FakeQuantActivationPerChannel))
+
     def test_process_module_calls_on_float_for_unknown_type(self, saver):
         """场景：未知模块类型。预期：走 on_float_module。"""
         mod = nn.ReLU()
