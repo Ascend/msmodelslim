@@ -1133,7 +1133,8 @@ def write_docs(
             written += 1
             continue
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(content, encoding="utf-8")
+        # 强制 LF，避免 Windows 默认换行把整页标成无关改动。
+        path.write_text(content, encoding="utf-8", newline="\n")
         written += 1
         print(f"wrote {_rel_to_repo(path)}")
 

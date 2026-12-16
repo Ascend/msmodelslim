@@ -18,11 +18,20 @@ MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
 See the Mulan PSL v2 for more details.
 -------------------------------------------------------------------------
 
-权重转换应用入口。任务配置请从 ``msmodelslim.core.task.convert`` 导入。
+权重转换应用入口。``WeightConvertApplication`` 懒导出；
+任务配置请从 ``msmodelslim.core.task.convert`` 导入。
 """
 
-from .application import WeightConvertApplication
+from typing import Any
 
 __all__ = [
-    "WeightConvertApplication",
+    "WeightConvertApplication",  # pylint: disable=undefined-all-variable
 ]
+
+
+def __getattr__(name: str) -> Any:
+    if name == "WeightConvertApplication":
+        from .application import WeightConvertApplication
+
+        return WeightConvertApplication
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

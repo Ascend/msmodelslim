@@ -17,14 +17,25 @@ EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
 MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
 See the Mulan PSL v2 for more details.
 -------------------------------------------------------------------------
+
+一键量化入口。``OneClickQuantApplication`` 懒导出，避免 infra 导入协议时拉起执行链。
 """
 
-from .application import OneClickQuantApplication
+from typing import Any
+
 from .model_info_interface import ModelInfoInterface
 from .practice_manager_infra import PracticeManagerInfra
 
 __all__ = [
-    "OneClickQuantApplication",
+    "OneClickQuantApplication",  # pylint: disable=undefined-all-variable
     "PracticeManagerInfra",
     "ModelInfoInterface",
 ]
+
+
+def __getattr__(name: str) -> Any:
+    if name == "OneClickQuantApplication":
+        from .application import OneClickQuantApplication
+
+        return OneClickQuantApplication
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

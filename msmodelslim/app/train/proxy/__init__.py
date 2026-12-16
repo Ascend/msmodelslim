@@ -9,11 +9,22 @@
 # EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
 # MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
 # See the Mulan PSL v2 for more details.
-from msmodelslim.app.train.proxy.application import TrainProxyApplication
+"""Train proxy package. ``TrainProxyApplication`` 懒导出。"""
+
+from typing import Any
+
 from msmodelslim.app.train.proxy.task import TrainTask, TrainTaskConfig
 
 __all__ = [
-    "TrainProxyApplication",
+    "TrainProxyApplication",  # pylint: disable=undefined-all-variable
     "TrainTask",
     "TrainTaskConfig",
 ]
+
+
+def __getattr__(name: str) -> Any:
+    if name == "TrainProxyApplication":
+        from msmodelslim.app.train.proxy.application import TrainProxyApplication
+
+        return TrainProxyApplication
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

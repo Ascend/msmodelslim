@@ -33,6 +33,7 @@ from msmodelslim.core.task.quant.interface import QuantTaskConfig
 import msmodelslim.core.quantization_algorithm  # noqa: F401
 import msmodelslim.core.devkit.group  # noqa: F401
 import msmodelslim.core.devkit.load  # noqa: F401
+import msmodelslim.core.devkit.save  # noqa: F401
 
 
 class PriorStageConfig(BaseModel):

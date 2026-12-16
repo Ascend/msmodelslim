@@ -17,9 +17,23 @@ EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
 MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
 See the Mulan PSL v2 for more details.
 -------------------------------------------------------------------------
+
+推理评估入口。``InferenceApplication`` 懒导出，避免导入协议时拉起执行链。
 """
 
-from .application import InferenceApplication
+from typing import Any
+
 from .result_displayer_infra import InferenceResultDisplayerInfra
 
-__all__ = ["InferenceApplication", "InferenceResultDisplayerInfra"]
+__all__ = [
+    "InferenceApplication",  # pylint: disable=undefined-all-variable
+    "InferenceResultDisplayerInfra",
+]
+
+
+def __getattr__(name: str) -> Any:
+    if name == "InferenceApplication":
+        from .application import InferenceApplication
+
+        return InferenceApplication
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

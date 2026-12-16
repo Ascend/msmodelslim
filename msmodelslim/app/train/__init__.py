@@ -11,6 +11,20 @@
 # See the Mulan PSL v2 for more details.
 """Train app package: proxy dispatch lives under ``app.train.proxy``."""
 
-from msmodelslim.app.train.proxy import TrainProxyApplication, TrainTask, TrainTaskConfig
+from typing import Any
 
-__all__ = ["TrainProxyApplication", "TrainTask", "TrainTaskConfig"]
+from msmodelslim.app.train.proxy import TrainTask, TrainTaskConfig
+
+__all__ = [
+    "TrainProxyApplication",  # pylint: disable=undefined-all-variable
+    "TrainTask",
+    "TrainTaskConfig",
+]
+
+
+def __getattr__(name: str) -> Any:
+    if name == "TrainProxyApplication":
+        from msmodelslim.app.train.proxy.application import TrainProxyApplication
+
+        return TrainProxyApplication
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
