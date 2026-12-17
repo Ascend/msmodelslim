@@ -6,7 +6,7 @@
 
 模型由FL2VA/Ref2VA DiT、Video VAE、Audio VAE和Text Encoder等组件构成。其中DiT为33B参数的H3-Omni-Transformer，Text Encoder基于Qwen3-VL-32B。
 
-msModelSlim以`MiniMax-H3`作为统一`model_type`，将FL2VA、Ref2VA、Video VAE和Audio VAE作为独立expert逐组件量化，并在导出时映射回原生MiniMax-H3目录结构。当前最佳实践不量化Text Encoder，该组件保持浮点。
+msModelSlim以`MiniMax-H3`作为统一`model_type`，将FL2VA、Ref2VA、Video VAE和Audio VAE作为独立expert逐组件量化，并在导出时映射回原生MiniMax-H3目录结构。
 
 ## 使用前准备
 
@@ -14,8 +14,8 @@ msModelSlim以`MiniMax-H3`作为统一`model_type`，将FL2VA、Ref2VA、Video V
 - 安装MiniMax-H3依赖：
 
 ```bash
-pip install transformers==4.57.1
-pip install -U "diffusers>=0.42.1"
+pip install transformers==5.22.2
+pip install diffusers==0.42.1
 ```
 
 - 准备同时包含以下组件目录的模型路径，并将该路径设置为`MODEL_PATH`：
@@ -34,22 +34,20 @@ ${MODEL_PATH}/
 
 | 模型 | 原始权重 | 量化方式 | 推理框架/验证场景 | 量化命令 |
 |------|---------|---------|------------------|---------|
-| MiniMax-H3 | [MiniMax-H3](https://huggingface.co/MiniMaxAI/MiniMax-H3) | INT W4A4/W8A8 | vLLM-Ascend + Atlas_A3_Inference | [INT W4A4/W8A8](#minimax-h3-int) |
-| MiniMax-H3 | [MiniMax-H3](https://huggingface.co/MiniMaxAI/MiniMax-H3) | MXFP W4A4/W8A8 | vLLM-Ascend + Ascend_950 | [MXFP W4A4/W8A8](#minimax-h3-mxfp) |
+| MiniMax-H3 | [MiniMax-H3](https://huggingface.co/MiniMaxAI/MiniMax-H3) | INT W4A4 | vLLM-Ascend + Atlas_A3_Inference | [INT W4A4](#minimax-h3-int) |
+| MiniMax-H3 | [MiniMax-H3](https://huggingface.co/MiniMaxAI/MiniMax-H3) | MXFP W4A4F8 | vLLM-Ascend + Ascend_950 | [MXFP W4A4F8](#minimax-h3-mxfp) |
 
 > [!note]
 >
-> 单击量化命令列中的链接可跳转到对应命令。MiniMax-H3当前需通过`--config`指定分组件量化配置；两套配置均已声明`verified_tags`，用于最佳实践检索和场景匹配。
+> 单击量化命令列中的链接可跳转到对应命令。MiniMax-H3默认推荐INT实践，可通过`--model_type MiniMax-H3`配合`--quant_type w4a4`自动匹配；MXFP实践使用`--quant_type w4a4f8`，需额外指定`--tags vLLM-Ascend Ascend_950`。也可通过`--config`显式指定分组件量化配置。
 
 ## 使用示例
 
 请将`${MODEL_PATH}`、`${SAVE_PATH}`替换为实际路径。模型类型（`--model_type`）为`MiniMax-H3`，与`config.ini`注册名一致。
 
-### <span id="minimax-h3-int">MiniMax-H3 INT W4A4/W8A8量化</span>
+### <span id="minimax-h3-int">MiniMax-H3 INT W4A4量化</span>
 
-推荐实践：[minimax_h3_w4a4f4_w8a8f8_int_bundle.yaml](../../../lab_practice/minimax_h3/minimax_h3_w4a4f4_w8a8f8_int_bundle.yaml)。
-
-FL2VA、Video VAE、Audio VAE使用W8A8；Ref2VA的`transformer_blocks.13-17`使用W4A4，其余匹配块使用W8A8；Text Encoder保持浮点。
+推荐实践：[minimax_h3_w4a4_int_bundle.yaml](../../../lab_practice/minimax_h3/minimax_h3_w4a4_int_bundle.yaml)。
 
 ```shell
 export MODEL_PATH=/path/to/MiniMax-H3
@@ -61,15 +59,13 @@ msmodelslim quant \
     --device npu \
     --device_id 0 \
     --model_type MiniMax-H3 \
-    --config lab_practice/minimax_h3/minimax_h3_w4a4f4_w8a8f8_int_bundle.yaml \
+    --quant_type w4a4 \
     --trust_remote_code true
 ```
 
-### <span id="minimax-h3-mxfp">MiniMax-H3 MXFP W4A4/W8A8量化</span>
+### <span id="minimax-h3-mxfp">MiniMax-H3 MXFP W4A4F8量化</span>
 
-推荐实践：[minimax_h3_w4a4f4_w8a8f8_mxfp_bundle.yaml](../../../lab_practice/minimax_h3/minimax_h3_w4a4f4_w8a8f8_mxfp_bundle.yaml)。
-
-FL2VA、Ref2VA的指定块使用W8A8 MXFP8，其余匹配块使用W4A4 MXFP4；Video VAE解码器和Audio VAE使用MXFP4/MXFP8混合方案，attention使用FP8 E4M3 per-token；Text Encoder保持浮点。
+推荐实践：[minimax_h3_w4a4f8_mxfp_bundle.yaml](../../../lab_practice/minimax_h3/minimax_h3_w4a4f8_mxfp_bundle.yaml)。
 
 ```shell
 export MODEL_PATH=/path/to/MiniMax-H3
@@ -81,38 +77,14 @@ msmodelslim quant \
     --device npu \
     --device_id 0 \
     --model_type MiniMax-H3 \
-    --config lab_practice/minimax_h3/minimax_h3_w4a4f4_w8a8f8_mxfp_bundle.yaml \
+    --quant_type w4a4f8 \
+    --tags vLLM-Ascend Ascend_950 \
     --trust_remote_code true
 ```
 
 > [!TIP]
 >
 > 量化前请确认`MODEL_PATH`下四类组件目录完整；量化过程会按FL2VA、Ref2VA、Video VAE、Audio VAE的顺序执行，并在最后一个expert完成后统一导出原生目录结构。
-
-## 分组件量化策略
-
-### INT W4A4/W8A8方案
-
-| 组件 | 量化策略 |
-| --- | --- |
-| FL2VA | `transformer_blocks.1-49`使用W8A8；启用FlexSmoothQuant（`non-fusion`）；跳过`transformer_blocks.0`和`*.adaln_proj.linear` |
-| Ref2VA | `transformer_blocks.1-12`、`18-49`使用W8A8；`transformer_blocks.13-17`使用W4A4；`ff.net.2`回退W8A8；跳过`transformer_blocks.0`和`*.adaln_proj.linear` |
-| Video VAE | 启用QuaRot（`block_size=64`、`max_tp_size=4`）和FlexSmoothQuant（`norm-linear`）；`decoder.transformer_blocks.0-35`使用W8A8 |
-| Audio VAE | 全部线性层使用W8A8 |
-| Text Encoder | 保持浮点，不参与量化 |
-
-### MXFP W4A4/W8A8方案
-
-| 组件 | 量化策略 |
-| --- | --- |
-| FL2VA、Ref2VA | 指定的Transformer块使用W8A8 MXFP8，其余匹配块使用W4A4 MXFP4，均跳过`*.adaln_proj.linear`；attention使用FP8 E4M3 per-token量化 |
-| Video VAE | 解码器第0–10、25–35块使用W8A8 MXFP8，第11–24块使用W4A4 MXFP4；解码器各块的attention使用FP8 E4M3 per-token |
-| Audio VAE | 匹配的线性层使用W4A4 MXFP4；`pre_block.attn`使用FP8 E4M3 per-token |
-| Text Encoder | 保持浮点，不参与量化 |
-
-> [!NOTE]
->
-> MXFP方案依赖目标硬件和推理框架支持MXFP4/MXFP8/FP8数据类型。部署前请确认推理侧数据类型与量化产物匹配。
 
 ## 量化产物
 
@@ -129,4 +101,5 @@ msmodelslim quant \
 
 - 校准样本和提示词请以`lab_calib/minimax_h3/`中的文件为准，不要使用与目标任务不匹配的输入替换。
 - INT方案和MXFP方案应使用不同的`SAVE_PATH`，避免量化产物混合。
+- MXFP方案依赖目标硬件和推理框架支持MXFP4/MXFP8/FP8数据类型，部署前请确认推理侧数据类型与量化产物匹配。
 - MiniMax-H3开放权重受地域和使用范围限制，分发或商用前请查阅官方模型卡和许可证。

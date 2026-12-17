@@ -1,18 +1,16 @@
 apiversion: multimodal_sd_modelslim_v1
 metadata:
-  config_id: minimax_h3_w4a4f4_w8a8f8_int_bundle
+  config_id: minimax_h3_w4a4_int_bundle
   score: 90
   verified_tags:
     MiniMax-H3:
       - - vLLM-Ascend
         - Atlas_A3_Inference
   label:
-    w_bit: 8
-    a_bit: 8
-    is_sparse: true
+    w_bit: 4
+    a_bit: 4
+    is_sparse: false
     kv_cache: false
-    fa_quant: true
-    fa_bit: 16
 spec:
   runner: layer_wise
   prior: []

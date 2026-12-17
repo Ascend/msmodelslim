@@ -1,7 +1,7 @@
 apiversion: multimodal_sd_modelslim_v1
 metadata:
-  config_id: minimax_h3_w4a4f4_w8a8f8_mxfp_bundle
-  score: 90
+  config_id: minimax_h3_w4a4f8_mxfp_bundle
+  score: 89
   verified_tags:
     MiniMax-H3:
       - - vLLM-Ascend

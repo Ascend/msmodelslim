@@ -375,7 +375,7 @@ def _device_indices_from_cli() -> list[int]:
     return [0]
 
 
-@require_packages({"diffusers": ">=0.42.1", "transformers": "==4.57.1"})
+@require_packages({"diffusers": "==0.42.1", "transformers": "==5.22.2"})
 class MiniMaxH3ModelAdapter:
     """Unified factory entry that returns a component adapter instance."""
 

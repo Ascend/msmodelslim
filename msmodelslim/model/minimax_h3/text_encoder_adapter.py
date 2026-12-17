@@ -57,7 +57,7 @@ class MiniMaxH3TextEncoderModelAdapter(  # pylint: disable=too-many-ancestors
         except ImportError as e:
             raise InvalidModelError(
                 "Failed to import Qwen3VLForConditionalGeneration. Please install transformers with Qwen3-VL support.",
-                action="pip install transformers==4.57.1",
+                action="pip install transformers==5.22.2",
             ) from e
 
         get_logger().info("Initializing MiniMax-H3 text encoder with v1 framework (layer-wise loading)...")

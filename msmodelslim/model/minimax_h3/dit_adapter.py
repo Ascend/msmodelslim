@@ -630,7 +630,7 @@ class MiniMaxH3DiTModelAdapter(
         except ImportError as e:
             raise InvalidModelError(
                 "Failed to import MiniMaxH3Transformer3DModel. Please install diffusers with MiniMax-H3 support.",
-                action="pip install diffusers (>= 0.42.1)",
+                action="pip install diffusers==0.42.1",
             ) from e
 
         global_torch_dtype = torch.bfloat16
