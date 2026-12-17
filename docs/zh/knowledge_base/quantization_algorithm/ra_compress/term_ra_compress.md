@@ -39,7 +39,7 @@ RA Compress 的工作机制可以分为三步：
 **Prefix matching 得分（归纳头）**：
 
 $$
-\text{prefix\_score}_h = \text{mean}_{k, i} A_h[i, i - k \cdot SEG + 1]
+\text{prefix\_score}_h = \text{mean}_{k, i} A_h[i, i - SEG + 1]
 $$
 
 即第 $k+1$ 段的位置 $i$ 上，注意力落在第 $k$ 段的 $i - SEG + 1$ 处（前一段 prefix 位置 + 1）的概率，对应归纳头的典型行为。
@@ -47,7 +47,7 @@ $$
 **Copying matching 得分（回声头）**：
 
 $$
-\text{copying\_score}_h = \text{mean}_{k, i} A_h[i, i - (k+1) \cdot SEG]
+\text{copying\_score}_h = \text{mean}_{k, i} A_h[i, i - SEG]
 $$
 
 即第 $k+1$ 段的位置 $i$ 上，注意力落在第 $k$ 段相同偏移 $i - SEG$ 处的概率，对应“复制前一段对应位置”的回声头行为。
@@ -74,7 +74,7 @@ $$
 
 ### 2.5 适用场景
 
-- 长序列推理场景下，需要了解模型中哪些 KV head 承担了跨段信息传递（归纳 / 复制头）。
+- 长序列推理场景下，需要了解模型中哪些 KV head 承担了跨段信息传递（归纳 / 回声头）。
 - 需要为 KV cache 压缩确定“应保留哪些 KV head”的保留集合的场景。
 - 无需准备外部校准集，希望快速对模型注意力头能力做筛选的分析场景。
 

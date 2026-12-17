@@ -21,7 +21,7 @@ KVCache-PerChannel 量化是对注意力机制缓存的 K/V 张量做 [INT8](../
 | 位宽 | 8bit | 缓存从 FP16 降为 INT8，显存与 KV 读写带宽均减半 |
 | 数据类型 | INT8 | 整数格式，缓存 1字节每元素 |
 | 参数获取方式 | 静态 | scale/offset 在量化阶段确定并作为参数固化（`requires_grad=False`），推理时直接使用；名字中的 "Dynamic" 指推理时对动态增长的缓存实时量化，而非在线计算 scale |
-| 量化粒度 | per-channel | 按隐藏维（head_dim）共享 scale/offset，参数数量与 hidden 同量级、开销可忽略；适配不同隐藏维的数值差异 |
+| 量化粒度 | per-channel | 按隐藏维度（head_dim）共享 scale/offset，参数数量与隐藏维度同量级、开销可忽略；适配不同隐藏维的数值差异 |
 | 对称性 | 对称或非对称 | 依据数值分布是否对称选择，对称仅 scale、非对称加 offset |
 
 ### 2.2 量化公式

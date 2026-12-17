@@ -30,7 +30,7 @@ FA INT8 PerHead 量化是对送入 Flash Attention 的 Q/K/V 激活统一按注�
 
 量化与反量化采用标准线性映射。对称量化（仅 scale、无零点）：
 
-$$q = \mathrm{round}(x / s), \qquad \hat{x} = q \cdot s, \qquad s = \frac{\max(|x|)}{2^{b-1}}$$
+$$q = \mathrm{round}(x / s), \qquad \hat{x} = q \cdot s, \qquad s = \frac{\max(|x|)}{2^{b-1}-1}$$
 
 上式中，$x$ 表示待量化的张量，$q$ 表示该张量量化后的数值，$\hat{x}$ 表示该张量经反量化还原后的数值，$s$ 表示 scale，$b=8$ 表示位宽。该模式采用对称量化，即只有 scale、没有 offset。在 per-head 粒度下，张量按第 1 维（head）切分，每个 head 内的元素共享同一个 scale。
 

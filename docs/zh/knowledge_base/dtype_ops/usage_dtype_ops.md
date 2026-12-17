@@ -69,7 +69,7 @@ flowchart TD
 | --- | --- | --- | --- |
 | per-tensor | `_per_tensor_sym` / `_per_tensor_asym` | 无 `axis` | INT8、INT4、FP8；FP8 无 `_asym` |
 | per-channel（权重）/ per-token（激活） | `_per_channel_sym` / `_per_channel_asym` | `axis` | 同一套公式。权重沿通道轴；激活先 reshape 成 `(N, C)` 再沿 token 行。INT8、INT4、FP8；FP8 无 `_asym` |
-| per-group | `_per_group_sym` / `_per_group_asym` | `axis`，`group_size` | INT8、INT4；该维长度须整除 `group_size`，否则报错 |
+| per-group | `_per_group_sym` / `_per_group_asym` | `axis`，`group_size` | INT8、INT4；该维长度须能被`group_size`整除，否则报错 |
 | MX 块 | `_sym`（不带 `per_block`） | `axis=-1`，或 `0`，或 `[0, 1]` | MXFP8、MXFP4；不是 32 的倍数时内部 pad，还原时裁回 |
 
 同一条静态路径上，`calc_qparam`、`quantize`、`dequantize` 必须用同一粒度，`axis` / `group_size` 保持一致。

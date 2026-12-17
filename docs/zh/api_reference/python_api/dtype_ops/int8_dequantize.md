@@ -2,7 +2,7 @@
 
 ## 功能说明
 
-INT8 反量化。用量化时的参数把网格还原为 float32。粒度由函数名后缀区分：`per_tensor`、`per_channel`、`per_group`。
+INT8 反量化。用量化时的参数把张量还原为 float32。粒度由函数名后缀区分：`per_tensor`、`per_channel`、`per_group`。
 
 ## 函数原型
 
@@ -19,7 +19,7 @@ int8_dequantize_per_group_asym(q, scale, offset, axis, group_size)
 
 | 参数名 | 输入/返回值 | 含义 | 使用限制 |
 | ------ | ------ | ------ | ------ |
-| q | 输入 | INT8 量化网格。 | 必选。<br>数据类型：torch.Tensor。<br>可为 float32 或 torch.int8。 |
+| q | 输入 | INT8 量化张量。 | 必选。<br>数据类型：torch.Tensor。<br>可为 float32 或 torch.int8。 |
 | scale | 输入 | 量化时使用的 scale。 | 必选。<br>数据类型：torch.Tensor，float32。 |
 | offset | 输入 | 量化时使用的 zero-point。 | `_asym` 必选。<br>数据类型：torch.Tensor。<br>`_sym` 不传。 |
 | axis | 输入 | 量化轴。 | `_per_channel_*`、`_per_group_*` 必选。<br>`_per_tensor_*` 不传。<br>数据类型：int。 |

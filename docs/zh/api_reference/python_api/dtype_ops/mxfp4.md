@@ -19,7 +19,7 @@ mxfp4_quantize_dynamic_sym(x, axis=-1, dtype=None, ste_clamp=True)
 | ------ | ------ | ------ | ------ |
 | x | 输入 | 待量化浮点张量。 | `calc_qparam` / `quantize` / `quantize_dynamic` 必选。<br>数据类型：torch.Tensor。<br>可转为 float32。 |
 | q | 输入 | MXFP4 量化网格。 | `dequantize` 必选。<br>数据类型：torch.Tensor。 |
-| shared_exp_t | 输入 | 块级共享指数。 | `quantize` / `dequantize` 必选。<br>数据类型：torch.Tensor。<br>uint8 E8M0 或 float32，须能广播到切块后的张量。 |
+| shared_exp_t | 输入 | 块级共享指数。 | `quantize` / `dequantize` 必选。<br>数据类型：torch.Tensor。<br>uint8 E8M0 或 float32，须能广播到分块后的张量。 |
 | axis | 输入 | 分块轴，块长固定 32。 | 可选。<br>数据类型：int 或 list。<br>默认 -1。 |
 | dtype | 输入 | 量化网格存储类型。 | 可选。<br>数据类型：torch.dtype。<br>默认 None，表示 float32。<br>低精度存储常用 torch.int8。非 float32 不能反传。 |
 | ste_clamp | 输入 | 饱和是否使用 STE。 | 可选。<br>仅 `quantize` / `quantize_dynamic`。<br>数据类型：bool。<br>默认 True：前向饱和、反向恒等。<br>False 时饱和位置梯度为 0。 |

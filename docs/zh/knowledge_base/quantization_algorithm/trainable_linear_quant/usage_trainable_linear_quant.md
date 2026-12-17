@@ -12,7 +12,7 @@
 不适用场景：
 
 - 仅需 W8 等较高位宽且一次标定已够用；
-- 目标 dtype/scope/method 无对应 TLQ kernel；
+- 目标 dtype/scope/method 无对应 TLQ 内核；
 - 设备显存/时长无法支撑块级训练。
 
 > **资源提示**：TLQ 含块级训练，量化耗时与显存显著高于 MinMax / Linear Quant 等一次标定算法；正式跑数前请预留充足 NPU 显存与时间预算。
@@ -171,7 +171,7 @@ spec:
 | `type` | 处理器标识，固定 `trainable_linear_quant`。 | 固定。 | 不调。 |
 | `operations` | 可训练 OP 管线；`minmax_tune`、`round_tune`、`trainable_smooth` 均可独立使用。`minmax_tune` + `round_tune` 联用大体等效于 AutoRound；`trainable_smooth` 侧重离群值抑制，不可与前两者联用。 | 起步用 `minmax_tune` + `round_tune`。 | 需要可学习离群抑制时单独配置 `trainable_smooth`（须确认适配器子图能力）。 |
 | `strategies` | 混合量化策略；含 `qconfig` 与 `include`/`exclude`。 | W4A4 单一策略起步。 | 精度不足时把敏感模块迁到更高精度策略；改位宽后必须重训。 |
-| `strategies[].qconfig.weight` | 权重量化目标；dtype/scope/method 须有 TLQ kernel。 | W4A4：`int4` + `per_channel` + `symmetric` + `minmax`。 | 改 MXFP 或其他格式时确认 kernel 已注册，并重评 `iters`。 |
+| `strategies[].qconfig.weight` | 权重量化目标；dtype/scope/method 须有 TLQ 内核。 | W4A4：`int4` + `per_channel` + `symmetric` + `minmax`。 | 改 MXFP 或其他格式时确认 kernel 已注册，并重评 `iters`。 |
 | `strategies[].qconfig.act` | 激活量化配置。 | W4A4：`int4` + `per_token` + `symmetric` + `minmax`。 | 仅权重量化时可改 `float + none`，并通常将 `train_with_act_quant` 设为 `false`。 |
 | `train_with_act_quant` | 训练前向是否伪量化激活。 | W4A4 推荐 `true`。 | 权重-only 或排查激活误差贡献时可设 `false`。 |
 | `enable_quanted_input` | 是否把本层量化输出作为下一层旁路输入。 | `false`。 | 仅当需要模拟跨层量化误差传播时开启；开启会进一步增加训练开销。 |

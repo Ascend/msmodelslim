@@ -277,7 +277,7 @@ calib_data_<task_config>_high_noise_model.pth
 | --------------------------------- | ----------- | ------------------ |
 | `{prefix}.scale`                  | `"FAQuant"` | FA per-head scale  |
 | `{prefix}.offset`                 | `"FAQuant"` | FA per-head offset |
-| 全局 `fa_quant_type`、层级 `quant_type` | string | 启用 FA3 等时写入；层级 `quant_type` 取值随 Q/K/V 各分支的量化方式而定；各整体方案见《[FA 量化](../../quantization_schema/fa_quantization/README.md)》 |
+| 全局 `fa_quant_type`、层级 `quant_type` | string | 启用 FA3 等时写入；层级 `quant_type` 取值随 Q/K/V 各分支的量化方式而定；各FA整体方案见《[FA 量化](../../quantization_schema/fa_quantization/README.md)》 |
 
 **<span id="st-faquant">`quant_model_weight*.safetensors`</span>**
 

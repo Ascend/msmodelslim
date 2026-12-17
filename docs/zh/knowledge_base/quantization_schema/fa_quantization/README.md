@@ -11,7 +11,7 @@
 
 FA（Flash Attention）量化是对**送入 Flash Attention 的 Q、K、V 激活张量**进行量化的一类量化模式，属于[量化模式](../README.md)中的类别之一，是 [KVCache 量化](../kv_cache_quantization/README.md)的进阶：在量化 K/V（压缩缓存显存）的基础上，进一步量化 Q。
 
-K/V 量化主要解决存储问题（缓存显存减半，支持更长上下文）。Q 加入量化后，注意力得分计算（Q 与 K 的点乘）与加权求和（softmax 后与 V 点乘）的参与张量均为低比特，可直接调用整数或低精度矩阵乘算子，从而在继承 KVCache 显存收益的同时使能低精度矩阵运算。典型如 [FA INT8 PerHead 量化](term_fa_int8_perhead.md)：对送入 Flash Attention 的 Q、K、V 按注意力头（per-head）静态量化到 INT8。
+K/V 量化主要解决显存问题。Q 加入量化后，注意力得分计算（Q 与 K 的点乘）与加权求和（softmax 后与 V 点乘）的参与张量均为低比特，可直接调用整数或低精度矩阵乘算子，从而在继承 KVCache 显存收益的同时使能低精度矩阵运算。典型如 [FA INT8 PerHead 量化](term_fa_int8_perhead.md)：对送入 Flash Attention 的 Q、K、V 按注意力头（per-head）静态量化到 INT8。
 
 FA 量化**本质上是一个组合量化模式**：作用于注意力 Q/K/V 三分支，各分支选择一种激活值量化模式，三分支的组合构成**一个整体方案**，见[整体方案](#holistic-mode)。
 

@@ -21,7 +21,7 @@
 
 - **视觉编码器（Vision Encoder）**：通常为高分辨率 Vision Transformer（ViT），负责将二维图像切片（Patches）编码为视觉特征 Token 序列，计算以非自回归前向为主。
 - **跨模态投影/对齐层（Projector/Merger）**：如 MLP、Cross-Attention 或像素重组层，将高维视觉 Token 映射并对齐到文本 Token 嵌入空间。
-- **自回归语言模型（LLM Decoder）**：接收图像与文本混合 Token 序列，通过自回归解码生成答案。
+- **大语言模型解码器（LLM Decoder）**：接收图像与文本混合 Token 序列，通过自回归解码生成答案。
 
 ### 2.2 量化核心特点
 
