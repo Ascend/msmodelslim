@@ -1,0 +1,132 @@
+apiversion: modelslim_v1
+
+mxfp8_dynamic: &mxfp8_dynamic
+  act:
+    scope: per_block
+    dtype: mxfp8
+    symmetric: true
+    method: minmax
+  weight:
+    scope: per_block
+    dtype: mxfp8
+    symmetric: true
+    method: minmax
+
+metadata:
+  config_id: mistral_large_4_w8a8c8
+  score: 90
+  verified_tags:
+    Mistral-Large-4-1T-A52B:
+      - - vLLM-Ascend
+        - Ascend_950
+  verified_model_types:
+    - "Mistral-Large-4-1T-A52B"
+  label:
+    w_bit: 8
+    a_bit: 8
+    is_sparse: false
+    kv_cache: true
+
+spec:
+  process:
+    - type: flex_smooth_quant
+      alpha: 0.5
+      beta: 0.5
+      enable_subgraph_type:
+        - norm-linear
+        - ov
+      include:
+        - "*"
+      exclude:
+        - mtp_dspark.*
+        - model.vision_tower*
+        - model.multi_modal_projector*
+        - lm_head
+
+    # DSA indexer Q/K use fp8 per-token.
+    - type: fa3_quant
+      qconfig:
+        dtype: fp8_e4m3
+        scope: per_token
+        symmetric: true
+        method: minmax
+      include:
+        - "*indexer*"
+      exclude:
+        - model.vision_tower*
+        - model.multi_modal_projector*
+        - lm_head
+        - mtp_dspark.*
+        - "*kv_a_proj_with_mqa"
+        - "*kv_b_proj"
+        - "*indexer.wk"
+
+    # MLA KV(knope) compression uses fp8 per-token.
+    - type: fa3_quant
+      qconfig:
+        dtype: fp8_e4m3
+        scope: per_token
+        symmetric: true
+        method: minmax
+      include:
+        - "*self_attn"
+      exclude:
+        - model.vision_tower*
+        - model.multi_modal_projector*
+        - lm_head
+        - mtp_dspark.*
+        - "*kv_a_proj_with_mqa"
+        - "*kv_b_proj"
+        - "*indexer.wk"
+        - "*indexer*"
+
+    - type: linear_quant
+      qconfig: *mxfp8_dynamic
+      include:
+        - "*self_attn*"
+      exclude:
+        - model.vision_tower*
+        - model.multi_modal_projector*
+        - lm_head
+        - mtp_dspark.*
+        - "*indexer.wk"
+        - "*indexer.weights_proj"
+
+    # Layer 0 is the only dense MLP.
+    - type: linear_quant
+      qconfig: *mxfp8_dynamic
+      include:
+        - model.language_model.layers.0.mlp.gate_proj
+        - model.language_model.layers.0.mlp.up_proj
+        - model.language_model.layers.0.mlp.down_proj
+      exclude:
+        - model.vision_tower*
+        - model.multi_modal_projector*
+        - lm_head
+        - mtp_dspark.*
+
+    - type: linear_quant
+      qconfig: *mxfp8_dynamic
+      include:
+        - "model.language_model.layers.*.mlp.shared_experts.*"
+      exclude:
+        - model.vision_tower*
+        - model.multi_modal_projector*
+        - lm_head
+        - mtp_dspark.*
+
+    - type: linear_quant
+      qconfig: *mxfp8_dynamic
+      include:
+        - "model.language_model.layers.*.mlp.experts.*"
+      exclude:
+        - model.vision_tower*
+        - model.multi_modal_projector*
+        - lm_head
+        - mtp_dspark.*
+
+  runner: auto
+  dataset: mix_calib.jsonl
+  save:
+    - type: ascendv1_saver
+      part_file_size: 4

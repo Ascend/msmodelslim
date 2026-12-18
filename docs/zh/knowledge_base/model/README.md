@@ -1452,6 +1452,18 @@ msmodelslim quant --model_path ${MODEL_PATH} --save_path ${SAVE_PATH} --device n
     <td>-</td>
     </tr>
     <tr>
+      <td rowspan="1"><strong><a href="../../../../example/multimodal_vlm/Mistral-Large-4/README.md">Mistral-Large-4</a></strong></td>
+      <td>Mistral-Large-4-1T-A52B</td>
+      <td>transformers&gt;=5.21.0.dev0</td>
+      <td>-</td>
+      <td>√</td>
+      <td>-</td>
+      <td>-</td>
+      <td>-</td>
+      <td>√</td>
+      <td>-</td>
+    </tr>
+    <tr>
       <td rowspan="1"><strong><a href="../../../../example/multimodal_vlm/InternVL3_5/README.md">InternVL3_5系列</a></strong></td>
       <td>InternVL3_5-38B</td>
       <td>transformers==4.57.6</td>

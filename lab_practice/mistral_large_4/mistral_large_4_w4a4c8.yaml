@@ -1,0 +1,142 @@
+apiversion: modelslim_v1
+
+mxfp8_dynamic: &mxfp8_dynamic
+  act:
+    scope: per_block
+    dtype: mxfp8
+    symmetric: true
+    method: minmax
+  weight:
+    scope: per_block
+    dtype: mxfp8
+    symmetric: true
+    method: minmax
+
+mxfp4_dynamic: &mxfp4_dynamic
+  act:
+    scope: per_block
+    dtype: mxfp4
+    symmetric: true
+    method: minmax
+  weight:
+    scope: per_block
+    dtype: mxfp4
+    symmetric: true
+    method: ceil_x
+    ext:
+      axes: -1
+      ceil_x_value: 7.25
+      enable_search: true
+      search_min: 6.0
+      search_max: 12.0
+      search_step: 0.25
+
+metadata:
+  config_id: mistral_large_4_w4a4c8
+  score: 90
+  verified_tags:
+    Mistral-Large-4-1T-A52B:
+      - - vLLM-Ascend
+        - Ascend_950
+  verified_model_types:
+    - "Mistral-Large-4-1T-A52B"
+  label:
+    w_bit: 4
+    a_bit: 4
+    is_sparse: false
+    kv_cache: true
+
+spec:
+  process:
+    - type: flex_smooth_quant
+      enable_subgraph_type:
+        - norm-linear
+        - ov
+      include:
+        - "*"
+      exclude:
+        - mtp_dspark.*
+        - model.vision_tower*
+        - model.multi_modal_projector*
+        - lm_head
+
+    # DSA indexer Q/K remain FP8 per-token.
+    - type: fa3_quant
+      qconfig:
+        dtype: fp8_e4m3
+        scope: per_token
+        symmetric: true
+        method: minmax
+      include:
+        - "*indexer*"
+      exclude:
+        - model.vision_tower*
+        - model.multi_modal_projector*
+        - lm_head
+        - mtp_dspark.*
+        - "*kv_a_proj_with_mqa"
+        - "*kv_b_proj"
+        - "*indexer.wk"
+
+    # MLA KV latent compression remains FP8 per-token.
+    - type: fa3_quant
+      qconfig:
+        dtype: fp8_e4m3
+        scope: per_token
+        symmetric: true
+        method: minmax
+      include:
+        - "*self_attn"
+      exclude:
+        - model.vision_tower*
+        - model.multi_modal_projector*
+        - lm_head
+        - mtp_dspark.*
+        - "*kv_a_proj_with_mqa"
+        - "*kv_b_proj"
+        - "*indexer.wk"
+        - "*indexer*"
+
+    # Attention projections and the only dense MLP (layer 0) use MXFP8.
+    - type: linear_quant
+      qconfig: *mxfp8_dynamic
+      include:
+        - model.language_model.layers.*.self_attn.q_proj
+        - model.language_model.layers.*.self_attn.o_proj
+        - model.language_model.layers.*.self_attn.indexer.wq_b
+        - model.language_model.layers.0.mlp.gate_proj
+        - model.language_model.layers.0.mlp.up_proj
+        - model.language_model.layers.0.mlp.down_proj
+      exclude:
+        - model.vision_tower*
+        - model.multi_modal_projector*
+        - lm_head
+        - mtp_dspark.*
+
+    # Every shared expert is MXFP8, with no layer rollback.
+    - type: linear_quant
+      qconfig: *mxfp8_dynamic
+      include:
+        - "model.language_model.layers.*.mlp.shared_experts.*"
+      exclude:
+        - model.vision_tower*
+        - model.multi_modal_projector*
+        - lm_head
+        - mtp_dspark.*
+
+    # Every routed expert group is MXFP4, with no layer rollback.
+    - type: linear_quant
+      qconfig: *mxfp4_dynamic
+      include:
+        - "model.language_model.layers.*.mlp.experts.*"
+      exclude:
+        - model.vision_tower*
+        - model.multi_modal_projector*
+        - lm_head
+        - mtp_dspark.*
+
+  runner: auto
+  dataset: mix_calib.jsonl
+  save:
+    - type: ascendv1_saver
+      part_file_size: 4
