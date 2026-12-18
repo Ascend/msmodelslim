@@ -118,12 +118,17 @@ class LegacyDirectoryDatasetLoader(BaseDatasetLoader):
                     return False
                 dataset.append(entry)
                 return True
-            if isinstance(item, dict) and "text" in item:
-                text_val = self._get_text_with_warning(item, line_num_hint, None)
-                if text_val is None:
-                    return False
-                dataset.append(VlmCalibSample(text=text_val, image=None))
-                return True
+            if isinstance(item, dict):
+                text_val = None
+                if "text" in item:
+                    text_val = self._get_text_with_warning(item, line_num_hint, None)
+                elif isinstance(item.get("inputs_pretokenized"), str):
+                    text_val = item["inputs_pretokenized"]
+                elif isinstance(item.get("prompt"), str):
+                    text_val = item["prompt"]
+                if text_val:
+                    dataset.append(VlmCalibSample(text=text_val, image=None))
+                    return True
             get_logger().warning(
                 "%s: Invalid format (expected string or dict with 'text'), skipping",
                 line_num_hint,

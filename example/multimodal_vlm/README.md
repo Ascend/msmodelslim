@@ -33,3 +33,4 @@
 | MiniMax-M3 | W8A8量化 | [MiniMax-M3-preview](https://huggingface.co/MiniMaxAI/MiniMax-M3-preview) | vLLM Ascend 支持 | 《[MiniMax-M3 量化使用说明](./MiniMax-M3/README.md)》 |
 | Gemma4-MoE | W8A8动态量化（MoE专家动态量化）；MXFP8/MXFP4 混合量化 | [gemma-4-26B-A4B-it](https://huggingface.co/google/gemma-4-26B-A4B-it) | vLLM Ascend 支持（MXFP仅支持Ascend 950PR&950DT 系列产品） | 《[Gemma4-MoE 量化使用说明](./Gemma4-MoE/README.md)》 |
 | Step-3.7-Flash | W8A8 MXFP8混合量化（MoE experts） | [Step-3.7-Flash](https://huggingface.co/stepfun-ai/Step-3.7-Flash) | vLLM Ascend 支持 | 《[Step-3.7-Flash 量化使用说明](./Step-3.7-Flash/README.md)》 |
+| Step-5-Preview | W8A8 MXFP8 量化；W4A4 MXFP4 量化 | 待发布 | vLLM Ascend 支持（仅 Ascend 950 系列） | 《[Step-5-Preview 量化使用说明](./Step-5-Preview/README.md)》 |

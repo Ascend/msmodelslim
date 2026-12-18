@@ -8,7 +8,7 @@
 # EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
 # MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
 # See the Mulan PSL v2 for more details.
-"""step5_vl adapter loader."""
+"""step5_preview adapter loader."""
 
 from msmodelslim.model.plugin_factory.base_loader import BaseModelAdapterLoader
 

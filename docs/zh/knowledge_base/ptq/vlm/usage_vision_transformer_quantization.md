@@ -88,7 +88,7 @@ flowchart LR
 
 #### <span id="dataset---校准数据路径配置">校准数据路径配置（参考）</span>
 
-`dataset` 可配置为**短名称**（在 lab_calib 等 dataset_dir 下查找）、**绝对路径**或**相对路径**，支持以下三种使用方式。
+`dataset` 可配置为**短名称**（在 lab_calib 等 dataset_dir 下查找）、**绝对路径**或**相对路径**，支持以下四种使用方式。
 
 **方式一：index.json / index.jsonl（推荐）**
 
@@ -163,6 +163,26 @@ calib_data.jsonl 示例：
 ```
 
 配置示例：`dataset: "calibImages"` 或对应路径。
+
+**方式四：纯文本校准文件**
+
+`dataset` 直接指向一个纯文本校准文件（.json 或 .jsonl），样本仅包含文本 Prompt，不含图像等媒体字段。
+
+- .jsonl 每行为一个字符串或 JSON 对象；.json 整体为字符串、JSON 对象或对象数组。
+- JSON 对象的文本字段支持 `text`、`inputs_pretokenized`、`prompt`（优先级依次降低）；均未提供或无效时跳过该条目。
+- 内置通用校准集 `mix_calib.jsonl`（位于 `lab_calib/`）即为此格式：共 48 条纯文本样本，覆盖 MMLU 英文多选题、CEval 中文考试多选题、数学应用题等类型。样本末题均以 `Answer:` 空白结尾，由模型续写答案；部分多题拼接样本的前部子题带有标准答案，作为 few-shot 上下文。
+
+**说明**：此方式后续不再演进，新场景请使用方式一。
+
+mix_calib.jsonl 示例：
+
+```json
+{"inputs_pretokenized": "Which of the following gives the total spin quantum number of the electrons in the ground state of neutral nitrogen (Z = 7)?\nA. 1/2\nB. 1\nC. 3/2\nD. 5/2\nAnswer:"}
+{"inputs_pretokenized": "What would you do in PCA to get the same projection as SVD?\nA. Transform data to zero mean\nB. Transform data to zero median\nC. Not possible\nD. None of these\nAnswer:"}
+{"inputs_pretokenized": "Electrons in p-type material of a semi-conductor are called as\nA. either minority carriers or majority carriers\nB. minority carriers\nC. majority carriers\nD. valance carriers\nAnswer:"}
+```
+
+配置示例：`dataset: "mix_calib.jsonl"` 或对应路径。
 
 ### 步骤 3：选择权重保存格式
 

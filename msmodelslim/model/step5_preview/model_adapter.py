@@ -8,7 +8,7 @@
 # EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
 # MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
 # See the Mulan PSL v2 for more details.
-"""Self-developed msmodelslim adapter for the step5_vl (Step-5-Preview-VL) model.
+"""Self-developed msmodelslim adapter for the step5_preview (Step-5-Preview-VL) model.
 
 Implements the pipeline (ModelSlimPipelineInterfaceV1), model info, smooth
 (IterSmooth / FlexSmooth) and QuaRot interfaces against a from-scratch
@@ -20,7 +20,7 @@ each decoder layer's weights on demand from the safetensors shards (fp8 experts
 are dequantised to bf16 and unpacked into per-expert ``nn.Linear``).
 """
 
-# pylint: disable=too-many-lines  # full step5_vl adapter (cf. qwen3_5_moe/model_adapter.py)
+# pylint: disable=too-many-lines  # full step5_preview adapter (cf. qwen3_5_moe/model_adapter.py)
 
 from __future__ import annotations
 
@@ -60,7 +60,9 @@ from msmodelslim.model.interface_hub import (
     IterSmoothInterface,
 )
 from msmodelslim.core.runner.optional_interface import LayerWiseOffloadOptionalInterface
-from msmodelslim.core.quant_service.modelslim_v1.save.interface import AscendV1SaveInterface
+from msmodelslim.core.quantization_format.ascendV1_format.save.interface import (  # pylint: disable=no-name-in-module
+    AscendV1SaveInterface,
+)
 from msmodelslim.utils.exception import InvalidModelError
 from msmodelslim.utils.logging import logger_setter, get_logger
 
@@ -496,7 +498,7 @@ _dump_dir_cache = None
 _dump_counts = {}
 
 
-@logger_setter("msmodelslim.model.step5_vl")
+@logger_setter("msmodelslim.model.step5_preview")
 def _swap_zc_norms(root: nn.Module) -> None:
     """Review #1321: after loading weights as (1 + gamma), replace every
     Step5RMSNorm instance with a standard RMSNorm holding the EFFECTIVE weight
@@ -508,7 +510,7 @@ def _swap_zc_norms(root: nn.Module) -> None:
         if name and mod.__class__.__name__ == "Step5RMSNorm":
             eff = _EffectiveRMSNorm(mod.weight.data, mod.variance_epsilon)
             parent = root.get_submodule(name.rsplit(".", 1)[0]) if "." in name else root
-            parent.set_submodule(name.rsplit(".", 1)[1], eff)
+            parent.set_submodule(name.rpartition(".")[2], eff)
 
 
 class Step5VLModelAdapter(
@@ -533,7 +535,7 @@ class Step5VLModelAdapter(
     # ModelInfoInterface
     # ------------------------------------------------------------------ #
     def get_model_pedigree(self) -> str:
-        return "step5_vl"
+        return "step_5_preview"
 
     def get_model_type(self) -> str:
         return self.model_type

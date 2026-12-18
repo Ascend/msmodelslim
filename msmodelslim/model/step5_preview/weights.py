@@ -8,7 +8,7 @@
 # EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
 # MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
 # See the Mulan PSL v2 for more details.
-"""Checkpoint weight loading for the self-developed step5_vl adapter.
+"""Checkpoint weight loading for the self-developed step5_preview adapter.
 
 Reads the original checkpoint (``path/to/Step-5-Preview``) via
 ``model.safetensors.index.json``:
