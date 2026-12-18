@@ -1,0 +1,111 @@
+apiversion: modelslim_v1
+metadata:
+  config_id: minimax_m3_1_w4a8
+  score: 88
+  verified_tags:
+    MiniMax-M3.1-Flash:
+      - - vLLM-Ascend
+        - Atlas_A2_Inference
+      - - vLLM-Ascend
+        - Atlas_A3_Inference
+  label:
+    w_bit: 4
+    a_bit: 8
+    is_sparse: False
+    kv_cache: False
+
+# ============================================================================
+# W4A8 配置：权重侧策略与 W4A8C8 一致，但不包含 fa3_quant。
+#   - 路由专家 W4A8；仅 57/58/59 回退 W8A8；
+#   - attention 的 q/k/v/o 与 indexer 的 q/k 投影保持 BF16；
+#   - dense MLP、shared experts 使用 W8A8；
+#   - router、norm、embedding、lm_head、vision/projector 保持浮点。
+# C8/FA3 的 kernel 与 KV cache 精度由推理框架在部署时指定。
+# ============================================================================
+
+default_w8a8_dynamic: &default_w8a8_dynamic
+  act:
+    scope: "per_token"
+    dtype: "int8"
+    symmetric: True
+    method: "minmax"
+  weight:
+    scope: "per_channel"
+    dtype: "int8"
+    symmetric: True
+    method: "minmax"
+
+default_w4a8_dynamic: &default_w4a8_dynamic
+  act:
+    scope: "per_token"
+    dtype: "int8"
+    symmetric: True
+    method: "minmax"
+  weight:
+    scope: "per_channel"
+    dtype: "int4"
+    symmetric: True
+    method: "ssz"
+
+spec:
+  runner: auto
+  process:
+    - type: quarot
+      export_extra_info: true
+    - type: flex_awq_ssz
+      qconfig:
+        act:
+          scope: "per_token"
+          dtype: "int8"
+          symmetric: True
+          method: "minmax"
+        weight:
+          scope: "per_channel"
+          dtype: "int4"
+          symmetric: True
+          method: "ssz"
+          ext:
+            step: 10
+      enable_subgraph_type:
+        - "norm-linear"
+      include:
+        - "*post_attention_layernorm*"
+    - type: group
+      configs:
+        # 路由专家 W4A8；仅 57/58/59 回退 W8A8（排除后落入下方 catch-all）。
+        # 组内按顺序匹配，先命中先生效，与主基线结构一致。
+        - type: linear_quant
+          qconfig: *default_w4a8_dynamic
+          include:
+            - "*mlp.experts*"
+          exclude:
+            - "*layers.57.mlp.experts*"
+            - "*layers.58.mlp.experts*"
+            - "*layers.59.mlp.experts*"
+        # 其余量化层 W8A8：57/58/59 回退专家、dense MLP、shared experts。
+        # attention（q/k/v/o）与 indexer（q/k）回退 BF16，不量化。
+        # indexer 的模型侧命名为 self_attn.indexer.q_proj / .k_proj
+        # （checkpoint 侧为 index_q_proj / index_k_proj，
+        # 见 model_adapter 的重映射），此处按模型侧命名匹配。
+        - type: linear_quant
+          qconfig: *default_w8a8_dynamic
+          include:
+            - "*"
+          exclude:
+            - "*norm*"
+            - "*embed_tokens*"
+            - "*lm_head*"
+            - "*vision_tower*"
+            - "*multi_modal_projector*"
+            - "*patch_merge_mlp*"
+            - "*mlp.gate"
+            - "*self_attn.q_proj"
+            - "*self_attn.k_proj"
+            - "*self_attn.v_proj"
+            - "*self_attn.o_proj"
+            - "*self_attn.indexer.q_proj"
+            - "*self_attn.indexer.k_proj"
+  save:
+    - type: "ascendv1_saver"
+      part_file_size: 4
+  dataset: "mix_calib.jsonl"

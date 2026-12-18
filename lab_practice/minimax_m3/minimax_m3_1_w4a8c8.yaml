@@ -1,9 +1,9 @@
 apiversion: modelslim_v1
 metadata:
-  config_id: minimax_m3dot1_w4a8c8
+  config_id: minimax_m3_1_w4a8c8
   score: 88
   verified_tags:
-    MiniMax-M3.1:
+    MiniMax-M3.1-Flash:
       - - vLLM-Ascend
         - Atlas_A2_Inference
       - - vLLM-Ascend
@@ -135,7 +135,7 @@ spec:
     # C8 接入 Q/K/V：Q/K 动态 per-token（实际为 per-head/per-token），V 静态 per-channel。
     # 与 attention 线性层 BF16 互不影响：本段只量化送入 attention kernel 的
     # Q/K/V（即 KV cache INT8），线性投影层本身保持 BF16。
-    # MiniMax-M3.1 的 indexer 是纯选择分支，仅包含 Q/K、没有 V 路径；
+    # MiniMax-M3.1-Flash 的 indexer 是纯选择分支，仅包含 Q/K、没有 V 路径；
     # 同名 fa_q/fa_k 配置同时作用于主 attention 和 indexer 的 Q/K。
     - type: fa3_quant
       details:

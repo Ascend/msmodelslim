@@ -1,9 +1,9 @@
 apiversion: modelslim_v1
 metadata:
-  config_id: minimax_m3dot1_w8a8
+  config_id: minimax_m3_1_w8a8
   score: 88
   verified_tags:
-    MiniMax-M3.1:
+    MiniMax-M3.1-Flash:
       - - vLLM-Ascend
         - Atlas_A2_Inference
       - - vLLM-Ascend
@@ -29,7 +29,7 @@ default_w8a8_dynamic: &default_w8a8_dynamic
 spec:
   process:
     # 离线 QuaRot：32 分块旋转，消除激活离群值；导出 global_rotation 供部署使用。
-    # MiniMax-M3.1 的 DSpark draft 不参与旋转（详见适配器 ascendv1_save_postprocess）。
+    # MiniMax-M3.1-Flash 的 DSpark draft 不参与旋转（详见适配器 ascendv1_save_postprocess）。
     - type: quarot
       block_size: 32
       max_tp_size: 4

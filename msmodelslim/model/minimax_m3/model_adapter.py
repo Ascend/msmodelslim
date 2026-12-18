@@ -33,6 +33,8 @@ from unittest.mock import patch
 import torch
 import torch.distributed as dist
 import torch.nn.functional as F
+import transformers
+from packaging.version import Version
 from safetensors import safe_open
 from torch import nn
 from tqdm import tqdm
@@ -111,6 +113,11 @@ NVFP4_GLOBAL_SCALE_SUFFIX = ".weight_global_scale"
 NVFP4_INPUT_GLOBAL_SCALE_SUFFIX = ".input_global_scale"
 _CKPT_LAYER_PREFIX = "language_model.model.layers."
 _F8_DTYPES = (torch.float8_e4m3fn, torch.float8_e5m2)
+_INDEXER_PER_HEAD_BLOCK_MASK_MIN_TRANSFORMERS = Version("5.13.0")
+
+
+def _uses_per_head_indexer_block_mask() -> bool:
+    return Version(transformers.__version__) >= _INDEXER_PER_HEAD_BLOCK_MASK_MIN_TRANSFORMERS
 
 
 class _EmptyM3Experts(nn.Module):
@@ -1405,14 +1412,19 @@ class MiniMaxM3ModelAdapter(  # pylint: disable=too-many-ancestors
                 if pad:
                     scores = F.pad(scores, (0, pad), value=float("-inf"))
                 scores = scores.view(batch, self.num_heads, q_len, num_key_blocks, self.block_size)
-                # 上游 build_block_mask 期望 [B, n_idx_heads, q_len, topk]。
                 block_scores = scores.amax(dim=-1)
+                preserve_indexer_heads = _uses_per_head_indexer_block_mask()
+                if not preserve_indexer_heads:
+                    # transformers 5.12 expects [B, Sq, topk], so all heads share one block selection.
+                    block_scores = block_scores.amax(dim=1)
 
                 q_block = position_ids // self.block_size
                 if self.local_blocks > 0:
                     local = torch.arange(self.local_blocks, device=idx_q.device)
                     local_idx = (q_block[..., None] - local.view(1, 1, -1)).clamp(min=0)
-                    local_idx = local_idx.unsqueeze(1).expand(-1, self.num_heads, -1, -1)
+                    if preserve_indexer_heads:
+                        # transformers 5.13+ selects blocks independently per indexer head.
+                        local_idx = local_idx.unsqueeze(1).expand(-1, self.num_heads, -1, -1)
                     block_scores.scatter_(-1, local_idx, float("inf"))
 
                 topk = min(self.topk_blocks, num_key_blocks)

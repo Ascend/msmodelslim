@@ -1,9 +1,9 @@
 apiversion: modelslim_v1
 metadata:
-  config_id: minimax_m3dot1_w4a4c4
+  config_id: minimax_m3_1_w4a4
   score: 88
   verified_tags:
-    MiniMax-M3.1:
+    MiniMax-M3.1-Flash:
       - - vLLM-Ascend
         - Ascend_950
   label:
