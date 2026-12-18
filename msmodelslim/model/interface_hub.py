@@ -59,6 +59,7 @@ from msmodelslim.core.quantization_algorithm.anti_outlier.smooth_quant.interface
 from msmodelslim.core.infer_engine.interface import FakeQuantInferenceInterface
 from msmodelslim.core.quantization_algorithm.flat_quant import FlatQuantInterface
 from msmodelslim.core.quantization_algorithm.kv_smooth import KVSmoothFusedInterface
+from msmodelslim.core.quantization_algorithm.prquant.interface import PRQuantInterface
 from msmodelslim.core.quantization_algorithm.quant.fa3.interface import FA3QuantAdapterInterface, FA3QuantPlaceHolder
 from msmodelslim.core.quantization_algorithm.quant.kvcache.interface import DynamicCacheAdapterInterface
 from msmodelslim.core.quantization_algorithm.quarot import (
@@ -106,6 +107,7 @@ __all__ = [
     'IterSmoothInterface',  # For Iter Smooth, describing the architecture of model.
     'OASQInterface',  # For Outlier-Aware Smoothing Quantization, describing the architecture of model.
     'FlexSmoothQuantInterface',  # For Flex Smooth Quant, describing the architecture of model.
+    'PRQuantInterface',  # For PRQuant, describing up-down subgraphs and projection groups for weight expansion.
     'AWQInterface',  # For AWQ, describing the architecture of model.
     'FlatQuantInterface',  # For FlatQuant, describing the architecture of model.
     'TLQBlockDataInterface',  # For TLQ block I/O (hidden extract/inject/loss mask); optional.

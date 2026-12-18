@@ -117,6 +117,8 @@ class AutoSaverProcessor(AutoSessionProcessor):
             qir.FlatQuantOnlineWrapper: self.on_flat_clip_wrapper,
             qir.NonFusionSmoothQuantWrapper: self.on_non_fusion_smooth_quant_wrapper,
             qir.SVDResidualWrapper: self.on_svd_wrapper,
+            qir.W4A4MXPRQuantLinear: self.on_prquant_linear,
+            qir.PRQuantInputWrapper: self.on_prquant_input_wrapper,
         }
 
     def support_distributed(self) -> bool:
@@ -373,6 +375,14 @@ class AutoSaverProcessor(AutoSessionProcessor):
         处理SVD
         """
         self._process_module(prefix, module.wrapped_module)
+
+    def on_prquant_linear(self, prefix: str, module: qir.W4A4MXPRQuantLinear):
+        raise NotImplementedError(f"You should implement the on_prquant_linear method for {self.__class__.__name__}")
+
+    def on_prquant_input_wrapper(self, prefix: str, module: qir.PRQuantInputWrapper):
+        raise NotImplementedError(
+            f"You should implement the on_prquant_input_wrapper method for {self.__class__.__name__}"
+        )
 
     def on_wrapper_ir(self, prefix: str, module: qir.WrapperIR):
         """

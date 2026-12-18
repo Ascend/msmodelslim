@@ -18,7 +18,8 @@ See the Mulan PSL v2 for more details.
 """
 # pylint: disable=no-name-in-module
 
-from typing import List, Any, Generator, Dict
+from dataclasses import replace
+from typing import List, Any, Generator, Dict, Optional
 import torch
 from torch import nn
 from transformers import PreTrainedTokenizerBase
@@ -49,6 +50,7 @@ from ..interface_hub import (
     FA3QuantPlaceHolder,
     FlatQuantInterface,
     ITrainModelLoader,
+    PRQuantInterface,
 )
 
 from msmodelslim.core.quantization_algorithm.flat_quant.flat_quant_utils.structure_pair import (
@@ -77,6 +79,7 @@ class Qwen3ModelAdapter(  # pylint: disable=too-many-ancestors
     FakeQuantInferenceInterface,
     FA3QuantAdapterInterface,
     ITrainModelLoader,
+    PRQuantInterface,
 ):
     def get_flatquant_subgraph(self) -> List[Dict[str, object]]:  # pylint: disable=arguments-differ
         """分析Qwen模型结构并注册所有相关的结构对。"""
@@ -345,6 +348,20 @@ class Qwen3ModelAdapter(  # pylint: disable=too-many-ancestors
                 ]
             )
         return adapter_config
+
+    def get_prquant_subgraph_configs(self) -> list[AdapterConfig]:
+        configs = []
+        for config in self.get_adapter_config_for_subgraph():
+            if config.subgraph_type != "up-down" or not config.mapping.targets:
+                continue
+            mlp_path = config.mapping.targets[0].rsplit(".", 1)[0]
+            extra_config = {"gate_proj_name": f"{mlp_path}.gate_proj", **(config.extra_config or {})}
+            configs.append(replace(config, extra_config=extra_config))
+        return configs
+
+    def get_prquant_expansion_groups(self) -> dict[str, tuple[Optional[int], set[str]]]:
+        targets = {f"model.layers.{idx}.mlp.down_proj" for idx in range(self.config.num_hidden_layers)}
+        return {"intermediate_size": (getattr(self.config, "intermediate_size", None), targets)}
 
     def get_hidden_dim(self):
         return self.config.hidden_size

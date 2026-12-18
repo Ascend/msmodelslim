@@ -47,6 +47,7 @@ msModelSlim 支持多种先进的量化算法，涵盖了从离群值抑制到�
 | **FouroverSix** | 权重量化 | 自适应选择块缩放（Scale-to-6 / Scale-to-4） | MXFP4 量化误差优化 | [FouroverSix 词条](fouroversix/term_fouroversix.md) | [FouroverSix 使用指南](fouroversix/usage_fouroversix.md) |
 | **Ceil_X** | 权重量化 | ceil + 可配置除数计算 shared exponent | MXFP4 大值截断抑制 | [Ceil_X 词条](ceil_x/term_ceil_x.md) | [Ceil_X 使用指南](ceil_x/usage_ceil_x.md) |
 | **DualScale** | 权重量化 | 两级粒度递进缩放，缓解异常通道 | W4A4 等低比特场景 | [DualScale 词条](dual_scale/term_dual_scale.md) | [DualScale 使用指南](dual_scale/usage_dual_scale.md) |
+| **PRQuant** | 置换残差量化 | 通道缩放、通道置换与离线权重残差补偿 | | [PRQuant 词条](prquant/term_prquant.md) | [PRQuant 使用指南](prquant/usage_prquant.md) |
 
 ## 3. 敏感层分析算法
 

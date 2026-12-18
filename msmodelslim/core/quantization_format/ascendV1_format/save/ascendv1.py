@@ -22,11 +22,14 @@ See the Mulan PSL v2 for more details.
 # pylint: disable=too-many-lines
 
 import os
+import tempfile
+from pathlib import Path
 from typing import Dict, Any, Optional, List, Literal, Annotated, Callable
 from unittest.mock import patch
 
 import torch
 import torch.distributed as dist
+import torch.nn.functional as F
 from pydantic import Field, BaseModel, AfterValidator
 from torch import nn
 
@@ -280,6 +283,7 @@ class AscendV1Saver(AutoSaverProcessor):
         'W4A4_MXFP4_DUALSCALE',
         'W4A4_MXFP4_SVD',
         'W4A4_HIFP4',
+        'W4A4_MXFP4_PRQUANT',
     ]
 
     def __init__(self, model: nn.Module, config: AscendV1Config, adapter: object, **kwargs: Dict[str, Any]):
@@ -356,6 +360,53 @@ class AscendV1Saver(AutoSaverProcessor):
 
         if isinstance(self.adapter, AscendV1SaveInterface):
             self.adapter.ascendv1_save_postprocess(self.model, self.config.save_directory)
+        self._apply_prquant_expanded_config()
+
+    def _apply_prquant_expanded_config(self) -> None:
+        """Update the intermediate widths in the exported model configuration."""
+        dimensions = getattr(self.model, "_prquant_expanded_dims", None)
+        if not dimensions:
+            return
+
+        save_directory = self.config.save_directory
+        config_path = os.path.join(save_directory, "config.json")
+        config = json_safe_load(config_path, check_user_stat=True)
+        if not isinstance(config, dict):
+            raise SchemaValidateError("PRQuant expanded export requires a JSON object in config.json.")
+
+        updates = {}
+        for key, (original_width, expanded_width) in dimensions.items():
+            if key not in ("intermediate_size", "moe_intermediate_size"):
+                raise SchemaValidateError(f"Unsupported PRQuant expanded configuration field: {key!r}.")
+            current_width = config.get(key)
+            if (
+                not isinstance(current_width, int)
+                or isinstance(current_width, bool)
+                or current_width not in (original_width, expanded_width)
+            ):
+                raise SchemaValidateError(
+                    f"PRQuant expanded export expected {key}={original_width} or {expanded_width} in config.json, "
+                    f"but found {current_width!r}."
+                )
+            if current_width != expanded_width:
+                updates[key] = expanded_width
+
+        if not updates:
+            return
+
+        config.update(updates)
+        with tempfile.NamedTemporaryFile(
+            dir=save_directory,
+            prefix=".prquant-config-",
+            suffix=".json",
+            delete=False,
+        ) as file:
+            temporary_path = Path(file.name)
+        try:
+            json_safe_dump(config, str(temporary_path), indent=2, check_user_stat=True)
+            os.replace(temporary_path, config_path)
+        finally:
+            temporary_path.unlink(missing_ok=True)
 
     def get_safetensors_writer(self, config: AscendV1Config) -> SafetensorsWriter:
         if config.part_file_size > 0:
@@ -726,6 +777,29 @@ class AscendV1Saver(AutoSaverProcessor):
         self.update_quant_type("FLOAT")
 
         return self.on_float_module(prefix, module)
+
+    def on_prquant_linear(self, prefix: str, module: qir.W4A4MXPRQuantLinear):
+        quant_type = "W4A4_MXFP4_PRQUANT"
+        self.update_quant_type(quant_type)
+        for branch, weight, scale in (
+            ("q1", module.q1_weight, module.q1_scale),
+            ("q2", module.q2_weight, module.q2_scale),
+        ):
+            if not weight.numel():
+                continue
+            weight = weight.detach().cpu().contiguous()
+            if weight.ndim != 2:
+                raise SchemaValidateError("PRQuant branch weight must be a 2D tensor")
+            padding = weight.shape[1] % 2
+            packed = pack_fp4_to_uint8(F.pad(weight, (0, padding)))
+            self.write_tensor(f"{prefix}.{branch}_weight", quant_type, packed)
+            self.write_tensor(f"{prefix}.{branch}_scale", quant_type, (scale.detach().cpu() + 127).to(torch.uint8))
+
+        if module.bias is not None:
+            self.write_tensor(prefix + ".bias", "FLOAT", module.bias.detach().cpu().to(torch.float32))
+
+        residual_width = torch.tensor(module.q2_weight.shape[-1], dtype=torch.int64)
+        self.write_tensor(prefix + ".residual_width", quant_type, residual_width)
 
     def on_float_module(self, prefix: str, module: nn.Module):
         for name, param in module.named_parameters(recurse=False, prefix=prefix):
@@ -1220,6 +1294,10 @@ class AscendV1Saver(AutoSaverProcessor):
             for key, trans in save_trans.items():
                 self.write_tensor(f"{prefix}.{key}", self.desc_quant, trans)
             self.write_tensor(f"{prefix}.clip_ratio", self.desc_quant, module.clip_factor)
+
+    def on_prquant_input_wrapper(self, prefix: str, module: qir.PRQuantInputWrapper):
+        self.write_tensor(prefix + ".input_permutation", "W4A4_MXFP4_PRQUANT", module.permutation.cpu())
+        self.on_non_fusion_smooth_quant_wrapper(prefix, module)
 
     def on_non_fusion_smooth_quant_wrapper(self, prefix: str, module: qir.NonFusionSmoothQuantWrapper):
         wrapped_module = module.wrapped_module

@@ -19,13 +19,15 @@ See the Mulan PSL v2 for more details.
 -------------------------------------------------------------------------
 """
 
-from typing import List, Any, Generator
+from dataclasses import replace
+from typing import Any, Generator, Iterator, List, Optional, Sequence
 
-from torch import nn
+from torch import Tensor, nn
 
-from msmodelslim.core.base.protocol import ProcessRequest
+from msmodelslim.core.base.protocol import BatchProcessRequest, ProcessRequest
 from msmodelslim.core.const import DeviceType
 from msmodelslim.core.graph import AdapterConfig, MappingConfig
+from msmodelslim.utils.exception import UnsupportedError
 from msmodelslim.utils.logging import logger_setter
 from ..common.layer_wise_forward import generated_decoder_layer_visit_func, transformers_generated_forward_func
 from ..default.model_adapter import DefaultModelAdapter
@@ -36,6 +38,7 @@ from ..interface_hub import (
     IterSmoothInterface,
     FlexSmoothQuantInterface,
     AdaptRotationInterface,
+    PRQuantInterface,
     QuaRotInterface,
 )
 
@@ -50,6 +53,7 @@ class Qwen3MoeModelAdapter(
     IterSmoothInterface,
     FlexSmoothQuantInterface,
     AdaptRotationInterface,
+    PRQuantInterface,
 ):
     def get_model_type(self) -> str:
         return self.model_type
@@ -124,6 +128,83 @@ class Qwen3MoeModelAdapter(
                 adapter_config.extend([AdapterConfig(subgraph_type="up-down", mapping=up_down_mapping_config)])
 
         return adapter_config
+
+    def get_prquant_subgraph_configs(self) -> list[AdapterConfig]:
+        """Reuse expert mappings and add dense MLPs."""
+        expert_configs_by_mlp: dict[str, list[AdapterConfig]] = {}
+        for config in self.get_adapter_config_for_subgraph():
+            if config.subgraph_type != "up-down" or not config.mapping.targets:
+                continue
+            down_name = config.mapping.targets[0]
+            mlp_path, separator, _ = down_name.rpartition(".experts.")
+            if separator:
+                expert_path = down_name.rsplit(".", 1)[0]
+                extra_config = {"gate_proj_name": f"{expert_path}.gate_proj", **(config.extra_config or {})}
+                expert_configs_by_mlp.setdefault(mlp_path, []).append(replace(config, extra_config=extra_config))
+
+        configs = []
+        for mlp_path, is_moe_layer in self._iter_prquant_mlp_paths():
+            if is_moe_layer:
+                configs.extend(expert_configs_by_mlp.get(mlp_path, ()))
+            else:
+                configs.append(
+                    AdapterConfig(
+                        subgraph_type="up-down",
+                        mapping=MappingConfig(source=f"{mlp_path}.up_proj", targets=[f"{mlp_path}.down_proj"]),
+                        extra_config={"gate_proj_name": f"{mlp_path}.gate_proj"},
+                    )
+                )
+        return configs
+
+    def get_prquant_expansion_groups(self) -> dict[str, tuple[Optional[int], set[str]]]:
+        """Declare the projections sharing each model intermediate width."""
+        dense_targets = set()
+        expert_targets = set()
+        for mlp_path, is_moe_layer in self._iter_prquant_mlp_paths():
+            if is_moe_layer:
+                expert_targets.update(f"{mlp_path}.experts.{i}.down_proj" for i in range(self.config.num_experts))
+            else:
+                dense_targets.add(f"{mlp_path}.down_proj")
+
+        groups = {}
+        if dense_targets:
+            groups["intermediate_size"] = (getattr(self.config, "intermediate_size", None), dense_targets)
+        if expert_targets:
+            groups["moe_intermediate_size"] = (getattr(self.config, "moe_intermediate_size", None), expert_targets)
+        return groups
+
+    def prepare_prquant_subgraphs(self, request: BatchProcessRequest, configs: Sequence[AdapterConfig]) -> None:
+        """Require separate expert projections in selected Qwen3-MoE blocks."""
+        block_names = {}
+        for config in configs:
+            down_name = config.mapping.targets[0]
+            block_path, separator, _ = f".{down_name}".rpartition(".experts.")
+            if separator:
+                block_names[block_path[1:]] = None
+
+        scope_prefix = f"{request.name}." if request.name else ""
+        for block_name in block_names:
+            relative_name = "" if block_name == request.name else block_name[len(scope_prefix) :]
+            block = request.module.get_submodule(relative_name)
+            experts = getattr(block, "experts", None)
+            gate_up_weight = getattr(experts, "gate_up_proj", None)
+            if isinstance(gate_up_weight, Tensor) and gate_up_weight.ndim == 3:
+                raise UnsupportedError(
+                    "PRQuant requires separate Qwen3-MoE expert projections as provided by Transformers 4.57.6. "
+                    f"Found packed 3D expert weights in {block_name!r}.",
+                    action="Run quantization in a Qwen3-MoE environment with transformers==4.57.6.",
+                )
+
+    def _iter_prquant_mlp_paths(self) -> Iterator[tuple[str, bool]]:
+        mlp_only_layers = getattr(self.config, "mlp_only_layers", None) or ()
+        decoder_sparse_step = getattr(self.config, "decoder_sparse_step", 1)
+        for layer_idx in range(self.config.num_hidden_layers):
+            is_moe_layer = (
+                self.config.num_experts > 0
+                and layer_idx not in mlp_only_layers
+                and (layer_idx + 1) % decoder_sparse_step == 0
+            )
+            yield f"model.layers.{layer_idx}.mlp", is_moe_layer
 
     def get_ln_fuse_map(self):
         return {}, qwen3_moe_get_ln_fuse_map(self.config)

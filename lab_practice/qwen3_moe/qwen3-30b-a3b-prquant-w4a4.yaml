@@ -1,0 +1,55 @@
+apiversion: modelslim_v1
+metadata:
+  config_id: qwen3-30b-a3b-prquant-w4a4
+  score: 0
+  verified_tags:
+    Qwen3-30B:
+      - [Ascend_950]
+  label:
+    w_bit: 4
+    a_bit: 4
+    is_sparse: False
+    kv_cache: False
+
+default_w8a8_mxfp: &default_w8a8_mxfp
+  act:
+    scope: "per_block"
+    dtype: "mxfp8"
+    symmetric: True
+    method: "minmax"
+    ext:
+      axes: -1
+  weight:
+    scope: "per_block"
+    dtype: "mxfp8"
+    symmetric: True
+    method: "minmax"
+    ext:
+      axes: -1
+
+spec:
+  process:
+    - type: flex_smooth_quant
+      enable_subgraph_type: [up-down]
+      include:
+        - "model.layers.*.mlp.experts.*.up_proj"
+
+    # Apply prquant to the down_proj of experts.
+    - type: "prquant"
+      export_mode: dual_branch  # Use "expanded" for offline weight expansion.
+      top_n: 128
+      include:
+        - "model.layers.*.mlp.experts.*.down_proj"
+      exclude: []
+
+    - type: "linear_quant"
+      qconfig: *default_w8a8_mxfp
+      include:
+        - "model.layers.*.self_attn.*_proj"
+      exclude: []
+
+  dataset: mix_calib.jsonl
+
+  save:
+    - type: "ascendv1_saver"
+      part_file_size: 4
