@@ -16,6 +16,8 @@
 
 [Qwen-Image-Edit](https://github.com/QwenLM/Qwen-Image) 是阿里巴巴通义千问团队基于 Qwen-Image 图像基础模型推出的开源图像编辑模型，兼顾语义级改动（如风格、构图、物体增删与替换）与外观级细节控制。支持中英文画面内文字的精准修改。
 
+[Qwen-Image-2.1](https://github.com/QwenLM/Qwen-Image-2.1) 是通义千问团队的图像生成模型，支持文生图与图生图。
+
 ## 使用前准备
 
 - 配套CANN版本请选择8.2.RC1及之后的版本
@@ -37,6 +39,8 @@
   - 参考 [Wan2.2 readme](https://modelers.cn/models/MindIE/Wan2.2/blob/main/README.md) 安装浮点模型的环境依赖，并确保浮点推理能正常运行
 - Qwen-Image-Edit-2509相关环境配置参考[MindIE/Qwen-Image-Edit-2509](https://modelers.cn/models/MindIE/Qwen-Image-Edit-2509)
   - 参考 [Qwen-Image-Edit-2509 readme](https://modelers.cn/models/MindIE/Qwen-Image-Edit-2509/blob/main/README.md) 安装浮点模型的环境依赖，并确保浮点推理能正常运行
+- Qwen-Image-2.1相关环境配置参考[MindIE-SD Qwen-Image-2.1](https://gitcode.com/Ascend/MindIE-SD/blob/dev/examples/qwen-image-2.1/infer.md)
+  - 参考 [Qwen-Image-2.1 推理说明](https://gitcode.com/Ascend/MindIE-SD/blob/dev/examples/qwen-image-2.1/infer.md) 安装浮点模型的环境依赖，并确保浮点推理能正常运行
 
 ## 支持的模型版本与量化策略
 
@@ -55,13 +59,14 @@ MiniMax-H3 W4A4分组件混合量化的配置、校准数据和命令见[MiniMax
 | **Wan2.2** | Wan2.2-T2V-A14B | [Wan2.2-T2V-A14B](https://huggingface.co/Wan-AI/Wan2.2-T2V-A14B) | | | | ✅ | | | ✅ | | | [FA3+W4A4动态量化](#wan22-fa3w4a4动态量化) |
 | **MiniMax-H3** | MiniMax-H3 | [MiniMax-H3](https://huggingface.co/MiniMaxAI/MiniMax-H3) | ✅ | | | ✅ | | | ✅ | | ✅ | [W4A4分组件量化](#minimax-h3-分组件量化) |
 | **Qwen-Image-Edit** | Qwen-Image-Edit-2509 | [Qwen-Image-Edit-2509](https://huggingface.co/Qwen/Qwen-Image-Edit-2509) | ✅ | | | ✅ | | |✅ | | | [W8A8F8动态量化](#qwen-image-edit-2509-w8a8f8动态量化) / [W4A4F4动态量化](#qwen-image-edit-2509-w4a4f4动态量化) |
+| **Qwen-Image-2.1** | Qwen-Image-2.1 | [Qwen-Image-2.1](https://github.com/QwenLM/Qwen-Image-2.1) | ✅ | | | | | | | | | [W8A8F8动态量化](#qwen-image-21-dit-w8a8f8)|
 
 **说明：**
 
 - ✅ 表示该量化策略已通过msModelSlim官方验证，功能完整、性能稳定，建议优先采用。
 - 空格表示该量化策略暂未通过msModelSlim官方验证，用户可根据实际需求进行配置尝试，但量化效果和功能稳定性无法得到官方保证。
 - 点击量化命令列中的链接可跳转到对应的具体量化命令。
-- 其中FLUX.1-dev、HunyuanVideo、Wan2.2、Qwen-Image-Edit-2509支持在Ascend 950PR&950DT 系列产品上运行的mxfp8量化，详情点击查看具体量化命令。
+- 其中FLUX.1-dev、HunyuanVideo、Wan2.2、Qwen-Image-Edit-2509、Qwen-Image-2.1支持在Ascend 950PR&950DT 系列产品上运行的mxfp8量化，详情点击查看具体量化命令。
 
 ## 使用示例
 
@@ -73,6 +78,7 @@ MiniMax-H3 W4A4分组件混合量化的配置、校准数据和命令见[MiniMax
 - Wan2.1推理工程仓[MindIE/Wan2.1](https://modelers.cn/models/MindIE/Wan2.1)
 - Wan2.2推理工程仓[MindIE/Wan2.2](https://modelers.cn/models/MindIE/Wan2.2)
 - Qwen-Image-Edit-2509推理工程仓[MindIE/Qwen-Image-Edit-2509](https://modelers.cn/models/MindIE/Qwen-Image-Edit-2509)
+- Qwen-Image-2.1推理说明：[MindIE-SD examples/qwen-image-2.1/infer.md](https://gitcode.com/Ascend/MindIE-SD/blob/dev/examples/qwen-image-2.1/infer.md)
 
 ### <span id="sd3-medium-w8a8静态量化">SD3-Medium W8A8静态量化</span>
 
@@ -137,3 +143,7 @@ MiniMax-H3 W4A4分组件混合量化的配置、校准数据和命令见[MiniMax
 ### <span id="qwen-image-edit-2509-w4a4f4动态量化">Qwen-Image-Edit-2509 W4A4F4 动态量化</span>
 
 请参考《[Qwen Image Edit 量化使用说明](./QwenImageEdit/README.md)》
+
+### <span id="qwen-image-21-dit-w8a8f8">Qwen-Image-2.1 W8A8F8 动态量化</span>
+
+请参考《[Qwen-Image-2.1 量化使用说明](./Qwen-Image-2.1/README.md)》
