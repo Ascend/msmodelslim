@@ -25,6 +25,7 @@ __all__ = [
     "ActPDMixMinmax",
     "WeightPerChannelMinmax",
     "WeightPerChannelSsz",
+    "WeightPerChannelSszPlus",
     "ActPerTensorHistogram",
     "MXWeightPerBlockMinmax",
     "MXActPerBlockMinmax",
@@ -49,6 +50,7 @@ from .impl.minmax import (
     MXWeightPerBlockMinmax,
 )
 from .impl.ssz import WeightPerChannelSsz
+from .impl.ssz_plus import WeightPerChannelSszPlus
 from .impl.gptq import WeightPerChannelGPTQ
 from .impl.hqq import WeightPerChannelHQQ
 from .impl.none import ActPerTensorNone

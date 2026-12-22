@@ -257,7 +257,7 @@ class WeightPerChannelSsz(AutoWeightQuantizer):
             )
 
             # 使用SSZ算法优化量化参数，减少量化误差
-            self.w_q_param = ssz_calculate_qparam(self.weight.T, self.w_q_param, config=self.config)
+            self.w_q_param = self.calculate_qparam(self.weight.T, self.w_q_param)
 
             # 使用优化后的参数进行量化，并存储结果
             self.w_q_storage = quantize(self.weight.T, self.w_q_param).T
@@ -269,6 +269,10 @@ class WeightPerChannelSsz(AutoWeightQuantizer):
 
         # 返回反量化后的权重（用于推理）
         return dequantize(self.w_q_storage.T, self.w_q_param).T.value
+
+    def calculate_qparam(self, weight: QStorage, q_param: QParam) -> QParam:
+        """Calculate quantization parameters with the legacy SSZ algorithm."""
+        return ssz_calculate_qparam(weight, q_param, config=self.config)
 
     @validate_call(config=dict(arbitrary_types_allowed=True))
     def init_weight(self, weight: QStorage, bias: Optional[torch.Tensor] = None) -> None:

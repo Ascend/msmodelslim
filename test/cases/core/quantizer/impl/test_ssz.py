@@ -189,6 +189,37 @@ class TestWeightPerChannelSsz:  # pylint: disable=attribute-defined-outside-init
             result.shape,
         )
 
+    def test_forward_call_calculate_qparam_once_with_transposed_weight_when_first_quantizing(self):
+        quantizer = WeightPerChannelSsz(self.config)
+        weight = QStorage(QDType.FLOAT, torch.randn(10, 20))
+        quantizer.init_weight(weight)
+
+        with mock.patch.object(quantizer, "calculate_qparam", wraps=quantizer.calculate_qparam) as calculate:
+            quantizer()
+
+        calculate.assert_called_once()
+        assert calculate.call_args.args[0].value.shape == (20, 10)
+        assert isinstance(calculate.call_args.args[1], QParam)
+
+    def test_calculate_qparam_return_ssz_result_when_given_weight_and_initial_qparam(self):
+        from msmodelslim.core.quantizer.impl import ssz as ssz_module
+
+        quantizer = WeightPerChannelSsz(self.config)
+        weight = QStorage(QDType.FLOAT, torch.randn(4, 3))
+        q_param = QParam(
+            scheme=self.config.to_scheme(),
+            ext={"scale": torch.ones(3), "offset": torch.zeros(3)},
+        )
+
+        with mock.patch.object(ssz_module, "ssz_calculate_qparam", return_value=q_param) as calculate:
+            result = quantizer.calculate_qparam(weight, q_param)
+
+        assert result is q_param
+        calculate.assert_called_once()
+        assert calculate.call_args.args[0] is weight
+        assert calculate.call_args.args[1] is q_param
+        assert calculate.call_args.kwargs["config"] is self.config
+
     def test_forward_with_invalid_one_dim_weight(self):
         """测试无效权重形状"""
         quantizer = WeightPerChannelSsz(self.config)
