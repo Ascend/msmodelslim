@@ -122,7 +122,7 @@ FlexAWQSSZ 的参数耦合非常强：**先锁定最终 qconfig → 再锁定子
 
 **目标**：整合上述步骤生成完整的 YAML 量化配置文件，并通过 CLI 启动量化流程。
 
-#### 完整示例：Flex AWQ SSZ + W4A8 动态量化（推荐起点）
+#### 完整示例：Flex AWQ SSZ 与 W4A8 动态量化（推荐起点）
 
 ##### 配置文件：`flex_awq_ssz_w4a8.yaml`
 

@@ -131,7 +131,7 @@ msModelSlim 实现入口：
 
 **目标**：整合上述步骤生成完整的 YAML 量化配置文件，并通过 CLI 启动量化流程。
 
-#### 完整示例：Iterative Smooth + W8A8 动态量化（推荐起点）
+#### 完整示例：Iterative Smooth 与 W8A8 动态量化（推荐起点）
 
 ##### 配置文件：`iter_smooth_w8a8.yaml`
 

@@ -15,7 +15,7 @@
 **前置条件**：
 
 - 已安装兼容版本的 msModelSlim，且目标模型在《[大模型支持矩阵](../../model/README.md)》中可量化
-- 量化方案落在当前 compressed-tensors 已支持的 QIR preset（目前为 W8A8 Static / W8A8 Dynamic，见《[compressed-tensors](term_compressed_tensors.md#mode-support)》）
+- 量化方案落在当前 compressed-tensors 已支持的 QIR Preset（目前为 W8A8 Static / W8A8 Dynamic，见《[compressed-tensors](term_compressed_tensors.md#mode-support)》）
 - 目标推理框架可识别 `quant_method: "compressed-tensors"`
 
 **后续操作**：用 vLLM 等加载 `${SAVE_PATH}`；需要 W4A8 等未实现 handler 的模式时，先确认格式词条限制或改用其他格式；精度不达标则进入调优流程。

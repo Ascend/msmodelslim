@@ -7,7 +7,7 @@
 
 ## 1. 概述
 
-W4A4 MX 动态量化是双 4bit 的 MX 超低位宽方案：权重与激活都按32元素块共享 E8M0 指数、元素为 [MXFP4](../../dtype_ops/term_mxfp4.md)。它在 4bit 位宽下用块级共享指数保留浮点动态范围，权重与激活访存都降至 [FP16/BF16](../../dtype_ops/term_fp16_bf16.md) 的 1/4，是压缩比最高的一类线性层方案；对离群值比 [INT4](../../dtype_ops/term_int4.md) 均匀分档更耐受，但激活 4bit 的固有精度风险依然存在。
+W4A4 MX 动态量化是双 4bit 的 MX 超低位宽方案：权重与激活都按32元素块共享 E8M0 指数、元素为 [MXFP4](../../dtype_ops/term_mxfp4.md)。W4A4 MX 动态量化在 4bit 位宽下用块级共享指数保留浮点动态范围，权重与激活访存都降至 [FP16/BF16](../../dtype_ops/term_fp16_bf16.md) 的 1/4，是压缩比最高的一类线性层方案；对离群值比 [INT4](../../dtype_ops/term_int4.md) 均匀分档更耐受，但激活 4bit 的固有精度风险依然存在。
 
 ---
 

@@ -8,7 +8,7 @@
 
 | 类型 | 名称 | 来源或保存位置 | 格式或约束 | 验收方式 |
 | --- | --- | --- | --- | --- |
-| 输入 | 浮点模型权重目录 | 模型下载或本地路径 | HuggingFace 格式，含 `config.json` 及 `*.safetensors` 分片 | 可被目标 Transformers 版本正常加载 |
+| 输入 | 浮点模型权重目录 | 模型下载或本地路径 | Hugging Face 格式，含 `config.json` 及 `*.safetensors` 分片 | 可被目标 Transformers 版本正常加载 |
 | 输入 | 校准数据集 | 任务 `dataset`、校准集或模型实践配方 | JSONL 或 JSON 格式文本 Prompt，推荐 50 条 | 能代表真实输入分布，能被当前量化流程正常读取并编码为前向张量 |
 | 输入 | 量化配置文件 | 本地 YAML 文件 | 符合 `modelslim_v1` 协议规范 | 通过模式校验（Schema Validation） |
 | 交付件 | 量化权重目录 | `--save_path` 指定路径 | 含 `quant_model_description.json` 及 `*.safetensors` 分片 | 导出完整且推理冒烟测试通过 |

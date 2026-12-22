@@ -76,7 +76,7 @@ $$
 ### 2.6 使用限制
 
 - 算法要求在 RoPE 前后能够建立 Q/K 对应通道的等价缩放关系；若模型结构在两者之间插入会破坏该关系的非线性变换，则不能直接套用互逆缩放。
-- 对使用 GQA/MQA 的结构，需要保证共享同一 Key Head 的 Query Head 与其尺度对应，否则会破坏原有注意力点积关系。
+- 对使用 GQA/MQA 的结构，需要保证共享同一 Key head 的 Query head 与其尺度对应，否则会破坏原有注意力点积关系。
 - 基于 RoPE 成对通道归约的假设，非 RoPE 结构需谨慎评估。
 - 基于仅量化 KV Cache 的 `key_states`/`value_states`、不量化 `query_states` 的假设。
 

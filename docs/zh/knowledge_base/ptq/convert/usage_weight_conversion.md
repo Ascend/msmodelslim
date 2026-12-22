@@ -198,7 +198,7 @@ msmodelslim quant \
 
 ### 步骤 4：选择并调整参数
 
-**操作**：先确认转换了哪些层、目标格式和保存格式是否匹配；需要加速时再调并行。
+**操作**：先确认转换了哪些层、目标格式和保存格式是否匹配；需要加速时再调并行度。
 
 `W8A8_MXFP8`、`W4A4_MXFP4` 和整型目标（`W4A4_INT4`、`W8A16_INT8`、`W8A16_INT8_ASYM`、`W8A8_INT8`、`W4A8_INT4`）配 `ascend_v1`，`FLOAT` 配 `huggingface`。
 
@@ -206,7 +206,7 @@ msmodelslim quant \
 | --- | --- | --- | --- |
 | `linears.match` | 待转换的线性层模块路径模式，支持 `*` 通配符。仅匹配到的 Linear 权重参与 IR 转换；**未匹配的权重（如 Norm、Embedding、Head 等）会原样拷贝**到输出目录。 | 列出目标模型中所有 Linear 投影层：`q_proj`/`k_proj`/`v_proj`/`o_proj`/`gate_proj`/`up_proj`/`down_proj`。 | 匹配范围过大会尝试转换非 Linear 层（可能失败），过小则某些 Linear 权重保持原格式。建议先查看 checkpoint 的 `model.safetensors.index.json` 确认 key 名，再按层名前缀与投影名写通配符。 |
 | `linears.target` | 转换目标 IR 类型，决定输出权重的数值格式。当前支持：`FLOAT`（BF16 浮点）、`W8A8_MXFP8`（昇腾 MXFP8）、`W4A4_MXFP4`（昇腾 MXFP4）、`W8A16_INT8`、`W8A16_INT8_ASYM`、`W8A8_INT8`、`W4A8_INT4`、`W4A4_INT4`。BF16 直接量化；FP8 block 到 W8A16 / W8A8、MXFP4 packed 到 `W4A8_INT4` 经 `FLOAT` 两跳。 | FP8 / MXFP4 反量化 → `FLOAT`；昇腾 MX → `W8A8_MXFP8` 或 `W4A4_MXFP4`；整型 → `W8A16_INT8`、`W8A16_INT8_ASYM`、`W8A8_INT8`、`W4A8_INT4`、`W4A4_INT4`。 | `target` 必须与 `save.type` 匹配：MX 与整型目标必须用 `ascend_v1` 落盘，`FLOAT` 用 `huggingface`。配置校验会检查此项。 |
-| `linears.route` | 源到目标的 IR 转换路径。`auto` 按最佳路由表选路，特别是，当源为 `FP8_BLOCK` 目标为 `W8A8_MXFP8` 会进行条件选路：E4M3 + E8M0 且 FP8 block 的列数是 32 的整数倍时，`FP8_BLOCK → W8A8_MXFP8` 走无损直转，否则走三段。也可写成 IR 列表，首元素为源 IR、末元素为 `target`。 | 默认 `auto`。需要固定路径时写列表，例如只反量化 `[FP8_BLOCK, FLOAT]` 或 `[MXFP4_PACKED, FLOAT]`。显式 `[FP8_BLOCK, FLOAT, W8A8_MXFP8]` 即使可以直转也保持三段。 | 显式直转边不满足 E8M0 / 整除条件时直接报错，不会静默退回三段。列表中相邻 IR 必须有已注册的转换边。见场景 C。 |
+| `linears.route` | 源到目标的 IR 转换路径。`auto` 按最佳路由表选路，特别是当源为 `FP8_BLOCK` 目标为 `W8A8_MXFP8` 时会进行条件选路：E4M3 + E8M0 且 FP8 block 的列数是 32 的整数倍时，`FP8_BLOCK → W8A8_MXFP8` 走无损直转，否则走三段。也可写成 IR 列表，首元素为源 IR、末元素为 `target`。 | 默认 `auto`。需要固定路径时写列表，例如只反量化 `[FP8_BLOCK, FLOAT]` 或 `[MXFP4_PACKED, FLOAT]`。显式 `[FP8_BLOCK, FLOAT, W8A8_MXFP8]` 即使可以直转也保持三段。 | 显式直转边不满足 E8M0 / 整除条件时直接报错，不会静默退回三段。列表中相邻 IR 必须有已注册的转换边。见场景 C。 |
 | `save.type` | 保存格式：`ascend_v1`（昇腾，对应 MXFP8 / MXFP4 / 整型 W8A16、W8A8、W4A4、W4A8）、`huggingface`/`hf`/`compressed_tensors`（HF 生态，对应 BF16 浮点）。 | `ascend_v1`（目标 IR 为 MX 或整型）；`huggingface`（目标 IR 为 `FLOAT`）。 | 格式与目标 IR 必须严格匹配，配错会导致权重无法被目标框架加载。 |
 | `save.part_file_size` | 权重分片文件大小，单位 GB；`0` 表示不分片。 | 默认 `4`（4GB 分片）。 | 小模型可设 `0` 不分片，大模型保持 `4` 便于管理超大 checkpoint。 |
 | `parallel.cpu_workers` | CPU 转换的并行 worker 数：`1` 单进程；`>1` 多进程并行（突破 GIL），默认 `8`。NPU 转换固定每卡一个子进程、组内串行（进程数 = 卡数），此字段不参与。 | 默认 `8` 适合多数场景；超大模型或 MoE 可适当增大。 | 仅 `--device cpu` 时生效。`cpu_workers` 越大，CPU 并行度越高，但受内存带宽和磁盘 I/O 限制；NPU 多卡并行由 `--device_id` 控制，无需设置。 |

@@ -43,8 +43,8 @@ flowchart LR
 
 1. 确认模型为 MoE 结构且路由专家数可被 `world_size` 整除。框架统一的分片工具 [`utils.py`](../../../../../msmodelslim/model/common/utils.py)行为如下：
 
-   - `world_size ≤ 1`（未初始化分布式 / 单进程）：返回全量范围 `[0, num_experts)`，EP 不生效；
-   - `world_size > 1`：按 `n_local = num_experts // world_size` 连续分片，rank `r` 的范围为 `[r * n_local, (r+1) * n_local)`；
+   - `world_size ≤ 1`（未初始化分布式 / 单进程）：返回全量范围 `[0, num_experts)`，EP 不生效。
+   - `world_size > 1`：按 `n_local = num_experts // world_size` 连续分片，rank `r` 的范围为 `[r * n_local, (r+1) * n_local)`。
    - `num_experts % world_size != 0`：抛出 `SchemaValidateError`（提示专家数必须可被 world size 整除）。
 
 **输出**：模型结构分析文档。
@@ -59,7 +59,7 @@ flowchart LR
 
 - **形态 A：monkey-patch 建模类**（案例：[Kimi-K3 `ep_patches.py`](../../../../../msmodelslim/model/kimi_k3/ep_patches.py)）：
 
-  1. 定位权重目录中的 MoE 块类（Kimi-K3 为 `KimiSparseMoeBlock`）；
+  1. 定位权重目录中的 MoE 块类（Kimi-K3 为 `KimiSparseMoeBlock`）。
   2. 补丁改造 `__init__` 方法，按 `resolve_expert_ep_range(config.num_experts)` 构建**全长度 `ModuleList`**，非本地专家使用 `None` 填充：
 
      ```python
@@ -69,7 +69,7 @@ flowchart LR
      ])
      ```
 
-  3. 补丁改造 `forward` 方法，按 `use_dp_ep = dist.is_initialized() and dist.get_world_size() > 1` 分支：多进程时先做 DP token 收集（seq_len `all_gather` + `DistHelper.gather_variable_shapes`），本 rank 只计算本地专家（`moe_infer_local_experts` 遍历 `[start, end)`），对局部输出 `all_reduce` 后再计算 latent 投影与共享专家，最后切回本 rank 序列段；单进程时走全量本地路径；
+  3. 补丁改造 `forward` 方法，按 `use_dp_ep = dist.is_initialized() and dist.get_world_size() > 1` 分支：多进程时先做 DP token 收集（seq_len `all_gather` + `DistHelper.gather_variable_shapes`），本 rank 只计算本地专家（`moe_infer_local_experts` 遍历 `[start, end)`），对局部输出 `all_reduce` 后再计算 latent 投影与共享专家，最后切回本 rank 序列段；单进程时走全量本地路径。
   4. 在适配器 `init_model` 中调用补丁函数。
 
 - **形态 B：仓库内原生建模**（案例：[DeepSeek-V4 `model.py`](../../../../../msmodelslim/model/deepseek_v4/model.py)）：
@@ -91,7 +91,7 @@ flowchart LR
         )
      ```
 
-  2. MoE 前向在多进程时做 DP token 收集 + 本地专家计算 + `all_reduce`（与形态 A 相同的通信模式）；
+  2. MoE 前向在多进程时做 DP token 收集 + 本地专家计算 + `all_reduce`（与形态 A 相同的通信模式）。
   3. 适配器提供本地专家范围查询函数 `_get_local_expert_range()`。
 
 **输出**：EP 化加载的模型。
@@ -124,7 +124,7 @@ for expert in range(expert_start, expert_end):
 
 参考实现：
 
-- [DeepSeek-V4](../../../../../msmodelslim/model/deepseek_v4/model_adapter.py)：`get_adapter_config_for_subgraph` / `get_ln_fuse_map` / `get_rotate_map` 全部经 `_get_local_expert_range()` 生成（如 `ffn_norm` 的 targets 仅含本地专家的 `w1`/`w3`，`rot` 的 left/right 仅含本地专家的 `w1`/`w2`/`w3`）；
+- [DeepSeek-V4](../../../../../msmodelslim/model/deepseek_v4/model_adapter.py)：`get_adapter_config_for_subgraph` / `get_ln_fuse_map` / `get_rotate_map` 全部经 `_get_local_expert_range()` 生成（如 `ffn_norm` 的 targets 仅含本地专家的 `w1`/`w3`，`rot` 的 left/right 仅含本地专家的 `w1`/`w2`/`w3`）。
 - [Kimi-K3](../../../../../msmodelslim/model/kimi_k3/quarot.py)：`rot_latent` 旋转对仅映射 `_get_expert_range(text_cfg)` 范围内的专家（非本地专家槽位为 `None`，映射到不存在的模块会直接失败）。
 
 **输出**：仅含本地专家的量化映射。

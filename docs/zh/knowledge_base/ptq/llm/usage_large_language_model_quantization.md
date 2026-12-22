@@ -72,7 +72,7 @@ flowchart LR
      dataset: mix_calib.jsonl   # 相对文件名或绝对路径
    ```
 
-   底层由 `FileDatasetLoader` 处理：若为相对文件名（如 `mix_calib.jsonl`），自动寻址工程内置的 `lab_calib/` 目录；若为相对路径或绝对路径，则直接载入指定文件。文件格式支持 `.jsonl` 或 `.json`，每条样本为包含文本提示词的字符串对象。
+   底层由 `FileDatasetLoader` 处理：若为相对文件名（如 `mix_calib.jsonl`），自动定位工程内置的 `lab_calib/` 目录；若为相对路径或绝对路径，则直接载入指定文件。文件格式支持 `.jsonl` 或 `.json`，每条样本为包含文本提示词的字符串对象。
 
 2. **校准集选择指南与推荐配置**：
    - **通用模型量化（推荐）**：默认采用内置的 `mix_calib.jsonl`。该数据集涵盖通用问答、代码、多语言问答及多步数学推理，分布均衡鲁棒。

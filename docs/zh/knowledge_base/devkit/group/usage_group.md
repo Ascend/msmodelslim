@@ -115,7 +115,7 @@ spec:
 | 配置项 | 含义 | 推荐配置 | 选择与调整建议 |
 | --- | --- | --- | --- |
 | `type` | 处理器标识，固定 `group`。 | 固定。 | 不调。 |
-| `configs` | 子处理器列表，按顺序执行。 | 先放需要共享校准前向的处理器。 | 列表顺序即执行顺序；不要把互不相关、无需共享推理的步骤硬塞进同一 Group。 |
+| `configs` | 子处理器列表，按顺序执行。 | 先放需要共享校准前向的处理器。 | 列表顺序即执行顺序；不要把互不相关、无需共享推理的步骤强行放入同一 Group。 |
 | 子项 `include` / `exclude` | 决定哪些模块进入该子处理器。 | 按层族模式起步（如 `*self_attn*`、`*mlp*`）。 | 同一层被多个子项匹配时会先后处理；通常不建议对同一层重复量化，建议用 `exclude` 精确避让。 |
 
 **输出**：作用范围无重叠冲突（或重叠是刻意的多阶段处理）的 Group 配置。
@@ -127,7 +127,7 @@ spec:
 **操作**：
 
 1. 按步骤 2 的示例补齐 `apiversion`、`spec.runner`（如需）、`dataset`、`save`。
-2. 执行一键量化，命令行如下所示，其中，`${MODEL_PATH}` 为浮点权重目录，`${SAVE_PATH}` 为量化权重输出目录，`${MODEL_TYPE}` 为模型适配器名称（大小写敏感，与支持矩阵一致），`${CONFIG}` 为含 `type: group` 的 YAML 路径，例如 `./group_mixed_w8a8.yaml`。`--device` 取 `npu` 或 `cpu`；多卡时把 `--device_id 0` 写成 `--device_id 0 1 2 3`
+2. 执行一键量化，命令行如下所示，其中，`${MODEL_PATH}` 为浮点权重目录，`${SAVE_PATH}` 为量化权重输出目录，`${MODEL_TYPE}` 为模型适配器名称（大小写敏感，与支持矩阵一致），`${CONFIG}` 为含 `type: group` 的 YAML 路径，例如 `./group_mixed_w8a8.yaml`。`--device` 取 `npu` 或 `cpu`；多卡时把 `--device_id 0` 写成 `--device_id 0 1 2 3`。
 
 ```bash
 msmodelslim quant \

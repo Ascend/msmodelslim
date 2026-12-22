@@ -18,7 +18,7 @@ W4A4 动态量化是对线性层的权重与激活都做 [INT4](../../dtype_ops/
 | 维度 | 取值 | 说明 |
 |------|------|------|
 | 量化对象 | 权重 W、激活 A | 线性层矩阵乘两侧的张量 |
-| 位宽 | W 4bit，A 4bit | 同为 4bit，权重访存降至 [FP16/BF16](../../dtype_ops/term_fp16_bf16.md) 的 1/4、INT8 的 1/2 |
+| 位宽 | W 4bit、A 4bit | 同为 4bit，权重访存降至 [FP16/BF16](../../dtype_ops/term_fp16_bf16.md) 的 1/4、INT8 的 1/2 |
 | 数据类型 | INT4 | 整数格式（内部以 INT8 承载存储） |
 | 参数获取方式 | 激活动态 / 权重静态 | 激活逐 token 在线求 min/max 并计算 scale；权重 scale/offset 在量化阶段固化 |
 | 量化粒度 | 权重 per-channel/per-group；激活 per-token | 权重逐输出通道或按固定分组（如128元素）共享 scale/offset；激活逐 token 共享 scale |
@@ -41,7 +41,7 @@ $$q = \mathrm{round}(x / s) + z, \qquad \hat{x} = (q - z) \cdot s, \qquad s = \f
   - W8A8：优势是 8bit 分辨率高、精度更稳，是通用部署基线；劣势是权重访存仅减半。
 
 - **与 [W8A8 动态量化](term_w8a8_dynamic.md)（同为动态家族，位宽不同）**
-  - 本模式：优势是压缩更狠、计算位宽更低；劣势是激活 4bit 对分布极其敏感，精度风险显著高于 8bit。
+  - 本模式：优势是压缩更彻底、计算位宽更低；劣势是激活 4bit 对分布极其敏感，精度风险显著高于 8bit。
   - W8A8 动态：优势是 8bit 精度更稳、在线归约与整体开销较低；劣势是压缩幅度小。
 
 - **与 [W4A4 MX 动态量化](term_w4a4_mx_dynamic.md)（同为 W4A4，数据类型不同）**

@@ -205,13 +205,13 @@ flowchart TD
 
 > **提示**：prompt 停在目标边界后配合 `max_tokens=1`，dump 数据量仅为1个 step，相比完整生成（数百 step）可缩减 **99% 以上**，对反复迭代对比尤为重要。
 
-### 步骤5：激活值逐层对比（dump + compare）
+### 步骤5：激活值逐层对比（dump 与 compare）
 
 **目标**：通过激活值 dump 与逐层比对，定位偏差产生的层。
 
 **操作**：
 
-1. **安装并检查 msprobe**：安装 msprobe（昇腾算子/张量 dump 与比对分析工具，详见《[msprobe安装文档](https://gitcode.com/Ascend/msprobe/blob/master/docs/zh/install_guide/msprobe_install_guide.md)》），安装完成后执行 `msprobe --help` 确认命令可用。
+1. **安装并检查 msProbe**：安装 msprobe（昇腾算子/张量 dump 与比对分析工具，详见《[msprobe安装文档](https://gitcode.com/Ascend/msprobe/blob/master/docs/zh/install_guide/msprobe_install_guide.md)》），安装完成后执行 `msprobe --help` 确认命令可用。
 2. **创建 msprobe dump 配置文件**：
 
    ```json

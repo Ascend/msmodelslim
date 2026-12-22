@@ -46,7 +46,7 @@ flowchart LR
 
 1. **`PipelineInterface`**（`ModelSlimPipelineInterfaceV1`）：基础流水线接口，负责模型加载（`init_model`）、数据预处理（`handle_dataset`）、逐层遍历（`generate_model_visit`）、逐层前向（`generate_model_forward`）等。量化调度器（Runner）与处理器（Processor）只通过这些标准方法驱动模型，与模型内部结构无关。
 
-对于基于 HuggingFace Transformers 实现的标准开源 LLM，建议通过组合继承构建适配器：
+对于基于 Hugging Face Transformers 实现的标准开源 LLM，建议通过组合继承构建适配器：
 
 ```python
 from msmodelslim.model.interface_hub import (

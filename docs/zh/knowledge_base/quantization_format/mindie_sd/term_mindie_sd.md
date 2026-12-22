@@ -41,7 +41,7 @@ MindIE SD 本质上是一套**面向多模态生成、供 MindIE SD 推理引擎
 
 执行一键量化并指定 MindIE SD 落盘格式（保存器 `type` 为 `mindie_format_saver`）后，交付件位于 `save_path`（分布式场景下可能落在 `rank_*` 子目录）。通用单模型目录示例如下：
 
-```bash
+```text
 ├── quant_model_description*.json              # 量化权重描述（可不带或带量化类型后缀）
 ├── quant_model_weight*.safetensors            # 量化权重（单数 weight；可分片 / 可带量化类型后缀）
 ├── quant_model_weight*.safetensors.index.json # 分片时生成的索引（可选）
@@ -51,7 +51,7 @@ MindIE SD 本质上是一套**面向多模态生成、供 MindIE SD 推理引擎
 
 对 Wan2.2 等双噪声专家结构，描述文件与量化权重通常分别落在 `low_noise_model/` 与 `high_noise_model/` 子目录下，例如：
 
-```bash
+```text
 ├── low_noise_model/
 │   ├── quant_model_description*.json
 │   └── quant_model_weight*.safetensors

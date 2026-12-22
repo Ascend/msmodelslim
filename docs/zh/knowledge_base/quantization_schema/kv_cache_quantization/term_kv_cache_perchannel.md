@@ -7,7 +7,7 @@
 
 ## 1. 概述
 
-KVCache-PerChannel 量化是对注意力机制缓存的 K/V 张量做 [INT8](../../dtype_ops/term_int8.md) per-channel 量化。KVCache 是历史 token 的 Key/Value 投影跨时间步缓存下来的**特殊激活**，显存随序列长度线性增长，是长上下文推理的主要显存瓶颈；量化 K/V 使缓存显存减半。它是[KVCache 量化](README.md)类别当前唯一的模式，模式名中PerChannel表示按隐藏维度（通道）共享量化参数。
+KVCache-PerChannel 量化是对注意力机制缓存的 K/V 张量做 [INT8](../../dtype_ops/term_int8.md) per-channel 量化。KVCache 是历史 token 的 Key/Value 投影跨时间步缓存下来的**特殊激活**，显存随序列长度线性增长，是长上下文推理的主要显存瓶颈；量化 K/V 使缓存显存减半。该模式是[KVCache 量化](README.md)类别当前唯一的模式，模式名中PerChannel表示按隐藏维度（通道）共享量化参数。
 
 ---
 
@@ -20,8 +20,8 @@ KVCache-PerChannel 量化是对注意力机制缓存的 K/V 张量做 [INT8](../
 | 量化对象 | 缓存的 K/V 张量 | 注意力机制的 Key/Value 缓存，不参与权重矩阵乘法、只参与注意力计算；不改变权重与激活的量化方案，可与线性层量化叠加 |
 | 位宽 | 8bit | 缓存从 FP16 降为 INT8，显存与 KV 读写带宽均减半 |
 | 数据类型 | INT8 | 整数格式，缓存 1字节每元素 |
-| 参数获取方式 | 静态 | scale/offset 在量化阶段确定并作为参数固化（`requires_grad=False`），推理时直接使用；名字中的 "Dynamic" 指推理时对动态增长的缓存实时量化，而非在线计算 scale |
-| 量化粒度 | per-channel | 按隐藏维度（head_dim）共享 scale/offset，参数数量与隐藏维度同量级、开销可忽略；适配不同隐藏维的数值差异 |
+| 参数获取方式 | 静态 | scale/offset 在量化阶段确定并作为参数固化（`requires_grad=False`），推理时直接使用；名字中的 “Dynamic” 指推理时对动态增长的缓存实时量化，而非在线计算 scale |
+| 量化粒度 | per-channel | 按隐藏维度（head_dim）共享 scale/offset，参数数量与隐藏维度同量级、开销可忽略；适配不同隐藏维度的数值差异 |
 | 对称性 | 对称或非对称 | 依据数值分布是否对称选择，对称仅 scale、非对称加 offset |
 
 ### 2.2 量化公式
@@ -37,7 +37,7 @@ $$q = \mathrm{round}(x / s) + z, \qquad \hat{x} = (q - z) \cdot s, \qquad s = \f
 ### 2.3 与其他模式的关系
 
 - **与 [FA 量化](../fa_quantization/README.md)（进阶关系）**
-  - 本模式只量化 K/V，解决"存储"问题——缓存显存减半、支持更长上下文。
+  - 本模式只量化 K/V，解决“存储”问题——缓存显存减半、支持更长上下文。
   - FA 量化在其基础上进一步量化 Q，额外使能低精度注意力矩阵运算。本模式是 FA 量化的必要基础：若 K 不量化，仅量化 Q 无法走整数/低精度注意力得分计算。
 
 - **与 [W8A8 静态量化](../linear_layer_quantization/term_w8a8_static.md)（正交关系，可叠加）**

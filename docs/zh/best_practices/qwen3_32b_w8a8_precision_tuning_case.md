@@ -1,4 +1,4 @@
-# Qwen3-32B W8A8精度调优案例
+# Qwen3-32B W8A8 精度调优案例
 
 ## 1. 案例背景
 
@@ -155,7 +155,7 @@ msmodelslim quant \
 
 1. **加入 badcase 样本**：校准集优化策略详见[量化精度调优指南 - 校准集调整](../user_guide/process_quantization_precision_tuning.md#步骤4校准集调整)，本案例执行“加入 badcase”策略。使用默认校准集 `mix_calib.jsonl`（48 条），加入 5 条 badcase 后为 53 条。
 
-2. **获取 badcase 样本**：从 AISBench 测评结果文件中筛选"模型输出（`prediction` 字段）与参考答案（`gold` 字段）不一致"的样本，提取少量 badcase。例如，一个 badcase 样本为：
+2. **获取 badcase 样本**：从 AISBench 测评结果文件中筛选“模型输出（`prediction` 字段）与参考答案（`gold` 字段）不一致”的样本，提取少量 badcase。例如，一个 badcase 样本为：
 
    ```text
    What is the correct answer to this question: Two quantum states with energies E1 and E2 have a lifetime of 10^-9 sec and 10^-8 sec, respectively. We want to clearly distinguish these two energy levels. Which one of the following options could be their energy difference so that they can be clearly resolved?

@@ -35,7 +35,7 @@ DAOS 将多模态生成低比特量化中的两类困难分开处理。第一阶
 
 得益于方案的重建思想，DAOS 可在低比特下保持较高精度，从而能够进一步迭代叠加 `fa3_quant`，对 Attention 路径做 FA 量化以加速推理。
 
-校准依赖 `multimodal_sd_config.dump_config` 浮点 dump（通常需 `enable_dump: true`），与 LLM 文本 jsonl 校准路径不同。
+此外，校准依赖 `multimodal_sd_config.dump_config` 浮点 dump（通常需 `enable_dump: true`），与 LLM 文本 jsonl 校准路径不同。
 
 ### 2.3 数学描述（概念）
 

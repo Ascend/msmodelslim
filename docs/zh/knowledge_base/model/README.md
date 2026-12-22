@@ -1118,7 +1118,7 @@ msmodelslim quant --model_path ${MODEL_PATH} --save_path ${SAVE_PATH} --device n
 
 - <sup>1</sup> 仅MindIE支持w8a16量化模式。
 - <sup>2</sup> c8 包括 KV Cache 量化和 FA3 量化，适用于 w8a8c8、w4a8c8 和 w4a4c8。推理框架默认为 MindIE，表中单独标注的方案以对应模型行或表注为准。
-- <sup>3</sup> 压缩后配合Atlas 推理系列产品解压缩特性更佳；仅MindIE支持稀疏量化模式，包括w8a8s和w16a16s。
+- <sup>3</sup> 压缩后配合Atlas推理系列产品解压缩特性更佳；仅MindIE支持稀疏量化模式，包括w8a8s和w16a16s。
 - <sup>4</sup> 仅MindIE支持采用了PDMIX量化方案的最佳实践。
 - <sup>5</sup> DeepSeek-V4-Flash-0731、DeepSeek-V4-Pro-0813 的 w4a4c8 列为 W4A4C8 混合精度方案：路由专家 MXFP4、Attention/共享专家 MXFP8、KV 复用官方 FP8；量化时使用 `--quant_type w4a4c8`。已验证场景为 vLLM-Ascend + Ascend_950 与 vLLM-Ascend + Atlas_350，详见[DeepSeek量化说明](../../../../example/DeepSeek/README.md)。
 - <sup>6</sup> Qwen3.6-27B 在伪量化场景（如 `msmodelslim eval`）下建议使用 transformers==5.14.1 或更高版本，较低版本可能偶现输出乱码。
@@ -1693,7 +1693,7 @@ msmodelslim quant --model_path ${MODEL_PATH} --save_path ${SAVE_PATH} --device n
 
 **注释说明：**
 
-- <sup>1</sup> 压缩后配合Atlas 推理系列产品解压缩特性更佳；仅MindIE支持稀疏量化模式。
+- <sup>1</sup> 压缩后配合Atlas推理系列产品解压缩特性更佳；仅MindIE支持稀疏量化模式。
 - <sup>2</sup> 其中FLUX.1-dev、HunyuanVideo、Wan2.2、Qwen-Image-Edit-2509、Qwen-Image-2.1支持[MXFP量化](https://www.opencompute.org/documents/ocp-microscaling-formats-mx-v1-0-spec-final-pdf)。
 - <sup>3</sup> Kimi-K3、Kimi-K3.1-Pro的w4a8含INT与MXFP两套实践（共用`quant_type=w4a8`）；MXFP需额外指定`--tags vLLM-Ascend Ascend_950`，详见[Kimi-K3量化案例](../../../../example/multimodal_vlm/Kimi-K3/README.md)与[Kimi-K3.1-Pro量化案例](../../../../example/multimodal_vlm/Kimi-K3.1/README.md)。
 - <sup>4</sup> Qwen3.6-35B-A3B 的 w8a8c8 为混合精度方案：线性层 MXFP8（W8A8）、路由专家 MXFP4（W4A4）、Attention 采用 FA3 量化（Q/K MXFP8 per-block 动态 + V MXFP8 per-channel 静态），并含 KV Cache 量化；当前仅适配 vLLM-Ascend + Ascend_950，量化时需指定 `--tags vLLM-Ascend Ascend_950`，详见[Qwen3.5 量化说明](../../../../example/Qwen3_5/README.md)。

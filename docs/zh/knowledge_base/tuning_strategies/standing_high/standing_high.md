@@ -114,7 +114,7 @@ strategy:
 
 ### YAML 配置字段详解
 
-#### type - 策略类型
+#### type：策略类型
 
 **作用**: 指定调优算法的类型，对于 Standing High 算法，该字段应设置为 `standing_high`。
 
@@ -122,7 +122,7 @@ strategy:
 
 **值**：`standing_high`
 
-#### anti_outlier_strategies - 离群值抑制策略列表
+#### anti_outlier_strategies：离群值抑制策略列表
 
 离群值抑制策略列表，每个元素是一个处理器配置列表。算法会遍历这些策略组合，寻找满足精度要求的配置。
 
@@ -148,7 +148,7 @@ anti_outlier_strategies:
     - type: "quarot"
 ```
 
-#### template - 量化基础配置
+#### template：量化基础配置
 
 量化基础配置模板，定义了量化处理的基础配置，包括量化调度器、处理器、保存器和数据集配置。该配置是开启调优的起点，基础配置的选择一定程度上会影响调优的迭代次数。
 
@@ -192,7 +192,7 @@ template:
   dataset: mix_calib.jsonl
 ```
 
-#### metadata - 策略元数据
+#### metadata：策略元数据
 
 **作用**: 定义策略的元数据信息，用于标识和分类量化配置（如量化位宽标签），便于在“最佳实践库”中被检索与复用。
 

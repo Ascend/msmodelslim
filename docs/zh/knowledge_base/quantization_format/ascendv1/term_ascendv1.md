@@ -9,7 +9,7 @@
 
 ## 1. 概述
 
-AscendV1 是 msModelSlim 面向昇腾 NPU 推理的[量化格式 量化术语百科词条](../README.md)。推理框架（vLLM Ascend、SGLang、MindIE）通过 `quant_model_description.json` 识别各张量的量化类型，并从 `quant_model_weights*.safetensors` 加载对应参数。它解决昇腾侧量化权重的统一落盘与加载问题。核心特征是覆盖多种量化模式枚举，并与 vLLM Ascend、SGLang、MindIE 加载路径对齐。
+AscendV1 是 msModelSlim 面向昇腾 NPU 推理的[量化格式 量化术语百科词条](../README.md)。推理框架（vLLM Ascend、SGLang、MindIE）通过 `quant_model_description.json` 识别各张量的量化类型，并从 `quant_model_weights*.safetensors` 加载对应参数。AscendV1 解决昇腾侧量化权重的统一落盘与加载问题。核心特征是覆盖多种量化模式枚举，并与 vLLM Ascend、SGLang、MindIE 加载路径对齐。
 
 配置、执行与部署步骤见《[AscendV1 使用指南](ascendv1_usage.md)》。各量化模式的原理与公式见《[量化模式](../../quantization_schema/README.md)》及下文支持表中的词条链接。
 
@@ -182,11 +182,11 @@ optional/
 | 格式枚举值 | vLLM Ascend | SGLang | MindIE | 说明 |
 | --- | --- | --- | --- | --- |
 | `FLOAT` | √ | √ | √ | 未量化张量，随模型一并加载 |
-| `W8A8` | √ | √ | √ | Atlas A2 系列产品 / Atlas A3 系列产品 / Ascend 950PR&950DT 系列产品通用入口之一 |
-| `W8A8_DYNAMIC` | √ | √ | √ | Atlas A2 系列产品 / Atlas A3 系列产品 / Ascend 950PR&950DT 系列产品通用入口之一 |
+| `W8A8` | √ | √ | √ | Atlas A2系列产品 / Atlas A3系列产品 / Ascend 950PR&950DT系列产品通用入口之一 |
+| `W8A8_DYNAMIC` | √ | √ | √ | Atlas A2系列产品 / Atlas A3系列产品 / Ascend 950PR&950DT系列产品通用入口之一 |
 | `W4A8_DYNAMIC` | √ | √ | √ | 显存更紧时常用 |
 | `W4A4_DYNAMIC` | √ | √ | √ | 更低比特 INT 路径 |
-| `W8A8_MXFP8` | √ | √ | √ | **推荐Ascend 950PR&950DT系列产品**；Atlas A2 系列产品 / Atlas A3 系列产品通常不可用 |
+| `W8A8_MXFP8` | √ | √ | √ | **推荐Ascend 950PR&950DT系列产品**；Atlas A2系列产品 / Atlas A3系列产品通常不可用 |
 | `W4A8_MXFP` | √ | √ | √ | **推荐Ascend 950PR&950DT系列产品** |
 | `W4A4_MXFP4` | √ | √ | √ | **推荐Ascend 950PR&950DT系列产品** |
 | `W4A4_MXFP4_DUALSCALE` | √ | √ | √ | **推荐Ascend 950PR&950DT系列产品** |
@@ -507,7 +507,7 @@ W8A8 静态激活相关字段与 W8A8_DYNAMIC 权重量化字段的并集：
 | `{prefix}.quant_type` | string | 该注意力层 FA 量化类型串，取值见下方规则，例如 `INT8`、`FP8_DYNAMIC`、`Q_INT8_DYNAMIC_KV_INT8`、`QK_MXFP8_DYNAMIC_V_MXFP8_PER_CHANNEL` |
 | `fa_quant_type` | string | 全局 FA 量化类型。FP8 per-tensor 的保存入口使用 `FAQuant`，HiF8 per-tensor 的保存入口使用 `FAKQuant` |
 
-同一注意力层只能启用 `fa3_quant` 或 `dynamic_cache` 中的一种，两者共用该层的 `{prefix}.quant_type`。单独启用 INT8 per-channel KV cache 时，全局 `kv_cache_type` 为 `C8`，层描述按量化分支写为 `K_INT8_PER_CHANNEL`、`V_INT8_PER_CHANNEL` 或 `KV_INT8_PER_CHANNEL`。
+同一注意力层只能启用 `fa3_quant` 或 `dynamic_cache` 中的一种，两者共用该层的 `{prefix}.quant_type`。单独启用 INT8 per-channel KV Cache 时，全局 `kv_cache_type` 为 `C8`，层描述按量化分支写为 `K_INT8_PER_CHANNEL`、`V_INT8_PER_CHANNEL` 或 `KV_INT8_PER_CHANNEL`。
 
 **`{prefix}.quant_type` 取值规则**：
 

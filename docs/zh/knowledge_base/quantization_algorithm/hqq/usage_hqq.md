@@ -72,7 +72,7 @@ spec:
 | 配置项 | 含义（原理） | 推荐配置 | 选择与调整建议 |
 | --- | --- | --- | --- |
 | `qconfig.weight.scope` | HQQ 权重量化器只注册 `per_channel`，每个输出通道独立优化 offset。 | 固定 `per_channel`。 | 需要 per_group / per_tensor 等粒度时选择其他权重量化算法。 |
-| `qconfig.weight.dtype` | 当前 HQQ 只注册 INT8 per-channel 非对称。HQQ 通过迭代 offset 提升 MinMax 精度，适合 W8 权重。 | W8 目标用 `int8`。 | 需要 int4 等低比特时选择 SSZ / GPTQ 等算法；切换位宽必须重新量化，不要复用旧 scale。 |
+| `qconfig.weight.dtype` | 当前 HQQ 只注册 INT8 per_channel 非对称。HQQ 通过迭代 offset 提升 MinMax 精度，适合 W8 权重。 | W8 目标用 `int8`。 | 需要 int4 等低比特时选择 SSZ / GPTQ 等算法；切换位宽必须重新量化，不要复用旧 scale。 |
 | `qconfig.weight.symmetric` | HQQ 仅支持非对称量化，对称配置会在校验阶段直接报错。 | 固定 `false`。 | 不要改为 `true`；当前注册路径不提供对称组合。 |
 | `qconfig.weight.method` | 固定 `hqq`。算法从 MinMax 初始参数出发，固定 scale 迭代优化 offset。 | 固定。 | 切换 method 即换权重量化算法。 |
 

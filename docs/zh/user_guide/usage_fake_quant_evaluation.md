@@ -22,7 +22,7 @@
 **前置条件**：
 
 - 已使用一键量化生成量化导出件。
-- 已按模型发布页与对应接入指南准备运行依赖：不同模型常要求特定 `transformers` 等版本（与一键量化功能要求一致）。其中，Qwen3.6-27B在伪量化场景下建议使用 `transformers==5.14.1` 或更高版本，较低版本可能偶现输出乱码。
+- 已按模型发布页与对应接入指南准备运行依赖：不同模型常要求特定 `transformers` 等版本（与一键量化功能要求一致）。其中，Qwen3.6-27B在伪量化场景下建议使用 `transformers==5.14.1` 或更高版本，较低版本偶现输出乱码。
 - 已确定要验证的输入样本（如数据集测试中的bad case）。
 
 **后续操作**：
@@ -60,7 +60,7 @@ flowchart LR
 
 1. 确认模型类型：模型已接入msModelSlim，`model_type` 已注册。
 2. 确认量化格式：当前仅支持 **AscendV1** 量化格式（由 `ascendv1_saver` 导出）。
-3. 确认量化类型已支持：伪量化推理目前支持以下量化类型。
+3. 确认量化类型已支持：伪量化推理目前支持以下量化类型：
 
 | 量化类型 | 支持状态 | 说明 |
 |----------|----------|---------|
@@ -203,7 +203,7 @@ msmodelslim eval \
    - **数量与顺序**：结果条数与 `${PROMPT_FILE}` 中的样本条数一致，`sample` 序号连续递增且内容与输入样本一一对应。
    - **语义**：生成文本应通顺且与输入语义相符。示例中问题为 `Where is the capital of China?`，输出 `' Beijing is the capital of'` 已答出 `Beijing`，句中被截断属预期行为，由 `--max_new_tokens` 控制；需要更完整的回答时调大该参数后重跑。
 
-**输出**：逐样本的 `token_ids` 与 `generated_text`。此外，伪量化还支持输出格式化的 `logits` 日志，用于排障或逐步观察每一步的推理结果，可通过 `--log_level debug` 或 `export MSMODELSLIM_LOG_LEVEL=debug` 启用。生成过程中每个生成步输出一条格式化 JSON 日志（示例中 `top_logprobs` 仅展示前 2 项，实际固定为 top-5），`step[t]`（从 0 起）表示预测第 t+1 个新 token 时的 logit 及其相关内容：
+**输出**：逐样本的 `token_ids` 与 `generated_text`。此外，伪量化还支持输出格式化的 `logits` 日志，用于排障或观察每一步的推理结果，可通过 `--log_level debug` 或 `export MSMODELSLIM_LOG_LEVEL=debug` 启用。生成过程中每个生成步输出一条格式化 JSON 日志（示例中 `top_logprobs` 仅展示前 2 项，实际固定为 top-5），`step[t]`（从 0 起）表示预测第 t+1 个新 token 时的 logit 及其相关内容：
 
    ```text
    Fake-quant logits sample[1] step[0]:

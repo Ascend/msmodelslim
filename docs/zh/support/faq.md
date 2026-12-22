@@ -16,7 +16,7 @@ keywords: "FAQ, 常见问题, 故障排查, 索引, Killed, pydantic, Deprecatio
 | 2. 运行与资源 | 进程 Killed、显存/内存不足（OOM）、CPU 线程超订导致卡住或段错误、OpenBLAS 线程告警 | [faq_runtime.md](./faq_runtime.md) |
 | 3. 硬件兼容 | 硬件环境与算子兼容指引；新增 A3 SoC、310P/300I 算子与 BF16 限制、aclnn/Kernel 自检 | [faq_hardware.md](./faq_hardware.md) |
 | 4. 精度与调优 | 精度调优、异常定位指引；新增 VLM 敏感层排查 | [faq_precision.md](./faq_precision.md) |
-| 5. 部署与推理 | MindIE / vLLM-Ascend 部署指引；新增 FP8/INT4→BF16、BF16→MXFP8 权重转换 | [faq_deployment.md](./faq_deployment.md) |
+| 5. 部署与推理 | MindIE / vLLM Ascend 部署指引；新增 FP8/INT4→BF16、BF16→MXFP8 权重转换 | [faq_deployment.md](./faq_deployment.md) |
 | 6. 告警与提示 | DeprecationWarning 等告警处理 | [faq_warning.md](./faq_warning.md) |
 
 ## 2. 检索指引

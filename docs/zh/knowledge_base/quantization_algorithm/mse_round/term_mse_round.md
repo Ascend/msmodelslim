@@ -14,7 +14,7 @@ MSE_Round 是一种面向 MXFP8 per-block 权重量化的 shared exponent 选择
 
 ## 2. 词条介绍
 
-MXFP8 per-block 量化中，传统 minmax 方法固定使用 $s = \lfloor \log_2(\max(|x|)) \rfloor - e_{\text{max}}$ 计算 shared exponent，缩放后 block 内最大值的量级落在 $[8, 16)$。当 block 内最大值接近上界时，缩放结果可能超出 MXFP8 的表示上限（$448$），引发截断并引入较大量化误差。MSE_Round 通过 per-block 比较 ceil 与 floor 两档的实际量化误差，在避免截断与保持精度之间取得更优平衡。
+MXFP8 per-block 量化中，传统 MinMax 方法固定使用 $s = \lfloor \log_2(\max(|x|)) \rfloor - e_{\text{max}}$ 计算 shared exponent，缩放后 block 内最大值的量级落在 $[8, 16)$。当 block 内最大值接近上界时，缩放结果可能超出 MXFP8 的表示上限（$448$），引发截断并引入较大量化误差。MSE_Round 通过 per-block 比较 ceil 与 floor 两档的实际量化误差，在避免截断与保持精度之间取得更优平衡。
 
 ### 2.1 核心思想
 
@@ -82,7 +82,7 @@ $$
 - **双候选缩放**：per-block 在 ceil/floor 两档间 MSE 择优。
 - **避免截断**：ceil 档将缩放后范围压缩至 $(4, 8]$，避免大值截断。
 - **有限候选搜索**：只比较相邻 floor/ceil exponent，不需要连续尺度优化。
-- **计算可控**：每个 block 执行两次量化-反量化评估，计算量约为标准 minmax 的2倍。
+- **计算可控**：每个 block 执行两次量化-反量化评估，计算量约为标准 MinMax 的2倍。
 - **逐块离散决策**：每个 block 独立在 floor/ceil 两个相邻 shared exponent 中选择更小 MSE。
 
 若最终后端的 exponent 取值或 FP 格式与模拟不一致，搜索结论也会失效。

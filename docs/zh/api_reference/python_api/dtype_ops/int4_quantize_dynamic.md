@@ -25,7 +25,7 @@ int4_quantize_dynamic_per_group_asym(x, axis, group_size, dtype=None, ste_clamp=
 | dtype | 输入 | 量化网格存储类型。 | 可选。<br>数据类型：torch.dtype。<br>默认 None，表示 float32。<br>低精度存储常用 torch.int8。非 float32 不能反传。 |
 | ste_clamp | 输入 | 饱和是否使用 STE。 | 可选。<br>数据类型：bool。<br>默认 True：前向饱和、反向恒等。<br>False 时饱和位置梯度为 0。 |
 | q | 返回值 | 与 x 同形状的量化网格。 | 数据类型：由 dtype 决定，默认 float32。 |
-| scale | 返回值 | 量化 scale，已 detach。 | 数据类型：torch.Tensor，float32。 |
+| scale | 返回值 | 量化 scale，已 detach。 | 数据类型：torch.Tensor、float32。 |
 | offset | 返回值 | 量化 offset，已 detach。 | 仅 `_asym` 返回。<br>数据类型：torch.Tensor。 |
 
 ## 调用示例

@@ -15,7 +15,7 @@
 
 - **多模态生成模型**（文生图或文生视频等）：当前敏感层分析不支持。
 - 需要按单层线性层回退或提位宽：请使用《[线性层敏感层分析使用指南](usage_sensitive_linear_analysis.md)》。
-- 配合FA量化识别需回退的 attention 模块：请使用《[Attention 敏感层分析使用指南](usage_sensitive_attn_analysis.md)》。
+- 配合FA量化识别需回退的 Attention 模块：请使用《[Attention 敏感层分析使用指南](usage_sensitive_attn_analysis.md)》。
 
 ## 2. 流程关系与前置条件
 
@@ -142,7 +142,7 @@ msmodelslim analyze layer \
 
 1. 阅读敏感层排序列表：Score **越高**表示该层对量化越敏感，优先考虑回退或提位宽。`layer` 输出按Decoder块粒度排序，YAML 中回退层名默认含通配符（如 `model.layers.2.*`），表示回退该块内所有子模块。示意如下：
 
-   ```text
+   ```output
    === Layer Analysis Results (mse_layer_wise method) ===
    Patterns analyzed: ['*']
    Total layers analyzed: 36

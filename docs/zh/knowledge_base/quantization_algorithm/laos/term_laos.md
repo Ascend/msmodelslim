@@ -8,7 +8,7 @@
 
 ## 1. 概述
 
-LAOS 是一种面向**大语言模型** W4A4 超低比特场景的**联合量化方案**（非单一 processor）。它先利用 [Adapt Rotation](../adapt_rotation/term_adapt_rotation.md) 重分布离群信息，再通过 [AutoRound](../autoround/term_autoround.md) 优化低比特权重舍入，并用混合精度保护敏感模块；核心特征是旋转与舍入优化串联、数据驱动和面向极低比特精度恢复。
+LAOS 是一种面向**大语言模型** W4A4 超低比特场景的**联合量化方案**（非单一 processor）。它先利用 [Adapt Rotation](../adapt_rotation/term_adapt_rotation.md) 重分布离群信息，再通过 [AutoRound](../autoround/term_autoround.md) 优化低比特权重舍入，并用混合精度保护敏感模块；核心特征是旋转与舍入优化串联、数据驱动和面向超低比特精度恢复。
 
 ---
 
@@ -18,7 +18,7 @@ LAOS 是一种面向**大语言模型** W4A4 超低比特场景的**联合量化
 
 ### 2.1 核心思想
 
-LAOS 的核心思想是“先抑制离群值、再训练量化参数”的两段式方案：Stage1 使用 [Adapt Rotation](../adapt_rotation/term_adapt_rotation.md) 基于校准数据迭代优化 Hadamard 旋转矩阵，使变换后的激活值更利于量化；Stage2 使用 [AutoRound](../autoround/term_autoround.md) 引入可学习的舍入偏移参数，通过 SignSGD 优化器自适应调整各权重的舍入方向，最小化量化重构误差。
+LAOS 的核心思想是“先抑制离群值、再训练量化参数”的两阶段方案：Stage1 使用 [Adapt Rotation](../adapt_rotation/term_adapt_rotation.md) 基于校准数据迭代优化 Hadamard 旋转矩阵，使变换后的激活值更利于量化；Stage2 使用 [AutoRound](../autoround/term_autoround.md) 引入可学习的舍入偏移参数，通过 SignSGD 优化器自适应调整各权重的舍入方向，最小化量化重构误差。
 
 两阶段方案有效的原因是先改善问题几何，再做离散优化。
 
@@ -62,7 +62,7 @@ $$
 
 ### 2.4 关键性质
 
-- **两段式组合**：旋转优化（Adapt Rotation）与舍入训练（AutoRound）协同提升 W4A4 精度。
+- **两阶段组合**：旋转优化（Adapt Rotation）与舍入训练（AutoRound）协同提升 W4A4 精度。
 - **数据驱动旋转**：旋转矩阵基于校准数据迭代优化，比固定 Hadamard 更适配模型分布。
 - **可学习舍入**：舍入方向由可学习偏移决定，降低量化重构误差。
 - **混合量化支持**：支持对敏感层使用 W8A8、其余层使用 W4A4 的混合策略。

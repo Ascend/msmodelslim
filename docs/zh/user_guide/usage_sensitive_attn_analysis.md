@@ -38,7 +38,7 @@
 | --- | --- | --- | --- | --- |
 | 输入 | 浮点模型目录 | 用户本地路径；一般自 ModelScope / Hugging Face 获取 | 含模型配置、权重分片及 tokenizer 等 | 路径有效，可被目标 `model_type` 加载 |
 | 输入 | 校准集 | 用户本地路径，或工具 [`lab_calib`](../../../lab_calib/) 示例短名称 | LLM：`.json` / `.jsonl`；VLM：图文目录名（如 `calibImages`） | 可被 `msmodelslim analyze` 解析且格式符合要求 |
-| 交付件 | 敏感层分析结果 | 标准输出（排序列表 + 可粘贴配置片段） | Score 从高到低；含 topK attention 模块名列表 | 能识别预期模块名范围，并可粘贴进量化配置 |
+| 交付件 | 敏感层分析结果 | 标准输出（排序列表 + 可粘贴配置片段） | Score 从高到低；含 topK Attention 模块名列表 | 能识别预期模块名范围，并可粘贴进量化配置 |
 
 ## 4. 流程总览
 
@@ -78,7 +78,7 @@ msmodelslim analyze attn \
 
 | 可选指标 | 适用说明 | 算法说明 | 推荐 |
 | --- | --- | --- | --- |
-| `mse` | 浮点与量化权重下 attention 输出 MSE，用于 FA 量化回退 | 《[Attention MSE](../knowledge_base/quantization_algorithm/attention_mse/term_attention_mse.md)》 | 当前唯一可选指标，直接选用 |
+| `mse` | 浮点与量化权重下 Attention 输出 MSE，用于 FA 量化回退 | 《[Attention MSE](../knowledge_base/quantization_algorithm/attention_mse/term_attention_mse.md)》 | 当前唯一可选指标，直接选用 |
 
 **输出**：已选定的 `${METRICS}`。
 
@@ -141,7 +141,7 @@ msmodelslim analyze attn \
 
 1. 阅读敏感层排序列表：Score **越高**表示该模块对量化越敏感，优先考虑回退。`attn` 输出按注意力模块粒度排序，示意如下：
 
-   ```text
+   ```output
    === Layer Analysis Results (mse method) ===
    Patterns analyzed: ['*']
    Total layers analyzed: 36
@@ -165,7 +165,7 @@ msmodelslim analyze attn \
    === End of YAML Format ===
    ```
 
-2. 检查 YAML 片段中的 attention 模块名是否覆盖预期范围。
+2. 检查 YAML 片段中的 Attention 模块名是否覆盖预期范围。
 3. 将 YAML 片段中的模块名复制到量化配置（通常写入 `fa3_quant` 或对应 processor 的回退，排除配置）。
 4. 用更新后的 YAML 通过 `msmodelslim quant` 命令行执行模型量化，再按业务口径测评；未达标则扩大回退或更换策略后重跑本流程。
 

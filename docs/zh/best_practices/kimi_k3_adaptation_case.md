@@ -12,7 +12,7 @@
 
 | 项 | 版本或配置 |
 | --- | --- |
-| 产品形态 | Atlas A3 系列产品（限定，本案例基于Atlas A3 系列产品完成验证） |
+| 产品形态 | Atlas A3系列产品（限定，本案例基于Atlas A3系列产品完成验证） |
 | vLLM Ascend | [vllm-ascend:v0.23.0rc1-a3](https://quay.io/repository/ascend/vllm-ascend?tab=tags&tag=v0.23.0rc1-a3) |
 | CANN | 9.0.1（随镜像预置） |
 | PyTorch | 2.10.0（随镜像预置） |
@@ -114,9 +114,9 @@
 
 **操作**：
 
-1. 重新安装 msmodelslim：
+1. 重新安装 msModelSlim：
 
-   在[步骤 1](#步骤-1模型适配)完成模型适配的源代码路径执行 `bash install.sh` 重新安装 msmodelslim，使模型适配代码生效。
+   在[步骤 1](#步骤-1模型适配)完成模型适配的源代码路径执行 `bash install.sh` 重新安装 msModelSlim，使模型适配代码生效。
 
 2. 执行一键量化：
 
@@ -142,7 +142,7 @@
 
 ### 步骤 4：精度测评
 
-**目标**：将量化权重部署拉起服务化，进行精度测评。
+**目标**：将量化权重部署并启动服务，进行精度测评。
 
 **输入**：量化权重目录 `${SAVE_PATH}`。
 
@@ -192,7 +192,7 @@
 
 **输出**：
 
-- vLLM Ascend 推理服务正常运行，curl 请求返回正常响应；AISBench 精度测评结果精度达标。
+- vLLM Ascend 推理服务正常运行，curl 请求返回正常响应；AISBench 精度测评结果达标。
 
 ## 5. 结果与经验
 

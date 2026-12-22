@@ -10,7 +10,7 @@
 
 **覆盖流程**：分析 `${MODEL_PATH}/config.json` 中的新模型结构 → 设计 `lab_practice/deepseek_v4/deepseek_v4_pro_w4a8.yaml` 量化方案 → 完成 `msmodelslim/model/deepseek_v4/` 模型适配器及 `lab_practice/deepseek_v4/` 量化 YAML 开发 → 环境准备与工具安装 → 执行一键量化命令 → 检查 `${SAVE_PATH}` 量化权重完整性 → 使用 `${SAVE_PATH}` 推理部署与精度评测 → 量化调优（可选）。
 
-**关联流程**：《[权重量化使用指南](../user_guide/usage_weight_quantization.md)》、《[一键量化使用指南](../user_guide/usage_one_click_quantization.md)》、《[LLM 大模型接入指南](../knowledge_base/ptq/llm/integration_guide_large_language_model_quantization.md)》、《[量化算法总览](../knowledge_base/quantization_algorithm/README.md)》
+**关联流程**：《[权重量化使用指南](../user_guide/usage_weight_quantization.md)》、《[一键量化使用指南](../user_guide/usage_one_click_quantization.md)》、《[LLM 大模型接入指南](../knowledge_base/ptq/llm/integration_guide_large_language_model_quantization.md)》、《[量化算法总览](../knowledge_base/quantization_algorithm/README.md)》。
 
 **模型相关信息**
 
@@ -20,7 +20,7 @@
 | model_type | DeepSeek-V4-Pro |
 | 参数量 | 685B |
 | 模态 | 文本 |
-| 模型结构 | MoE × 256 + MLA + 低秩注意力压缩 + MTP（多 token 预测） |
+| 模型结构 | MoE × 256 + MLA + 低秩注意力压缩 + MTP（多Token预测） |
 | 量化类型 | w4a8（混合量化：路由专家 W4A8，共享专家与注意力层 W8A8） |
 | 开源权重来源 | [ModelScope](https://www.modelscope.cn/models/deepseek-ai/DeepSeek-V4-Pro) |
 | 推理框架与并行 | vLLM Ascend 0.22.1rc1，TP16 + DP2（2 节点 × 16 卡/节点），启用 Expert Parallel |
@@ -48,7 +48,7 @@
 | --- | --- | --- | --- | --- |
 | 输入 | 浮点模型目录 | `${MODEL_PATH}`（用户下载） | 含 `config.json`、`tokenizer.json`、模型权重文件（safetensors，可能为 FP8 权重）；可被 Transformers 4.48.2 加载 | 使用 `transformers.AutoModel.from_pretrained` 加载无报错 |
 | 输入 | 校准数据集 | [混合校准数据集（mix_calib.jsonl）](../../../lab_calib/mix_calib.jsonl) | JSONL 格式，每行含 `inputs_pretokenized` 字段 | 校准集可以在量化流程中被正常读取 |
-| 交付件 | 模型适配器代码 | [msmodelslim/model/deepseek_v4/](../../../msmodelslim/model/deepseek_v4/)（适配器 + 加载器） | 适配器需实现量化流水线所需接口（QuaRot、FlexSmoothQuant 等） | 安装 msmodelslim 工具后 entry point 注册生效，`--model_type DeepSeek-V4-Pro` 可命中适配器 |
+| 交付件 | 模型适配器代码 | [msmodelslim/model/deepseek_v4/](../../../msmodelslim/model/deepseek_v4/)（适配器 + 加载器） | 适配器需实现量化流水线所需接口（QuaRot、FlexSmoothQuant 等） | 安装 msModelSlim 工具后 entry point 注册生效，`--model_type DeepSeek-V4-Pro` 可命中适配器 |
 | 交付件 | 量化配置文件 | [lab_practice/deepseek_v4/deepseek_v4_pro_w4a8.yaml](../../../lab_practice/deepseek_v4/deepseek_v4_pro_w4a8.yaml) | 含量化策略、qconfig、校准数据集与保存器配置 | `msmodelslim quant --config ${CONFIG_PATH}` 可加载该配置 |
 | 交付件 | 量化权重目录 | `${SAVE_PATH}`（量化流程输出目录） | 含可解析的 `quant_model_description.json`、完整权重文件（safetensors 及必要的分片/index）、`config.json`、tokenizer 等辅助文件 | 量化权重可被 vLLM Ascend `--quantization ascend` 拉起服务化，并完成推理冒烟测试 |
 | 交付件 | 精度测试结果 | AISBench 输出目录（`${QUANT_WORK_DIR}`） | 含相同评测条件下的选定精度基线、量化结果及验收计算记录；若使用论文或模型卡片公开分数，需注明基线来源并确保评测条件一致 | 量化结果不低于选定的精度基线时直接通过；量化结果低于选定的精度基线且相对下降比例不超过 1% 时通过；量化结果低于选定的精度基线且相对下降比例超过 1% 时不通过 |
@@ -143,7 +143,7 @@
      | `init_model()`、`generate_decoder_layer()`、`generate_model_forward()` | 初始化模型、逐层加载并执行前向，将输入通过 `ProcessRequest` 交给量化处理器。 |
      | `get_adapter_config_for_subgraph()` | 声明专家 `up-down`、MLA `linear-linear` 及注意力 `norm-linear` 子图。 |
      | `get_ln_fuse_map()` | 配置 `ffn_norm`、`attn_norm`、`q_norm` 及 MTP 归一化层融合。 |
-     | `get_rotate_map()` | 配置 block size 为 32 的 Hadamard 旋转，覆盖 Embedding、专家、注意力和 MTP 投影；低秩查询投影单独处理。 |
+     | `get_rotate_map()` | 配置 block_size 为 32 的 Hadamard 旋转，覆盖 Embedding、专家、注意力和 MTP 投影；低秩查询投影单独处理。 |
      | `ascendv1_save_module_preprocess()` | 保留模块名称和对象，供 `ascendv1_saver` 保存 vLLM Ascend 量化权重。 |
 
    多卡量化时使用 `dist.barrier()` 同步 rank，并按 rank 划分本地路由专家；共享专家、注意力层和 MTP 层按统一层序处理。最终以量化日志确认各 rank 已初始化且未回退到单卡。
@@ -188,7 +188,7 @@
 
 **操作**：
 
-1. 若尚未拉起环境，请参考 《[vLLM Ascend 官方指导](https://docs.vllm.ai/projects/ascend/zh-cn/latest/tutorials/models/DeepSeek-V4-Pro.html)》 拉取镜像并创建容器（需挂载 NPU 设备与模型权重目录），本案例使用的镜像为 `quay.io/ascend/vllm-ascend:v0.22.1rc1-a3`。
+1. 若尚未拉起环境，请参考《[vLLM Ascend 官方指导](https://docs.vllm.ai/projects/ascend/zh-cn/latest/tutorials/models/DeepSeek-V4-Pro.html)》拉取镜像并创建容器（需挂载 NPU 设备与模型权重目录），本案例使用的镜像为 `quay.io/ascend/vllm-ascend:v0.22.1rc1-a3`。
 
 2. 在容器内检查 NPU 状态与 CANN 环境：
 

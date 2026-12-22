@@ -31,7 +31,7 @@ msmodelslim tune --model_path <model_path> --save_path <save_path> --config <con
 | `--config` | `-c` | `string` | 单值 | 必选 | 无 | 可读 YAML 文件路径 | 调优配置 YAML，含 `strategy` 与 `evaluation` 字段。 |
 | `--device` | 无 | `string` | 单值 | 可选 | `npu` | `npu`、`cpu` | 运行设备类型；多卡索引请用 `--device_id` 指定。 |
 | `--device_id` | 无 | `list` | 可接收单个或多个值，空格分隔 | 可选 | 无 | 非负整数列表，如 `0` 或 `0 1 2 3` | 设备索引，用于指定多个 NPU 设备。 |
-| `--timeout` | 无 | `int`（秒） | 单值 | 可选 | 无（不限时） | 整数秒，如 `7200`（2小时）、`3600`（1小时）；仅向后兼容保留旧时长字符串写法（如 `1D2H30M15S`，单位固定顺序 D/H/M/S） | 调优墙钟超时；到达超时时间后停止本次调优。 |
+| `--timeout` | 无 | `int`（秒） | 单值 | 可选 | 无（不限时） | 整数秒，如 `7200`（2小时）、`3600`（1小时）；仅向后兼容保留旧时长字符串写法（如 `1D2H30M15S`，单位固定顺序 D/H/M/S） | 调优墙钟超时；达到超时时间后停止本次调优。 |
 | `--trust_remote_code` | 无 | `bool` | 不带值传入即开启，也可显式传值 `true`/`false` | 可选 | `false` | `true`/`false`（大小写不敏感；兼容遗留写法 `True`/`False`） | 是否信任并执行模型目录中的自定义 Python 代码；仅在确认代码来源可信时开启。 |
 | `--log_level` | 无 | `string` | 单值 | 可选 | `info` | `debug`、`info`、`warning`、`error` | 日志级别。 |
 | `-v` / `--verbose` | 无 | `bool` | 不带值开关 | 可选 | 关闭 | 传入即启用 | 提高输出详细程度（等价 `--log_level debug`）。 |
@@ -87,7 +87,7 @@ msmodelslim tune \
   --device_id 0 1 2 3
 ```
 
-`--timeout` 设为 `7200` 表示最多运行 2 小时（7200 秒）；`--device_id` 设为 `0 1 2 3` 表示使用4个 NPU 设备。
+`--timeout` 设为 `7200` 表示最多运行 2 小时（7200 秒）；`--device_id` 设为 `0 1 2 3` 表示使用4台 NPU 设备。
 
 ## 8. 退出码与异常处理
 

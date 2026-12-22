@@ -17,7 +17,7 @@
 | 参数量              | 14B（A14B版本） |
 | 模态                | 多模态生成（文生视频） |
 | 模型结构            | 双专家DiT（low_noise_model + high_noise_model）+ GQA注意力 + 文本编码器 + VAE |
-| 量化类型            | w4a4f4 |
+| 量化类型            | W4A4F4 |
 | 开源权重来源         | [Wan2.2-T2V-A14B](https://huggingface.co/Wan-AI/Wan2.2-T2V-A14B) 等官方开源地址 |
 | 推理框架与并行 | MindIE SD；本案例并行策略：DiT/T5 启用 FSDP 切分、序列维度启用 Ulysses Sequence Parallel（SP）、CFG 双卡分离、VAE 启用并行；未启用 Expert Parallel（双专家由框架自动调度）。对比双方使用完全相同的并行约定，具体取值见“操作步骤”章节的步骤 6/7。 |
 
@@ -30,7 +30,7 @@
 
 | 项          | 版本或配置 |
 | ----------- | -------------------------------------------------- |
-| 产品形态     | Ascend 950PR&950DT 系列产品（限定：浮点推理限定硬件形态） |
+| 产品形态     | Ascend 950PR&950DT系列产品（限定：浮点推理限定硬件形态） |
 | 推理仓库     | 魔乐社区Wan2.2模型推理仓库，量化时推荐使用版本`git checkout 38fb8eb13a018cca316678930720eafa446c4387`，推理时推荐最新版本，仓库参见《[Wan2.2推理仓](https://modelers.cn/models/MindIE/wan2.2)》|
 | CANN        | 9.1.0 |
 | PyTorch     | 2.9.0 |
@@ -146,7 +146,7 @@ Wan2.2 适配器基类 `Wan2_2BaseModelAdapter` 实现公共逻辑，场景子�
 
     > [!NOTE]
     >
-    > 完成模型适配与注册后，需在源代码目录执行 `bash install.sh` 重新安装 msmodelslim，使适配器代码生效；否则 `--model_type Wan2.2-T2V-A14B` 无法命中适配器。
+    > 完成模型适配与注册后，需在源代码目录执行 `bash install.sh` 重新安装 msModelSlim，使适配器代码生效；否则 `--model_type Wan2.2-T2V-A14B` 无法命中适配器。
 
 **输出**：适配器代码编写完成，模型名注册完成，msModelSlim 可识别 `Wan2.2-T2V-A14B`。
 **记录**：适配器代码文件列表（`base_model_adapter.py`、`expert_sub_adapter.py`、`constants.py`、`t2v/model_adapter.py`、`t2v/loader.py`）、`config.ini` 注册配置。
@@ -213,7 +213,7 @@ pip show msmodelslim mindiesd
 ```
 
 **输出**：环境变量配置完成，所有依赖版本核对记录在案。
-**记录**：CANN版本、PyTorch/TorchNPU版本、msmodelslim版本、NPU型号与驱动。
+**记录**：CANN版本、PyTorch/TorchNPU版本、msModelSlim版本、NPU型号与驱动。
 
 ### 步骤 4：执行Wan2.2 W4A4F4量化
 
@@ -283,7 +283,7 @@ cp VBench-1.0-mini/VBench_kmeans_info_0.01.json \
 
 **目标**：运行浮点模型推理，在VBench-mini数据集上生成评测结果作为精度对比基线，该步骤只生成视频。
 **输入**：浮点模型权重、VBench-mini评测数据集、推理超参配置。
-**操作**：本案例中具体取值为：`ulysses_size=2`、`dit_fsdp + t5_fsdp`、`cfg_size=2`、`vae_parallel` 启用。FP16 与 W4A4F4 两组使用完全相同的并行约定。其中 `ALGO` 为推理仓用于选择 FA 计算方式的环境变量，需按设备与推理方式取值（取值说明详见推理仓文档 [开始前必读-ALGO配置说明](https://modelers.cn/models/MindIE/wan2.2#31-%E5%BC%80%E5%A7%8B%E5%89%8D%E5%BF%85%E8%AF%BB)）。本案例产品形态为 Ascend 950PR&950DT 系列产品：浮点推理取 `ALGO=0`；量化推理因使能 attention FP8，取 `ALGO=3`。此为两侧唯一的非模型路径差异。
+**操作**：本案例中具体取值为：`ulysses_size=2`、`dit_fsdp + t5_fsdp`、`cfg_size=2`、`vae_parallel` 启用。FP16 与 W4A4F4 两组使用完全相同的并行约定。其中 `ALGO` 为推理仓用于选择 FA 计算方式的环境变量，需按设备与推理方式取值（取值说明详见推理仓文档 [开始前必读-ALGO配置说明](https://modelers.cn/models/MindIE/wan2.2#31-%E5%BC%80%E5%A7%8B%E5%89%8D%E5%BF%85%E8%AF%BB)）。本案例产品形态为 Ascend 950PR&950DT系列产品：浮点推理取 `ALGO=0`；量化推理因使能 attention FP8，取 `ALGO=3`。此为两侧唯一的非模型路径差异。
 
 ```bash
 # Wan2.2浮点模型推理
@@ -385,7 +385,7 @@ VBench-1.0-mini 数据集已在步骤 5 中准备完毕（`final_mini_dataset_0_
 
 **评测配置要点**：
 
-VBench 指标计算通过 aisbench 的 `VBenchEvalTask` 完成，核心配置项如下（以 `ais_bench/configs/vbench_examples/eval_vbench_standard.py` 为例）。
+VBench 指标计算通过 AISBench 的 `VBenchEvalTask` 完成，核心配置项如下（以 `ais_bench/configs/vbench_examples/eval_vbench_standard.py` 为例）。
 
 **注意**：以下取值需直接写入配置文件，配置文件中不解析 shell 环境变量，请填写展开后的**绝对路径**（下表以步骤 3 中 `OUTPUT_DIR=/path/to/output/wan22_verification`、`EVAL_DATA_PATH=/path/to/eval/final_mini_dataset_0_01` 为例，请替换为实际路径）。
 

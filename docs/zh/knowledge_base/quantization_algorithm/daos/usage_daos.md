@@ -51,7 +51,7 @@ flowchart LR
 
 1. 明确线性层 W/A 目标位宽与数值格式（如 MXFP4 / INT4 等）。
 2. 明确是否需要对 Attention 做 FA 量化以加速推理（是否纳入 `fa3_quant`）。
-3. 明确 TLQ 的 OP 路径倾向：通常使用 `minmax_tune` + `round_tune`；也可按 TLQ使用指南**单独**启用 `trainable_smooth`（不可与前两者联用）。
+3. 明确 TLQ 的 OP 路径倾向：通常使用 `minmax_tune` + `round_tune`；也可按TLQ使用指南**单独**启用 `trainable_smooth`（不可与前两者联用）。
 
 > 所需显存与耗时难以在配置前准确预估，不必在本步做资源定量；以步骤 3 实际运行为准。
 

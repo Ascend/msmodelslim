@@ -7,7 +7,7 @@
 
 ## 1. 概述
 
-W8A8 PD-Mix 量化是以 **Prefill / Decode 推理阶段**为界混合两种激活量化策略的 W8A8 方案：Prefill 阶段激活逐 token 动态量化（保精度），Decode 阶段激活整体静态量化（零在线开销）。它是 [W8A8 动态](term_w8a8_dynamic.md) 与 [W8A8 静态](term_w8a8_static.md) 的分阶段融合，PD-Mix即 Prefill-Decode Mix。
+W8A8 PD-Mix 量化是以 **Prefill / Decode 推理阶段**为界混合两种激活量化策略的 W8A8 方案：Prefill 阶段激活逐 token 动态量化（保精度），Decode 阶段激活整体静态量化（零在线开销）。它是 [W8A8 动态量化](term_w8a8_dynamic.md) 与 [W8A8 静态量化](term_w8a8_static.md) 的分阶段融合，PD-Mix即 Prefill-Decode Mix。
 
 ---
 
@@ -37,12 +37,12 @@ $$q = \mathrm{round}(x / s) + z, \qquad \hat{x} = (q - z) \cdot s, \qquad s = \f
 ### 2.3 与其他模式的关系
 
 - **与 [W8A8 动态量化](term_w8a8_dynamic.md)（同为 W8A8，激活策略不同）**
-  - 本模式：优势是 decode 阶段退回静态、去掉每步 per-token 归约的无谓开销，而 prefill 阶段仍保住动态精度；劣势是需推理框架识别阶段并切换量化策略，复杂度与部署约束更高。
-  - W8A8 动态：优势是全程 per-token 动态、激活精度统一，实现简单；劣势是 decode 阶段单 token 归约既无统计意义又增加延迟。
+  - 本模式：优势是 Decode 阶段退回静态、去掉每步 per-token 归约的无谓开销，而 Prefill 阶段仍保住动态精度；劣势是需推理框架识别阶段并切换量化策略，复杂度与部署约束更高。
+  - W8A8 动态：优势是全程 per-token 动态、激活精度统一，实现简单；劣势是 Decode 阶段单 token 归约既无统计意义又增加延迟。
 
 - **与 [W8A8 静态量化](term_w8a8_static.md)（同为 W8A8，激活策略不同）**
-  - 本模式：优势是 prefill 阶段逐 token 动态、激活精度高于静态 per-tensor；劣势是复杂度更高、有阶段依赖。
-  - 静态：优势是激活 scale 全程固化、零在线归约、实现与部署最简单；劣势是 prefill 阶段 per-tensor 粗粒度、精度上限低。
+  - 本模式：优势是 Prefill 阶段逐 token 动态、激活精度高于静态 per-tensor；劣势是复杂度更高、有阶段依赖。
+  - 静态：优势是激活 scale 全程固化、零在线归约、实现与部署最简单；劣势是 Prefill 阶段 per-tensor 粗粒度、精度上限低。
 
 - **与 [W4A8 动态量化](term_w4a8_dynamic.md)（位宽不同）**
   - 本模式：优势是权重 8bit 精度更稳；劣势是权重访存仅减半。
@@ -52,8 +52,8 @@ $$q = \mathrm{round}(x / s) + z, \qquad \hat{x} = (q - z) \cdot s, \qquad s = \f
 
 #### 2.4.1 适用场景
 
-- **Prefill 与 Decode 并重的服务端推理**：prefill 阶段需要激活精度、decode 阶段需要低延迟低开销的场景，如长上下文服务的增量生成。
-- **激活分布随阶段显著变化的模型**：prefill 激活范围大而离散、decode 激活相对稳定的模型。
+- **Prefill 与 Decode 并重的服务端推理**：Prefill 阶段需要激活精度、Decode 阶段需要低延迟低开销的场景，如长上下文服务的增量生成。
+- **激活分布随阶段显著变化的模型**：Prefill 激活范围大而离散、Decode 激活相对稳定的模型。
 
 #### 2.4.2 使用限制
 

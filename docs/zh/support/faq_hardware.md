@@ -34,7 +34,7 @@ Unsupported soc version: Ascend910_9382
 
 ### 1.3 解决方法
 
-1. 按《安装指南》的版本配套升级 CANN 与 torch_npu。
+1. 按《msModelSlim 安装指南》的版本配套升级 CANN 与 torch_npu。
 2. 优先使用与 A3 配套的官方镜像，避免宿主环境混装。
 3. 升级后执行 `source set_env` 并重启进程。
 

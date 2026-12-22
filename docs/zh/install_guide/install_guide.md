@@ -1,5 +1,7 @@
 # msModelSlim安装指南
 
+本文档介绍msModelSlim工具的安装，涵盖在线安装、离线安装与源码安装三种安装方式及安装后的验证、卸载与升级，适用于需要安装msModelSlim的用户。
+
 ## 1. 安装说明
 
 1. 本工具支持[在线安装](#21-在线安装)、[离线安装](#22-离线安装)、[源码安装](#23-源码安装)三种安装方式，请根据您的实际环境选择最合适的方案。
@@ -51,7 +53,7 @@ export MSMODELSLIM_BINARY_ARTIFACT_SHA256_URL='https://mindstudio-pkg.obs.cn-nor
 python3 build.py
 ```
 
-压缩包 SHA256 文件支持 HTTP/HTTPS 地址、`file://` 地址或本地路径。构建时先校验压缩包 SHA256，再检查归档路径并解包。解包会依次尝试 `tar`、`gtar`、`bsdtar`、`7z`、`7zz`、`7za`、`unar`；zip 包还会尝试 `unzip`。命令不可用或执行失败时自动尝试下一个工具，最终使用 Python 标准库兜底。
+压缩包 SHA256 文件支持 HTTP/HTTPS 地址、`file://` 地址或本地路径。构建时先校验压缩包 SHA256，再检查归档路径并解包。解包会依次尝试 `tar`、`gtar`、`bsdtar`、`7z`、`7zz`、`7za`、`unar`；ZIP 包还会尝试 `unzip`。命令不可用或执行失败时自动尝试下一个工具，最终使用 Python 标准库兜底。
 
 构建成功后，安装包将生成在 `artifacts/` 目录下。
 
@@ -127,13 +129,13 @@ Successfully installed msmodelslim-{version}
 >
 > 1. 使用 `msModelSlim` 命令行工具时，请勿在 `msModelSlim` 的源码目录下直接运行命令。这可能会因Python在导入模块时出现源码路径和安装路径冲突，导致命令执行失败。
 > 2. 若安装 `msModelSlim` 时遇到报错，请先查阅《[FAQ](../support/faq.md)》寻找解决方案。如问题仍未解决，欢迎提交 [Issue](https://gitcode.com/Ascend/msmodelslim/issues)，并附上您的运行环境及完整的错误日志，我们将尽快为您排查。
-> 3. 目前仅Atlas 推理系列产品支持在稀疏量化后进行压缩。
+> 3. 目前仅Atlas推理系列产品支持在稀疏量化后进行压缩。
 
 ## 3. 验证安装
 
 安装完成后，执行以下命令验证工具是否安装成功：
 
-```shell
+```bash
 msmodelslim --help
 ```
 

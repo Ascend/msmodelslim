@@ -36,7 +36,7 @@ flowchart LR
 
 - **前置条件：模型适配**：量化前需先完成模型适配，适配器实现 `PipelineInterface`（基础流水线接口）等接口，详见《[LLM 模型接入量化流程指南](../../ptq/llm/integration_guide_large_language_model_quantization.md)》。模型适配必须先完成，才能执行量化流程。
 - **确定 MXFP4 per-block 方案**：先锁定部署目标与当前量化器实际注册的 `dtype + scope + symmetric + method` 组合；当前实现只注册 MXFP4 per-block 对称量化。
-- **逐块比较 Scale-to-4/6**：算法对每个 MXFP4 block 分别尝试 scale-to-6 与 scale-to-4 两种尺度方案。
+- **逐块比较 Scale-to-4/6**：算法对每个 MXFP4 block 分别尝试 Scale-to-6 与 Scale-to-4 两种尺度方案。
 - **选择误差更小尺度**：按重构 MSE 在每个 block 内选择误差更小的方案，是 FourOverSix 相对单一尺度的核心收益来源。
 - **量化权重**：按选定尺度应用最终量化；通过 `ext.axes` 控制 MXFP4 block 的划分轴。
 - **对比误差**：与基线配置比较端到端精度，决定是否保留 FourOverSix 或调整 block 布局。
@@ -78,7 +78,7 @@ spec:
 | `scope` | 当前实现只注册 MXFP4 per-block 权重量化。 | 固定 `per_block`。 | 不支持时换算法。 |
 | `dtype` | 当前只支持 `mxfp4`。 | 固定 `mxfp4`。 | 不是调参项。 |
 | `symmetric` | 当前注册组合为对称。 | 固定 `true`。 | 不要改成非对称。 |
-| `method` | 选择 FourOverSix：每个 MXFP4 block 分别尝试 scale-to-6 与 scale-to-4，并按重构 MSE 选更好方案。 | 固定 `fouroversix`。 | 切换即换算法。 |
+| `method` | 选择 FourOverSix：每个 MXFP4 block 分别尝试 Scale-to-6 与 Scale-to-4，并按重构 MSE 选更好方案。 | 固定 `fouroversix`。 | 切换即换算法。 |
 | `ext.axes` | 指定沿哪些维度划分 MXFP4 block，默认 `-1`。当前实现还要求所选轴长度能被 MXFP4 block_size 整除，否则会直接报错。 | 线性权重优先保持 `-1`。 | 只有模型权重布局/部署格式明确要求时改轴；改前先检查对应维度是否整除 block_size。FourOverSix 本身没有额外的“4/6 阈值”可调，axes 主要是布局选择，不应当成日常精度旋钮。 |
 
 #### 参数组合与选择顺序

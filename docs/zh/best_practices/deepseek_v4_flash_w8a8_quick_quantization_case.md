@@ -51,7 +51,7 @@
 
 **操作**：
 
-1. 若尚未创建容器，请参考 《[vLLM Ascend 官方指导](https://docs.vllm.ai/projects/ascend/zh-cn/latest/tutorials/models/DeepSeek-V4-Flash.html)》 拉取镜像并创建容器，创建时需挂载 NPU 设备与模型权重目录。本案例使用的镜像为 `m.daocloud.io/quay.io/ascend/vllm-ascend:v0.22.1rc1-a3`。
+1. 若尚未创建容器，请参考《[vLLM Ascend 官方指导](https://docs.vllm.ai/projects/ascend/zh-cn/latest/tutorials/models/DeepSeek-V4-Flash.html)》拉取镜像并创建容器，创建时需挂载 NPU 设备与模型权重目录。本案例使用的镜像为 `m.daocloud.io/quay.io/ascend/vllm-ascend:v0.22.1rc1-a3`。
 
 2. 在容器内检查 NPU 状态与 CANN 环境：
 
@@ -218,7 +218,7 @@ msmodelslim quant \
    pip install transformers==5.5.4
    ```
 
-2. 配置环境变量并拉起 vLLM Ascend 推理服务（参考《[vLLM Ascend 官方文档](https://docs.vllm.ai/projects/ascend/zh-cn/latest/tutorials/models/DeepSeek-V4-Flash.html)》）：
+2. 配置环境变量并启动 vLLM Ascend 推理服务（参考《[vLLM Ascend 官方文档](https://docs.vllm.ai/projects/ascend/zh-cn/latest/tutorials/models/DeepSeek-V4-Flash.html)》）：
 
    ```bash
    export OMP_PROC_BIND=false
@@ -347,7 +347,7 @@ msmodelslim quant \
 | --- | --- | --- | --- | --- |
 | 步骤 3：执行一键量化命令 | 执行 `msmodelslim quant` W8A8 量化 | 量化权重生成 | 浮点 -> W8A8 量化 | 量化日志 `${QUANT_LOG}`，量化策略：QuaRot + Flex Smooth Quant + W8A8 动态量化 |
 | 步骤 4：量化权重验收 | 检查量化产物 | 量化产物结构完整性 | - | 检查描述文件、配置文件、全部权重分片、结构对比及推理加载结果 |
-| 步骤 5：推理部署与评测 | vLLM Ascend 拉起推理服务 + AISBench GPQA 评测 | 公开基线分数：87.4；量化实测分数：87.88 | 量化结果高于公开基线 | 实测分数不低于选定的精度基线，满足精度验收要求 |
+| 步骤 5：推理部署与评测 | vLLM Ascend 启动推理服务 + AISBench GPQA 评测 | 公开基线分数：87.4；量化实测分数：87.88 | 量化结果高于公开基线 | 实测分数不低于选定的精度基线，满足精度验收要求 |
 
 ### 5.2 经验总结
 
@@ -367,8 +367,8 @@ msmodelslim quant \
 
 ## 7. 附录
 
-- 量化配置文件：[lab_practice/deepseek_v4/deepseek_v4_flash_w8a8.yaml](../../../lab_practice/deepseek_v4/deepseek_v4_flash_w8a8.yaml)
+- 量化配置文件：[lab_practice/deepseek_v4/deepseek_v4_flash_w8a8.yaml](../../../lab_practice/deepseek_v4/deepseek_v4_flash_w8a8.yaml)。
 - GPQA 精度参考：论文或模型卡片公开分数 **87.4** 作为公开基线分数（参考《[ModelScope 模型卡片](https://www.modelscope.cn/models/deepseek-ai/DeepSeek-V4-Flash/summary)》），本案例量化实测分数为 **87.88**。
-- vLLM Ascend官方部署文档：《[DeepSeek-V4-Flash 教程](https://docs.vllm.ai/projects/ascend/zh-cn/latest/tutorials/models/DeepSeek-V4-Flash.html)》
-- vLLM Ascend 官方镜像：[quay.io/ascend/vllm-ascend:v0.22.1rc1-a3](https://quay.io/repository/ascend/vllm-ascend?tab=tags&tag=v0.22.1rc1-a3)
-- AISBench 评测工具及安装指南：[AISBench 代码仓 README](https://github.com/AISBench/benchmark/blob/master/README.md)
+- vLLM Ascend官方部署文档：《[DeepSeek-V4-Flash 教程](https://docs.vllm.ai/projects/ascend/zh-cn/latest/tutorials/models/DeepSeek-V4-Flash.html)》。
+- vLLM Ascend 官方镜像：[quay.io/ascend/vllm-ascend:v0.22.1rc1-a3](https://quay.io/repository/ascend/vllm-ascend?tab=tags&tag=v0.22.1rc1-a3)。
+- AISBench 评测工具及安装指南：[AISBench 代码仓 README](https://github.com/AISBench/benchmark/blob/master/README.md)。
