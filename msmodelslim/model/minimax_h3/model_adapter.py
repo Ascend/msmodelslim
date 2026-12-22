@@ -21,6 +21,12 @@ See the Mulan PSL v2 for more details.
 
 from __future__ import annotations
 
+import os
+
+if (len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 0) > 128:
+    os.environ.setdefault("OPENBLAS_NUM_THREADS", "128")
+    os.environ.setdefault("OMP_NUM_THREADS", "128")
+
 import sys
 from collections.abc import Callable, Generator
 from contextlib import nullcontext

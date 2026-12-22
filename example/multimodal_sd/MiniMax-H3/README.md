@@ -18,6 +18,12 @@ pip install transformers==5.22.2
 pip install diffusers==0.42.1
 ```
 
+- 还需要安装 av 和 soundfile 依赖：
+
+  ```bash
+  pip install av==18.1.1 soundfile==0.13.1
+  ```
+
 - 准备同时包含以下组件目录的模型路径，并将该路径设置为`MODEL_PATH`：
 
 ```text
@@ -100,6 +106,7 @@ msmodelslim quant \
 ## 注意事项
 
 - 校准样本和提示词请以`lab_calib/minimax_h3/`中的文件为准，不要使用与目标任务不匹配的输入替换。
+- 当进程可用CPU核数超过128时，PyTorch内置OpenBLAS的预编译线程池可能溢出，量化过程中会出现`BLAS: bad memory unallocation!`。适配器会在依赖加载前默认设置`OPENBLAS_NUM_THREADS=128`和`OMP_NUM_THREADS=128`；如需调整，请在启动量化前修改这两个环境变量。
 - INT方案和MXFP方案应使用不同的`SAVE_PATH`，避免量化产物混合。
 - MXFP方案依赖目标硬件和推理框架支持MXFP4/MXFP8/FP8数据类型，部署前请确认推理侧数据类型与量化产物匹配。
 - MiniMax-H3开放权重受地域和使用范围限制，分发或商用前请查阅官方模型卡和许可证。
