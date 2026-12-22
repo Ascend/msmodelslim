@@ -250,8 +250,88 @@ def _repack_step5_experts_packed(save_directory: str) -> int:
             os.remove(os.path.join(save_directory, fn))
             removed += 1
     shutil.rmtree(spool, ignore_errors=True)
+    _rename_shards_to_standard(save_directory, idx_path, lg)
     lg.info("[REPACK] DONE fused=%d removed_originals=%d elapsed=%ds", len(new_fused), removed, int(time.time() - t0))
     return len(new_fused)
+
+
+def _rename_shards_to_standard(save_directory: str, idx_path: str, lg) -> None:
+    """Rename repacked shards to the standard ``quant_model_weights-NNNNN-of-NNNNN`` sequence."""
+    import re
+
+    with open(idx_path, encoding="utf-8") as f:
+        index = json.load(f)
+    wmap = index["weight_map"]
+    files = sorted(set(wmap.values()) - {"quant_model_weights-mtp.safetensors"})
+    if not files:
+        return
+    total = len(files)
+    total_str = "%05d" % total
+    pat = re.compile(r"^quant_model_weights-(\d{5})-of-(\d{5})\.safetensors$")
+    std_idx = {}
+    legacy = []
+    for fn in files:
+        m = pat.match(fn)
+        if m:
+            std_idx[fn] = int(m.group(1))
+        else:
+            legacy.append(fn)
+    plan = {}  # old_name -> new_name
+    for old_name, idx_num in std_idx.items():
+        std_name = "quant_model_weights-%05d-of-%s.safetensors" % (idx_num, total_str)
+        if old_name != std_name:
+            plan[old_name] = std_name
+    next_idx = max(std_idx.values(), default=0) + 1
+    for old_name in legacy:
+        plan[old_name] = "quant_model_weights-%05d-of-%s.safetensors" % (next_idx, total_str)
+        next_idx += 1
+    if not plan:
+        return
+    missing = [f2 for f2 in files if not os.path.exists(os.path.join(save_directory, f2))]
+    if missing:
+        raise InvalidModelError(
+            "index %s references missing shard(s): %s" % (idx_path, missing[:5]),
+            action="Regenerate the artifact from a full quantization run.",
+        )
+    planned = set(plan.values())
+    existing_names = set(os.listdir(save_directory))
+    collide = planned & (existing_names - set(plan.keys()))
+    if collide:
+        raise InvalidModelError(
+            "rename target %s collides with an existing file in %s" % (sorted(collide)[:3], idx_path),
+            action="Remove stale shards and rerun the quantization.",
+        )
+    done = []  # (new_path, old_path) pairs for rollback
+    tmp = idx_path + ".tmp"
+    try:
+        for key in wmap:
+            if wmap[key] in plan:
+                wmap[key] = plan[wmap[key]]
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(index, f, indent=4, ensure_ascii=False)
+        for old_name, new_name in plan.items():
+            new_path = os.path.join(save_directory, new_name)
+            if os.path.exists(new_path):
+                raise InvalidModelError(
+                    "target %s already exists; cannot rename %s" % (new_name, old_name),
+                    action="Remove stale shards and rerun the quantization.",
+                )
+            os.rename(os.path.join(save_directory, old_name), new_path)
+            done.append((new_path, os.path.join(save_directory, old_name)))
+        os.replace(tmp, idx_path)
+    except Exception:
+        for new_path, old_path in reversed(done):
+            try:
+                os.rename(new_path, old_path)
+            except OSError:
+                lg.error("[REPACK] rollback failed for %s -> %s; artifact may be inconsistent", new_path, old_path)
+        if os.path.exists(tmp):
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+        raise
+    lg.info("[REPACK] renamed %d shards to standard naming (of %d)", len(plan), total)
 
 
 def _open_shard(path: str, keys):
@@ -866,19 +946,16 @@ class Step5VLModelAdapter(
                 )
             )
             if self.full_config.is_moe_layer(layer_idx):
-                ep_active = int(os.environ.get("MSMODELSLIM_EP", "0")) == 1
                 targets = [
                     f"model.layers.{layer_idx}.moe.gate",
                     f"model.layers.{layer_idx}.share_expert.gate_proj",
                     f"model.layers.{layer_idx}.share_expert.up_proj",
                 ]
-                # v6.2: list experts' gate/up in BOTH modes - non-EP: all experts;
-                # EP: only the LOCAL window (v8c module calls give them hooks/stats;
-                # out-of-window slots are None and must not be named here).
-                if ep_active:
-                    lo, hi = self._expert_range()
-                else:
-                    lo, hi = 0, self.full_config.moe_num_experts
+                # Local expert window: single-process runs get the full
+                # [0, n_experts) range; multi-card layer-wise runs get
+                # this EP shard automatically (dist world_size > 1).
+                # Out-of-window slots are None and must not be named here.
+                lo, hi = self._expert_range()
                 for i in range(lo, hi):
                     targets += [
                         f"model.layers.{layer_idx}.moe.experts.{i}.gate_proj",
@@ -949,7 +1026,11 @@ class Step5VLModelAdapter(
             with open(
                 os.path.join(save_directory, "quant_model_weights.safetensors.index.json"), encoding="utf-8"
             ) as f:
-                art = set(json.load(f)["weight_map"])
+                wm_disk = json.load(f)["weight_map"]
+                art = set(wm_disk)
+                missing_files = sorted(
+                    {v for v in wm_disk.values() if not os.path.exists(os.path.join(save_directory, v))}
+                )
             missing = []
             for k in self.loader.weight_map:
                 if k in art:
@@ -962,6 +1043,13 @@ class Step5VLModelAdapter(
             if missing:
                 get_logger().warning(
                     "step5 coverage audit: %d source keys MISSING from artifact, e.g. %s", len(missing), missing[:5]
+                )
+            elif missing_files:
+                get_logger().warning(
+                    "step5 coverage audit: %d referenced shard file(s) MISSING from %s, e.g. %s",
+                    len(missing_files),
+                    save_directory,
+                    missing_files[:5],
                 )
             else:
                 get_logger().info(

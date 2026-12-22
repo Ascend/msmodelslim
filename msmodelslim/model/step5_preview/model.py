@@ -35,36 +35,7 @@ from typing import Optional, Tuple
 import torch
 import torch.distributed as dist
 from torch import nn
-
-
-def resolve_expert_ep_range(num_experts: int) -> Tuple[int, int, int, int]:
-    """Contiguous expert-parallel shard: (ep_size, ep_rank, start, end).
-
-    EP is opt-in (env ``MSMODELSLIM_EP=1``). Uses the process group when
-    ``torch.distributed`` is initialized, else the ``RANK``/``WORLD_SIZE`` env
-    vars (set by ``setup_distributed``) so per-rank subgraph configs are correct
-    even before dist init completes. Default: full range [0, num_experts).
-    """
-    if num_experts <= 0:
-        return 1, 0, 0, 0
-    if os.environ.get("MSMODELSLIM_EP") != "1":
-        return 1, 0, 0, num_experts
-    if dist.is_initialized() and dist.get_world_size() > 1:
-        world_size = dist.get_world_size()
-        rank = dist.get_rank()
-    else:
-        try:
-            world_size = int(os.environ.get("WORLD_SIZE", "1"))
-            rank = int(os.environ.get("RANK", "0"))
-        except (TypeError, ValueError):
-            return 1, 0, 0, num_experts
-    if world_size <= 1:
-        return 1, 0, 0, num_experts
-    if num_experts % world_size != 0:
-        raise ValueError(f"num_experts {num_experts} not divisible by world_size {world_size}")
-    n_local = num_experts // world_size
-    start = rank * n_local
-    return world_size, rank, start, start + n_local
+from msmodelslim.model.common.utils import resolve_expert_ep_range
 
 
 # --------------------------------------------------------------------------- #

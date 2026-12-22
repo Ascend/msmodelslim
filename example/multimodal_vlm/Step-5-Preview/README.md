@@ -34,6 +34,7 @@ msmodelslim quant \
     --model_path /path/to/Step-5-Preview \
     --save_path /path/to/step_5_w4a4 \
     --device npu \
+    --device_id 0 1 2 3 \
     --model_type Step-5-Preview \
     --quant_type w4a4 \
     --trust_remote_code true
@@ -48,6 +49,7 @@ msmodelslim quant \
     --model_path /path/to/Step-5-Preview \
     --save_path /path/to/step_5_w8a8 \
     --device npu \
+    --device_id 0 1 2 3 \
     --model_type Step-5-Preview \
     --quant_type w8a8 \
     --trust_remote_code true
