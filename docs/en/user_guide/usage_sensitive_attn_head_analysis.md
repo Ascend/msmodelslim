@@ -109,7 +109,7 @@ Set `${METRICS}` to one of the values in the following table:
 
 - **Not yet integrated models**: complete adapter development and registration first, and then proceed to Step 4. For general adaptation requirements, see the [LLM Model Integration Quantization Workflow Guide](../knowledge_base/ptq/llm/integration_guide_large_language_model_quantization.md).
 - **Models already integrated in the support matrix**: general adaptation can be skipped; just confirm the `--model_type` name in use.
-- **Additional algorithm-side interfaces**: `RaCompressAnalysisInterface` is integrated based on type determination - the adapter is recognized by the metric side only if it implements this interface. `get_proj_names()` returns the name fragments of the Q, K, and QKV projection layers (such as `q_proj`, `k_proj`, `qkv_proj`); an empty string means that the projection does not exist and is not treated as "matching all Linear". `get_tokenizer()` returns the tokenizer actually used by the model (usually `AutoTokenizer.from_pretrained(model_path)`). Both are required methods, and the adapter cannot be instantiated if either is missing; when the tokenizer is not provided (returns `None` or raises an exception), the metric side takes the first token of the calibration input following the built-in fallback path and issues a warning. If the adapter does not implement this interface, the default mode (`q_proj`, `k_proj`, `qkv_proj`) is used. For the interface definition, see [ra_compress/interface.py](../../../msmodelslim/processor/analysis/unary_operator/metrics/ra_compress/interface.py).
+- **Additional algorithm-side interfaces**: `RaCompressAnalysisInterface` is integrated based on type determination - the adapter is recognized by the metric side only if it implements this interface. `get_proj_names()` returns the name fragments of the Q, K, and QKV projection layers (such as `q_proj`, `k_proj`, `qkv_proj`); an empty string means that the projection does not exist and is not treated as "matching all Linear". `get_tokenizer()` returns the tokenizer actually used by the model (usually `AutoTokenizer.from_pretrained(model_path)`). Both are required methods, and the adapter cannot be instantiated if either is missing; when the tokenizer is not provided (returns `None` or raises an exception), the metric side takes the first token of the calibration input following the built-in fallback path and issues a warning. If the adapter does not implement this interface, the default mode (`q_proj`, `k_proj`, `qkv_proj`) is used. For the interface definition, see [ra_compress/interface.py](../../../msmodelslim/core/quantization_algorithm/analysis/unary_operator/metrics/ra_compress/interface.py).
 
 After completing or modifying the adapter, run `bash install.sh` again in the repository root so that the registration takes effect.
 
@@ -214,7 +214,7 @@ msmodelslim analyze attn_head \
 | Analysis reports a missing interface or unsupported capability | Complete `RaCompressAnalysisInterface` (`get_proj_names` and `get_tokenizer`) as described in Step 3 and the interface documentation, or switch to a `model_type` that already supports that metric, and then run the analysis command |
 | No induction or echo heads identified | Check whether the model projection layer names are consistent with the name fragments returned by `get_proj_names()`; confirm that its return value is not empty (an empty string means that the projection does not exist and no layer will be matched), and then correct it and rerun the analysis command |
 | Insufficient memory or run failure | Switch to a device with more memory, or reduce the number of devices specified by `--device_id`, and then run the analysis command |
-| `head.pt` fails to load | Confirm the permissions of the save path and make sure it is loaded with `torch.load()` |
+| `head.pt` fails to load | Confirm the permissions of the save path and ensure that it is loaded with `torch.load()` |
 
 ## 8. Terminology
 
@@ -224,14 +224,14 @@ msmodelslim analyze attn_head \
 | RA Compress | KV Cache compression algorithm based on attention head screening | This guide [Step 1](#step-1-confirm-the-recommended-metric) |
 | Induction Head | Attention head with prefix matching capability, good at capturing cross-segment repetition patterns | This guide [Step 5](#step-5-interpret-the-analysis-results-and-deliver-them-to-the-mindie-inference-framework) |
 | Echo Head | Attention head with copying matching capability, tending to copy the information at the corresponding position of the previous segment | This guide [Step 5](#step-5-interpret-the-analysis-results-and-deliver-them-to-the-mindie-inference-framework) |
-| `RaCompressAnalysisInterface` | Interface that a model adapter can optionally implement: both `get_proj_names` and `get_tokenizer` must be implemented | [Interface definition](../../../msmodelslim/processor/analysis/unary_operator/metrics/ra_compress/interface.py) |
+| `RaCompressAnalysisInterface` | Interface that a model adapter can optionally implement: both `get_proj_names` and `get_tokenizer` must be implemented | [Interface definition](../../../msmodelslim/core/quantization_algorithm/analysis/unary_operator/metrics/ra_compress/interface.py) |
 
 ## 9. Interface Documentation List
 
 | API or Capability | Brief Description | Link |
 | --- | --- | --- |
 | `msmodelslim analyze attn_head` | Command-line entry point for Attention Head analysis | [msmodelslim analyze Command-Line API Document](../api_reference/cli/msmodelslim_analyze.md); this guide [Command-Line Preview](#command-line-preview) |
-| `RaCompressAnalysisInterface` | RA Compress interface of the model adapter (`get_proj_names` / `get_tokenizer`) | [Interface definition](../../../msmodelslim/processor/analysis/unary_operator/metrics/ra_compress/interface.py) |
+| `RaCompressAnalysisInterface` | RA Compress interface of the model adapter (`get_proj_names` / `get_tokenizer`) | [Interface definition](../../../msmodelslim/core/quantization_algorithm/analysis/unary_operator/metrics/ra_compress/interface.py) |
 
 ## 10. Security Notes
 

@@ -96,4 +96,4 @@ Normal operation raises no exception (including when the policy iteration comple
 ## 9. Security Notes
 
 - `--trust_remote_code true` executes custom Python code in the model directory; enable it only when the source is confirmed trustworthy.
-- `--save_path` writes the tuning results and history records; make sure the directory is writable and that unexpected data will not be overwritten.
+- `--save_path` writes the tuning results and history records; ensure that the directory is writable and that unexpected data will not be overwritten.

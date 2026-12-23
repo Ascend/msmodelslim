@@ -23,7 +23,7 @@ class DitCacheSearchConfig(cache_ratio=1.3, dit_block_num=None, num_sampling_ste
 ```python
 from msmodelslim.pytorch.multi_modal.dit_cache import DitCacheSearchConfig
 
-# Set the search configuration.
+# Set the search configuration
 config = DitCacheSearchConfig(
     cache_ratio=1.3,
     num_sampling_steps=100
@@ -33,5 +33,4 @@ config = DitCacheSearchConfig(
 ## Notes
 
 1. cache_ratio should be set within a reasonable range. Excessively large values may lead to quality degradation.
-
 2. The time complexity of the search process is proportional to num_sampling_steps.

@@ -22,9 +22,9 @@ $$\mathrm{max\_norm} = 2^{2}\cdot\tfrac{3}{2}=6, \qquad \mathrm{min\_exp}=2-2^{1
 - $\mathrm{max\_norm}$: the upper bound of finite E2M1 values, which is 6.
 - $\mathrm{min\_exp}$: the minimum exponent, which is 0.
 
-| Element | Exponent Bits | Mantissa Bits (Including Implicit) | $e_{\max}$ | $\mathrm{max\_norm}$ |
-|------|--------|------------------|-----------|----------------------|
-| E2M1 | 2 | 3 | 2 | 6 |
+| Element | Sign | Exponent | Mantissa | $e_{\max}$ | $\mathrm{max\_norm}$ | $\mathrm{min\_exp}$ |
+|------|------|------|------|-----------|----------------------|---------------------|
+| E2M1 | 1 | 2 | 1 | 2 | 6 | 0 |
 
 ### 2.2 Quantization Formula
 
@@ -47,7 +47,7 @@ $$x'=x/2^{e_{\mathrm{shared}}},\quad q=\mathrm{clamp}(\mathrm{roundTiesToEven\_t
 
 ### 2.4 Applicable Scenarios and Limitations
 
-- **Applicable**: scenarios with a very high compression requirement, for example [W4A4 MX Dynamic Quantization](../quantization_mode/linear_layer_quantization/term_w4a4_mx_dynamic.md) and [W4A4 MX Dual-Scale Quantization](../quantization_mode/linear_layer_quantization/term_w4a4_mx_dualscale.md).
+- **Applicable**: scenarios with a very high compression requirement, for example [W4A4 MX Dynamic Quantization](../quantization_schema/linear_layer_quantization/term_w4a4_mx_dynamic.md) and [W4A4 MX Dual-Scale Quantization](../quantization_schema/linear_layer_quantization/term_w4a4_mx_dualscale.md).
 - **Limitations**: it depends on hardware MX operators. The accuracy threshold at 4 bits is high. Only the symmetric path is available.
 
 ---
@@ -66,8 +66,8 @@ $$x'=x/2^{e_{\mathrm{shared}}},\quad q=\mathrm{clamp}(\mathrm{roundTiesToEven\_t
 - [Quantization and Dequantization](term_quantization.md): A prerequisite term; it explains the block granularity and symmetric quantization.
 - [MXFP8](term_mxfp8.md): A sibling MX format with the same formula and E4M3/E5M2 elements.
 - [INT4](term_int4.md): A sibling 4-bit format, the integer affine counterpart.
-- [GEMM](../quantization_mode/term_gemm.md): A companion term; low-bit matrix multiplication.
-- [W4A4 MX Dynamic Quantization](../quantization_mode/linear_layer_quantization/term_w4a4_mx_dynamic.md): An application target; the linear layer uses this format.
+- [GEMM](../quantization_schema/term_gemm.md): A companion term; low-bit matrix multiplication.
+- [W4A4 MX Dynamic Quantization](../quantization_schema/linear_layer_quantization/term_w4a4_mx_dynamic.md): An application target; the linear layer uses this format.
 
 ---
 

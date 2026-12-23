@@ -23,5 +23,5 @@ RARopeCompressor(model, tokenizer, cfg)
 ```python
 from msmodelslim.pytorch.ra_compression import RARopeCompressConfig, RARopeCompressor
 config = RARopeCompressConfig(induction_head_ratio=0.14, echo_head_ratio=0.01)
-ra = RARopeCompressor(model, tokenizer, config) 
+ra = RARopeCompressor(model, tokenizer, config)
 ```

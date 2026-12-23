@@ -23,10 +23,10 @@ prune_model_weight(model, config, weight_file_path)
 ```python
 from msmodelslim.common.prune.transformer_prune.prune_model import PruneConfig
 from msmodelslim.common.prune.transformer_prune.prune_model import prune_model_weight
-# Define the configuration class.
+# Define the configuration class
 prune_config = PruneConfig()
 prune_config.set_steps(['prune_blocks', 'prune_bert_intra_block']). \
   add_blocks_params('uniter\.encoder\.encoder\.blocks\.(\d+)\.', {0: 1, 1: 3, 2: 5, 3: 7, 4: 9, 5: 11})
-# Pass in parameters to prune the model.
+# Pass in parameters to prune the model
 prune_model_weight(model, prune_config, weight_file_path = "xxx.ckpt")
 ```

@@ -200,12 +200,12 @@ Configuration example: `dataset: "calibImages"` or the corresponding path.
 
    | Algorithm | Brief Description | Use Cases | Link |
    | --- | --- | --- | --- |
-   | MinMax | Computes scale and zero-point directly from the tensor extrema; low overhead | The basic estimation algorithm for W8A8 quantization | [MinMax](../../quantization_algorithms/minmax/usage_minmax.md) |
-   | SmoothQuant | Migrates activation outliers to the weights through channel-wise scaling | Reduces the difficulty of whole-network static quantization | [SmoothQuant](../../quantization_algorithms/smooth_quant/usage_smooth_quant.md) |
-   | QuaRot | Introduces an orthogonal Walsh-Hadamard rotation matrix to spread activation outlier features | Improves the distribution shift of low-bit multimodal models | [QuaRot](../../quantization_algorithms/quarot/usage_quarot.md) |
-   | KVCache Quant | Quantizes the Key/Value cache tensors in multi-turn image-text conversations | Memory optimization for multi-turn image-text conversations | [KVCache Quant](../../quantization_algorithms/kvcache_quant/usage_kvcache_quant.md) |
+   | MinMax | Computes scale and zero-point directly from the tensor extrema; low overhead | The basic estimation algorithm for W8A8 quantization | [MinMax](../../quantization_algorithm/minmax/usage_minmax.md) |
+   | SmoothQuant | Migrates activation outliers to the weights through channel-wise scaling | Reduces the difficulty of whole-network static quantization | [SmoothQuant](../../quantization_algorithm/smooth_quant/usage_smooth_quant.md) |
+   | QuaRot | Introduces an orthogonal Walsh-Hadamard rotation matrix to spread activation outlier features | Improves the distribution shift of low-bit multimodal models | [QuaRot](../../quantization_algorithm/quarot/usage_quarot.md) |
+   | KVCache Quant | Quantizes the Key/Value cache tensors in multi-turn image-text conversations | Memory optimization for multi-turn image-text conversations | [KVCache Quant](../../quantization_algorithm/kvcache_quant/usage_kvcache_quant.md) |
 
-   > For the complete algorithm list see the [Quantization Algorithm Overview](../../quantization_algorithms/README.md).
+   > For the complete algorithm list see the [Quantization Algorithm Overview](../../quantization_algorithm/README.md).
 
 2. **Algorithm Selection and Tuning**:
    - **Excluding vision-sensitive projection layers (key strategy)**: the visual feature projection layers (such as `*merger*`, `*linear_fc2`, and `*deepstack_merger_list*`) map image patch features into the text token space and are highly sensitive to numerical precision. Explicitly excluding them in the `exclude` list and keeping them as floating-point weights suppresses the collapse of image-text understanding caused by cross-modal alignment error.
@@ -290,7 +290,7 @@ msmodelslim quant \
   --device_id 0
 ```
 
-**Output**: Complete quantized weight files and description files are generated under the specified `--save_path` directory.
+**Output**: Complete quantized weight files and description files are generated in the specified `--save_path` directory.
 
 ## 5. Terminology
 

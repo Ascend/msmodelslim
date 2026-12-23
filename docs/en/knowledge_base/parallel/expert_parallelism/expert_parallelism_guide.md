@@ -20,7 +20,7 @@ This workflow applies to multi-device quantization adaptation for MoE models, es
 | Type | Name | Source or Location | Format or Constraint | Acceptance Method |
 | --- | --- | --- | --- | --- |
 | Input | MoE model adapter | `msmodelslim/model/` (new or existing) | Supports layer-by-layer loading | `--model_type` hits the adapter |
-| Input | Quantization algorithm with DP completeness adaptation completed | `msmodelslim/processor/` | DP support already implemented according to the [Data Parallelism Usage Guide](../data_parallelism/data_parallelism_guide.md) | Multi-device statistics synchronization is correct |
+| Input | Quantization algorithm with DP completeness adaptation completed | `msmodelslim/core/quantization_algorithm/` | DP support already implemented according to the [Data Parallelism Usage Guide](../data_parallelism/data_parallelism_guide.md) | Multi-device statistics synchronization is correct |
 | Deliverable | EP-ified model loading / construction code | `msmodelslim/model/` (modified in place or a new patch module) | Each rank loads only local experts; in a single process it automatically degrades to all experts | On multiple devices, non-local expert modules do not exist on each rank (or are `None` slots) |
 
 ## 4. Process Overview
@@ -41,7 +41,7 @@ flowchart LR
 
 **Action**:
 
-1. Confirm that the model has an MoE structure and that the number of routed experts is divisible by `world_size`. The framework's unified sharding utility [`utils.py`](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/model/common/utils.py) behaves as follows:
+1. Confirm that the model has an MoE structure and that the number of routed experts is divisible by `world_size`. The framework's unified sharding utility [`utils.py`](../../../../../msmodelslim/model/common/utils.py) behaves as follows:
 
    - `world_size <= 1` (distributed not initialized / single process): returns the full range `[0, num_experts)` and EP does not take effect;
    - `world_size > 1`: shards contiguously by `n_local = num_experts // world_size`, and the range of rank `r` is `[r * n_local, (r+1) * n_local)`;
@@ -57,7 +57,7 @@ flowchart LR
 
 **Action**: rewrite the `__init__` and `forward` methods of the MoE class in the model construction file.
 
-- **Form A: monkey-patch the model class** (case: [Kimi-K3 `ep_patches.py`](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/model/kimi_k3/ep_patches.py)):
+- **Form A: monkey-patch the model class** (case: [Kimi-K3 `ep_patches.py`](../../../../../msmodelslim/model/kimi_k3/ep_patches.py)):
 
   1. Locate the MoE block class in the weight directory (for Kimi-K3 it is `KimiSparseMoeBlock`);
   2. Patch the `__init__` method to build a **full-length `ModuleList`** according to `resolve_expert_ep_range(config.num_experts)`, filling non-local experts with `None`:
@@ -72,7 +72,7 @@ flowchart LR
   3. Patch the `forward` method to branch on `use_dp_ep = dist.is_initialized() and dist.get_world_size() > 1`: in a multi-process run, first perform DP token collection (seq_len `all_gather` + `DistHelper.gather_variable_shapes`), compute only the local experts on this rank (`moe_infer_local_experts` iterates over `[start, end)`), then `all_reduce` the local output before computing the latent projection and the shared experts, and finally switch back to this rank's sequence segment; in a single process it takes the full local path;
   4. Call the patch function in the adapter's `init_model`.
 
-- **Form B: native in-repository construction** (case: [DeepSeek-V4 `model.py`](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/model/deepseek_v4/model.py)):
+- **Form B: native in-repository construction** (case: [DeepSeek-V4 `model.py`](../../../../../msmodelslim/model/deepseek_v4/model.py)):
 
   1. In the MoE block constructor, create only local experts directly according to `world_size`:
 
@@ -141,8 +141,8 @@ Reference implementations:
 
 | Case | Brief Description | Link |
 | --- | --- | --- |
-| Kimi-K3 EP integration | monkey-patch the model construction file in the weight directory | [ep_patches.py](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/model/kimi_k3/ep_patches.py) |
-| DeepSeek-V4 EP integration | Native in-repository construction | [model.py](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/model/deepseek_v4/model.py) |
+| Kimi-K3 EP integration | monkey-patch the model construction file in the weight directory | [ep_patches.py](../../../../../msmodelslim/model/kimi_k3/ep_patches.py) |
+| DeepSeek-V4 EP integration | Native in-repository construction | [model.py](../../../../../msmodelslim/model/deepseek_v4/model.py) |
 
 ## 8. Terminology
 
@@ -156,9 +156,9 @@ Reference implementations:
 
 | API or Capability | Brief Description | Link |
 | --- | --- | --- |
-| `resolve_expert_ep_range` / `_get_expert_range` | Local expert range resolution: a single process returns all experts, a multi-process run shards contiguously by `world_size`, and a non-divisible count raises an error | [common/utils.py](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/model/common/utils.py) |
-| `DistHelper` | Module topology classification: `is_shared` / `is_local_only` / `get_shared_modules_slice` | [dist_helper.py](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/utils/distributed/dist_helper.py) |
-| `DistributedAscendV1Saver` | Distributed saving: `local_only` modules are written exclusively, shared modules are assigned by role, and rank 0 merges the results | [ascendv1_distributed.py](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/core/quant_service/modelslim_v1/save/ascendv1_distributed.py) |
+| `resolve_expert_ep_range` / `_get_expert_range` | Local expert range resolution: a single process returns all experts, a multi-process run shards contiguously by `world_size`, and a non-divisible count raises an error | [common/utils.py](../../../../../msmodelslim/model/common/utils.py) |
+| `DistHelper` | Module topology classification: `is_shared` / `is_local_only` / `get_shared_modules_slice` | [dist_helper.py](../../../../../msmodelslim/utils/distributed/dist_helper.py) |
+| `DistributedAscendV1Saver` | Distributed saving: `local_only` modules are written exclusively, shared modules are assigned by role, and rank 0 merges the results | [ascendv1_distributed.py](../../../../../msmodelslim/core/quant_service/modelslim_v1/save/ascendv1_distributed.py) |
 | `--device npu --device_id 0 1 ...` | Multi-device quantization entry (EP takes effect after distributed initialization) | [One-Click Quantization Usage Guide](../../../user_guide/usage_one_click_quantization.md) |
 
 ## 10. Product Form and Resource Constraints

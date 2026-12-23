@@ -136,4 +136,4 @@ flowchart LR
 
 | Term | Brief Description | Link |
 | --- | --- | --- |
-| Quantization (PTQ) | Post-Training Quantization: after model training is complete, directly quantize the weights and activations without retraining | [PTQ Knowledge](../knowledge_base/ptq) |
+| Quantization (PTQ) | Post-Training Quantization: after model training is complete, directly quantize the weights and activations without retraining | [PTQ Knowledge](../knowledge_base/ptq/README.md) |

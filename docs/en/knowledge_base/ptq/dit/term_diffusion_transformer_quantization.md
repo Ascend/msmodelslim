@@ -20,7 +20,7 @@ Diffusion Transformer quantization ([Diffusion Transformer Quantization](./term_
 Diffusion Transformer (DiT) uses the Transformer structure to completely replace the U-Net backbone of traditional diffusion models, and has the following characteristics:
 
 - **Multi-step iterative denoising**: generating a single image or a continuous video requires dozens of denoising forward passes (such as 20 to 50 steps), with a different noise timestep (Timestep) embedding fed in at each step.
-- **No autoregression and no KV cache**: DiT is a pure forward network of dense matrix computation and does not have the KV cache memory growth problem of autoregressive text generation; its inference latency is limited by high compute throughput (Compute-bound).
+- **No autoregression and no KV cache**: DiT is a pure forward network of dense matrix computation and does not have the KV cache memory growth problem of autoregressive text generation; its inference latency is limited by compute (Compute-bound).
 - **Multiple conditioning branches and mixture of experts**: advanced DiT models (such as Wan2.2 and FLUX) often contain text-encoding cross-attention channels, or multi-expert networks decoupled for different noise stages (such as a high-noise / low-noise expert).
 
 ### 2.2 Core Quantization Characteristics

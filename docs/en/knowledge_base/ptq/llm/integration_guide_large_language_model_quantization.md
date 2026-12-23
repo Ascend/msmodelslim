@@ -49,7 +49,7 @@ msmodelslim/model/{model_name}/
 
 **Action**:
 
-In `loader.py`, inherit from [BaseModelAdapterLoader](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/model/plugin_factory/base_loader.py), and specify the import path of the adapter class through `ADAPTER_CLASS_PATH`:
+In `loader.py`, inherit from [BaseModelAdapterLoader](../../../../../msmodelslim/model/plugin_factory/base_loader.py), and specify the import path of the adapter class through `ADAPTER_CLASS_PATH`:
 
 ```python
 # msmodelslim/model/{model_name}/loader.py
@@ -69,13 +69,13 @@ class {ModelName}AdapterLoader(BaseModelAdapterLoader):
 **Action**:
 
 1. **Base Model Class Selection**:
-   - If the model is implemented on HuggingFace Transformers, inheriting from [TransformersModel](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/model/common/transformers.py) is recommended (it already provides generic implementations of tokenization batching, base model loading, and KVCache control).
-   - If the model structure is highly customized and cannot be loaded through Transformers, inherit directly from [BaseModelAdapter](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/model/base.py).
+   - If the model is implemented on HuggingFace Transformers, inheriting from [TransformersModel](../../../../../msmodelslim/model/common/transformers.py) is recommended (it already provides generic implementations of tokenization batching, base model loading, and KVCache control).
+   - If the model structure is highly customized and cannot be loaded through Transformers, inherit directly from [BaseModelAdapter](../../../../../msmodelslim/model/base.py).
 
 2. **Core Quantization Interface**:
-   - **[`ModelSlimPipelineInterfaceV1`](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/core/runner/pipeline_interface.py) (must be implemented)**: the core model pipeline interface (equivalent to `PipelineInterface`), which the scheduler uses to drive quantization.
+   - **[`ModelSlimPipelineInterfaceV1`](../../../../../msmodelslim/core/runner/pipeline_interface.py) (must be implemented)**: the core model pipeline interface (equivalent to `PipelineInterface`), which the scheduler uses to drive quantization.
 
-3. **Optional Algorithm Extension Interfaces** (all defined in [Interface Hub](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/model/interface_hub.py)):
+3. **Optional Algorithm Extension Interfaces** (all defined in [Interface Hub](../../../../../msmodelslim/model/interface_hub.py)):
    - **`IterSmoothInterface` / `FlexSmoothQuantInterface`**: if the quantization scheme needs outlier smoothing suppression (such as IterSmooth / FlexSmoothQuant), inherit this interface and declare the smoothable Norm-Linear and Up-Down subgraph operator pairs in the network.
    - **`QuaRotInterface`**: if the scheme needs a rotation matrix to smooth outliers, inherit this interface.
    - **`StandingHighWithExperienceInterface`**: inherit this when using the "expert-experience ceiling-probing strategy" in automatic precision tuning.
@@ -98,7 +98,7 @@ class {ModelName}ModelAdapter(
 
 ### Step 4: Implement the Pipeline Core Interface Methods
 
-**Objective**: Implement the methods declared in [ModelSlimPipelineInterfaceV1](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/core/runner/pipeline_interface.py) so that the scheduler (Runner) can drive the model's data preprocessing, loading, and layer-wise quantization as a whole.
+**Objective**: Implement the methods declared in [ModelSlimPipelineInterfaceV1](../../../../../msmodelslim/core/runner/pipeline_interface.py) so that the scheduler (Runner) can drive the model's data preprocessing, loading, and layer-wise quantization as a whole.
 
 **Action**:
 
@@ -223,9 +223,9 @@ Add configuration items in `config/config.ini` (note: the key names in the three
 
 | API or Capability | Brief Description | Link |
 | --- | --- | --- |
-| Interface Hub | A centralized definition and summary of the interfaces that quantization mechanisms and algorithm components require from models | [Interface Hub](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/model/interface_hub.py) |
+| Interface Hub | A centralized definition and summary of the interfaces that quantization mechanisms and algorithm components require from models | [Interface Hub](../../../../../msmodelslim/model/interface_hub.py) |
 | LLM Quantization Usage Guide | The complete standard LLM quantization workflow, configuration protocol, and out-of-the-box examples | [LLM Quantization Usage Guide](usage_large_language_model_quantization.md) |
 | modelslim_v1 Configuration Description | Field descriptions of task-level configuration such as `runner`/`process`/`save`/`dataset` | [modelslim_v1 Configuration Description](../../../api_reference/config/quant/modelslim_v1.md) |
 | One-Click Quantization Usage Guide | One-click quantization CLI entry point and complete command parameter reference | [One-Click Quantization Usage Guide](../../../user_guide/usage_one_click_quantization.md) |
 | Auto Tuning Usage Instructions | Sensitive layer analysis, rollback candidates, and tuning strategy descriptions | [Auto Tuning Usage Instructions](../../../user_guide/usage_auto_precision_tuning.md) |
-| Quantization Algorithm Overview | Detailed description of outlier smoothing suppression and the various quantization algorithms | [Quantization Algorithm Overview](../../quantization_algorithms/README.md) |
+| Quantization Algorithm Overview | Detailed description of outlier smoothing suppression and the various quantization algorithms | [Quantization Algorithm Overview](../../quantization_algorithm/README.md) |

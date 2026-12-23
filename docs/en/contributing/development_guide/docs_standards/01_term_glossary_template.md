@@ -81,7 +81,7 @@
 > 1. Use hyperlinks to point to other terminology encyclopedia entries: `[entry_name](./term_xxx.md)`.
 > 2. Avoid plain-text entry names (a clickable jump must be guaranteed).
 > 3. Related terms should cover the necessary relationships and be supplemented appropriately according to the breadth of the entry's knowledge.
-> 4. After each related term, it is recommended to briefly describe the relationship type in parentheses or after a colon. Relationship types include but are not limited to:
+> 4. After each related term, you are advised to briefly describe the relationship type in parentheses or after a colon. Relationship types include but are not limited to:
 >    the parent concept / a subordinate concept / a similar algorithm / a comparison algorithm / a prerequisite term / a follow-up term / a companion term / an application target / an evaluation metric.
 > 5. If this section references terms that are not explained in the body of this entry, they should also be hyperlinks.
 > 6. The anchor text of an entry link is the entry name, without book-title marks (consistent with the level-1 heading of the entry); book-title marks are added only when a document title is mentioned separately in the body text, according to CE-05 of the [Common Checklist](00_common_checklist.md).

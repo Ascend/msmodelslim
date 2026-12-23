@@ -2,7 +2,7 @@
 
 ## 1. Scope
 
-This guide is intended for developers and algorithm engineers who need to identify quantization-sensitive layers at the **Attention module** granularity through the `msmodelslim analyze attn` command line, and adjust the quantization YAML accordingly. The analysis outputs a sensitivity ranking by Attention module; the typical landing scenario today is to identify modules that must fall back together with FA (Flash Attention) class attention quantization (such as `fa3_quant`), rather than falling back by single linear layer.
+This guide is intended for developers and algorithm engineers who need to identify quantization-sensitive layers at the **Attention module** granularity through the `msmodelslim analyze attn` command line, and adjust the quantization YAML accordingly. The analysis outputs a sensitivity ranking by Attention module; the typical landing scenario today is to identify, in combination with Flash Attention (FA) class attention quantization (such as `fa3_quant`), the modules that need fallback, rather than falling back by single linear layer.
 
 **Applicable scenarios**:
 
@@ -78,7 +78,7 @@ Set `${METRICS}` to one of the values in the following table:
 
 | Optional Metric | Applicable Description | Algorithm Description | Recommendation |
 | --- | --- | --- | --- |
-| `mse` | MSE of the attention output under floating-point and quantized weights, used for FA quantization fallback | [Attention MSE](../knowledge_base/quantization_algorithms/attention_mse/term_attention_mse.md) | The only optional metric at present; just select it |
+| `mse` | MSE of the attention output under floating-point and quantized weights, used for FA quantization fallback | [Attention MSE](../knowledge_base/quantization_algorithm/attention_mse/term_attention_mse.md) | The only optional metric at present; just select it |
 
 **Output**: the selected `${METRICS}`.
 
@@ -106,7 +106,7 @@ Set `${METRICS}` to one of the values in the following table:
 
 - **Not yet integrated models**: complete adapter development and registration first, and then proceed to Step 4. For general adaptation requirements, see the [LLM Model Integration Quantization Workflow Guide](../knowledge_base/ptq/llm/integration_guide_large_language_model_quantization.md).
 - **Models already integrated in the support matrix**: general adaptation can be skipped; just confirm the `--model_type` name in use.
-- **Additional algorithm-side interfaces**: if the selected metric requires additional analysis interfaces, complete them as described in the algorithm documentation (see [Quantization Algorithm Overview - Sensitive Layer Analysis Algorithms](../knowledge_base/quantization_algorithms/README.md#3-sensitive-layer-analysis-algorithms) for the entry point).
+- **Additional algorithm-side interfaces**: if the selected metric requires additional analysis interfaces, complete them as described in the algorithm documentation (see [Quantization Algorithm Overview - Sensitive Layer Analysis Algorithms](../knowledge_base/quantization_algorithm/README.md#3-sensitive-layer-analysis-algorithms) for the entry point).
 
 After completing or modifying the adapter, run `bash install.sh` again in the repository root so that the registration takes effect.
 
@@ -194,7 +194,7 @@ Replace the variables with actual values as described in the [Command-Line Previ
 | Term | Brief Description | Link |
 | --- | --- | --- |
 | Model adaptation | Integration and registration of a new model | [LLM Model Integration Quantization Workflow Guide](../knowledge_base/ptq/llm/integration_guide_large_language_model_quantization.md) |
-| Sensitive layer analysis algorithm | Various sensitivity metrics used by `msmodelslim analyze` (such as Attention MSE) | [Quantization Algorithm Overview - Sensitive Layer Analysis Algorithms](../knowledge_base/quantization_algorithms/README.md#3-sensitive-layer-analysis-algorithms) |
+| Sensitive layer analysis algorithm | Various sensitivity metrics used by `msmodelslim analyze` (such as Attention MSE) | [Quantization Algorithm Overview - Sensitive Layer Analysis Algorithms](../knowledge_base/quantization_algorithm/README.md#3-sensitive-layer-analysis-algorithms) |
 
 ## 9. Interface Documentation List
 

@@ -60,7 +60,7 @@ For the detailed method, see the [Quantization Inference Accuracy Anomaly Locati
 
 One-click quantization is based on the msModelSlim best practice library, automatically matches the optimal configuration, and freely combines quantization pipelines through YAML. In addition to command-line parameters, it also supports:
 
-- **Multiple quantization algorithms**: outlier suppression, linear quantization, KV Cache, FA3, and others. For the algorithm overview and configuration fields, see the [Quantization Algorithm Overview](../knowledge_base/quantization_algorithms/README.md).
+- **Multiple quantization algorithms**: outlier suppression, linear quantization, KV Cache, FA3, and others. For the algorithm overview and configuration fields, see the [Quantization Algorithm Overview](../knowledge_base/quantization_algorithm/README.md).
 - **Multiple export formats**: AscendV1, compressed-tensors, MindIE SD, and others. For format selection and compatibility, see [Quantization Formats](../knowledge_base/quantization_format/README.md).
 
 For detailed usage, see the [One-Click Quantization Usage Guide](usage_one_click_quantization.md), which explains each parameter of the `msmodelslim quant` command step by step.

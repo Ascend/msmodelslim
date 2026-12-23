@@ -20,7 +20,7 @@ You are advised to enable **address space layout randomization** (ASLR) at level
 
  1. Ensure that the directory permissions are `750`.
 
- 2. When providing input files to the tool as command inputs, it is recommended that the file owner matches the process owner of the tool and that file permissions restrict write access for `group` and `others`. By default, tool files written to the drive are not writable by others. You can manually control the permissions for the generated files as needed.
+ 2. When providing input files to the tool as command inputs, you are advised to ensure that the file owner matches the process owner of the tool and that file permissions restrict write access for `group` and `others`. By default, tool files written to disk are not writable by others. You can manually control the permissions for the generated files as needed.
 
  3. Proper permission control is essential during installation and use. For details, see the following table.
 
@@ -162,7 +162,7 @@ While unsafe functions are not forcibly disabled, you are advised to use their s
 
 ## Communication Matrix
 
-| No.| Code Repository        | Function      | Source Device | Source IP Address        | Source Port| Destination Device| Destination IP Address       | Destination Port<br>(Listening)| Protocol| Port Description          | Port Configuration    | Listening Port Configurable (Yes/No)         | Authentication Mode| Encryption Mode| Plane   | Version    | Special Scenarios| Remarks|
+| No.| Code Repository        | Function      | Source Device | Source IP address        | Source Port| Destination Device| Destination IP address       | Destination Port<br>(Listening)| Protocol| Port Description          | Port Configuration    | Listening Port Configurable (Yes/No)         | Authentication Mode| Encryption Mode| Plane   | Version    | Special Scenarios| Remarks|
 |:---|:------------|:---------|:-----|:------------| :----- |:-----|:------------|:--------------| :--- |:---------------|:---------|:-------------------| :------- | :------- |:--------|:-------|:-----| :--- |
 | 1  | msModelSlim | Inter-card communication for quantization| Single-node multi-device| 127.0.0.1 |        | Single-node multi-device| 127.0.0.1 | Dynamic search. The default value is 29500-29599. The value ranges from 1024 to 65535.   | TCP  | Dynamically searches for an available port for inter-card communication. Search starts at 29500 by default, and the tool tries up to 100 ports. You can specify the port through the `MASTER_PORT` environment variable. The port must be in the range from 1024 to 65535.| N/A     | Yes (using the `MASTER_PORT` environment variable)               |  |   | Service plane    | master | None   |      |
 | 2  | msModelSlim | Multi-process context sharing| Local on a single node| N/A (Unix domain socket)|        | Local on a single node| N/A (Unix domain socket)| N/A (using the Linux abstract namespace) | Unix domain socket | Shares inter-process context data through Unix domain sockets. By default, the Linux abstract namespace is used (`@peercred_manager_<pid>_<timestamp>`), so no socket file is created on the filesystem. Authentication is performed at the kernel level using `SO_PEERCRED`, allowing connections only from processes with the same UID. | N/A| The abstract socket name can be specified programmatically. | Kernel-level UID authentication with `SO_PEERCRED`| N/A (local communication)| Service plane| master | Linux only|      |

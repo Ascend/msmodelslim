@@ -20,12 +20,12 @@ quant(states_tensor: torch.Tensor, qkv: str)
 ## Sample
 
 ```python
-from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.fa_quant import FAQuantizer 
-from msmodelslim import logger 
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.fa_quant import FAQuantizer
+from msmodelslim import logger
 
 self.fa_quantizer = FAQuantizer(self.config, logger)
 
-# Note: The FA quantization function requires that Q, K, and V are all passed in once; otherwise, an incomplete input error will be raised.
+# Note: The FA quantization function requires that Q, K, and V are all passed in once; otherwise, an incomplete input error will be raised
 query_states = self.fa_quantizer.quant(query_states, qkv="q")
 key_states = self.fa_quantizer.quant(key_states, qkv="k")
 value_states = self.fa_quantizer.quant(value_states, qkv="v")

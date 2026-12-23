@@ -21,36 +21,36 @@ Install msModelSlim. For details, see the [msModelSlim Installation Guide](../..
 
 2\. Open the training script `vision/references/classification/train.py` of the model to be pruned. Edit the `train.py` file and import the pruning APIs. For details about the pruning APIs, see the `PruneTorch` documentation.
 
-    ```python
-    from msmodelslim.pytorch.prune.prune_torch import PruneTorch
-    ```
+```python
+from msmodelslim.pytorch.prune.prune_torch import PruneTorch
+```
 
 3\. (Optional) Adjust the log output level. After the tuning task is started, the log information of the configured level is displayed on the screen. [Log Level Description](../../api_reference/python_api_v0/common_apis.md#parameters)
 
-    ```python
-    from msmodelslim import set_logger_level
-    set_logger_level("info")        # Set this parameter as needed.
-    ```
+```python
+from msmodelslim import set_logger_level
+set_logger_level("info")        # Set this parameter as needed.
+```
 
 4\. After initializing the network and loading the weights in the original script, use the `PruneTorch` APIs to configure the importance evaluation function, the parameter retention ratio for operator nodes, and the pruning rate.
 
-    ```python
-    desc = PruneTorch(model, torch.ones([1, 3, 224, 224]).type(torch.float32)).prune(0.8)
-    ```
+```python
+desc = PruneTorch(model, torch.ones([1, 3, 224, 224]).type(torch.float32)).prune(0.8)
+```
 
 5\. Start the model pruning task. You are advised to use the final learning rate from the original training process and execute training for 10 epochs.
 
-    ```bash
-    python3 train.py --model vgg16 --lr 1e-5 --epochs 10 --pretrained --batch-size 256 -j 48
-    ```
+```bash
+python3 train.py --model vgg16 --lr 1e-5 --epochs 10 --pretrained --batch-size 256 -j 48
+```
 
-    This process generates a pruned model for subsequent training tasks.
+This process generates a pruned model for subsequent training tasks.
 
 6\. During subsequent evaluation steps, load the model pruning information returned in step 4 by referring to the following configuration example.
 
-    ```python
-    PruneTorch(model, torch.ones([1, 3, 224, 224]).type(torch.float32)).prune_by_desc(desc)
-    ```
+```python
+PruneTorch(model, torch.ones([1, 3, 224, 224]).type(torch.float32)).prune_by_desc(desc)
+```
 
 ## 2. Weight Pruning for Transformer Models
 
@@ -77,39 +77,39 @@ The following procedure uses a transformer model under the PyTorch framework as 
 
 2. Create a Python script for the model to be pruned, for example, `test_prune_model.py`. Edit the `test_prune_model.py` file and import the following APIs. For details about the pruning APIs, see the pruning API descriptions.
 
-    ```python
-    from msmodelslim.common.prune.transformer_prune.prune_model import PruneConfig
-    from msmodelslim.common.prune.transformer_prune.prune_model import prune_model_weight
-    ```
+```python
+from msmodelslim.common.prune.transformer_prune.prune_model import PruneConfig
+from msmodelslim.common.prune.transformer_prune.prune_model import prune_model_weight
+```
 
 3\. (Optional) Adjust the log output level. After the tuning task is started, the log information of the configured level is displayed on the screen. [Log Level Description](../../api_reference/python_api_v0/common_apis.md#parameters)
 
-    ```python
-    from msmodelslim import set_logger_level
-    set_logger_level("info")        # Set this parameter as needed.
-    ```
+```python
+from msmodelslim import set_logger_level
+set_logger_level("info")        # Set this parameter as needed.
+```
 
 4\. Use the `PruneConfig` APIs to configure parameters for the pruning steps and blocks. For details, see the `PruneConfig` documentation.
 
-    ```python
-    prune_config = PruneConfig()
-    prune_config.set_steps(['prune_blocks', 'prune_bert_intra_block']). \
-        add_blocks_params(pattern="bert.encoder.layer.(\d+).",layer_id_map={0: 0, 1: 2, 2: 4, 3: 6, 4: 8, 5: 10, 6: 11})
-    ```
+```python
+prune_config = PruneConfig()
+prune_config.set_steps(['prune_blocks', 'prune_bert_intra_block']). \
+    add_blocks_params(pattern="bert.encoder.layer.(\d+).",layer_id_map={0: 0, 1: 2, 2: 4, 3: 6, 4: 8, 5: 10, 6: 11})
+```
 
 - Note: If the pruning steps configured in the `set_steps` method contain `prune_blocks`, you must call the `add_blocks_params` method for configuration.
 
 5\. Call the `prune_model_weight` API to invoke pruning configuration items to modify the pre-trained model weights and load the pruned weights into the smaller model, which is generated using smaller initialization parameters.
-    The following example shows how to perform configuration using BERT. When initializing a smaller model, modify the JSON configuration under `bert_config` in advance. For example, set the value of the `intermediate_size` parameter to `1536` and `num_hidden_layers` parameter to `7`. After the modification, import the following content into the Python script:
+The following example shows how to perform configuration using BERT. When initializing a smaller model, modify the JSON configuration under `bert_config` in advance. For example, set the value of the `intermediate_size` parameter to `1536` and `num_hidden_layers` parameter to `7`. After the modification, import the following content into the Python script:
 
-    ```python
-    import modeling # Import the BERT model.
-    bert_config = modeling.BertConfig.from_json_file(bert_config_file) # Load the BERT configuration and initialize a smaller model.
-    bert_model = modeling.BertForQuestionAnswering(bert_config) # Instantiate the BERT model.
-    prune_model_weight(bert_model, prune_config, weight_file_path = "/home/xxx/xxx.pt")   # Configure the target model to be pruned based on the actual model instance, and specify the original model weight file path based on the actual file path.
-    ```
+```python
+import modeling # Import the BERT model.
+bert_config = modeling.BertConfig.from_json_file(bert_config_file) # Load the BERT configuration and initialize a smaller model.
+bert_model = modeling.BertForQuestionAnswering(bert_config) # Instantiate the BERT model.
+prune_model_weight(bert_model, prune_config, weight_file_path = "/home/xxx/xxx.pt")   # Configure the target model to be pruned based on the actual model instance, and specify the original model weight file path based on the actual file path.
+```
 
-    The weight file for a MindSpore model must be in CKPT format. Weight files for the PyTorch framework must be in PT, PTH, PKL, or BIN format. For details, see the `prune_model_weight` documentation.
+The weight file for a MindSpore model must be in CKPT format. Weight files for the PyTorch framework must be in PT, PTH, PKL, or BIN format. For details, see the `prune_model_weight` documentation.
 
 6\. Start the model pruning task to prune the original weights and load them into the smaller model.
 
@@ -129,9 +129,9 @@ You must prepare a model based on the PyTorch framework architecture. The follow
 
 1\. Use the `SparseConfig` APIs to configure sparsity parameters and methods, which generates the sparsity algorithm configuration.
 
-    ```python
-    sparse_config = SparseConfig(method = "magnitude", sparse_ratio = 0.5, progressive = False, uniform = True)
-    ```
+```python
+sparse_config = SparseConfig(method = "magnitude", sparse_ratio = 0.5, progressive = False, uniform = True)
+```
 
 - `method`: specifies the sparsification method. Valid values: `"magnitude"`, `"hessian"`, `"par"`, or `"par_v2"`. Default value: `"magnitude"`.
 - `sparse_ratio`: specifies the sparsification ratio, ranging from 0 to 1. Set this parameter as needed. Default value: `0.5`.
@@ -140,9 +140,9 @@ You must prepare a model based on the PyTorch framework architecture. The follow
 
 2\. Prepare a single batch dataset to serve as the calibration data for the sparsification algorithm.
 
-    ```python
-    test_dataset = [torch.randn(64, 100)]
-    ```
+```python
+   test_dataset = [torch.randn(64, 100)]
+```
 
 3\. Execute the model sparsification tuning task.
 
@@ -150,7 +150,7 @@ You must prepare a model based on the PyTorch framework architecture. The follow
 import torch
 from msmodelslim.pytorch.sparse.sparse_tools import SparseConfig, Compressor
 
-# Define a simple model.
+# Define a simple model
 class SimpleModel(torch.nn.Module):
     def __init__(self):
         super(SimpleModel, self).__init__()
@@ -216,49 +216,48 @@ The following procedure uses a transformer model under the PyTorch framework as 
 
 2\. Create a Python script for the model to be distilled, such as `distill_model.py`. Edit the `distill_model.py` file and import the following APIs. For details about the distillation API specifications, see the distillation API descriptions.
 
-    ```python
-    from msmodelslim.common.knowledge_distill.knowledge_distill import KnowledgeDistillConfig, get_distill_model
-    ```
+```python
+from msmodelslim.common.knowledge_distill.knowledge_distill import KnowledgeDistillConfig, get_distill_model
+```
 
 3\. (Optional) Adjust the log output level. After starting the tuning task, the system displays the distillation tuning log information on the screen.
 
-    ```python
-    from msmodelslim import set_logger_level
-    set_logger_level("info")        # Set this parameter as needed.
-    ```
+```python
+from msmodelslim import set_logger_level
+set_logger_level("info")        # Set this parameter as needed.
+```
 
 4\. Use the `KnowledgeDistillConfig` APIs to configure parameters for model distillation. For details, see the `KnowledgeDistillConfig` documentation.
 
-    ```python
-    distill_config = KnowledgeDistillConfig()
-    distill_config.add_output_soft_label({
-                    "t_output_idx": 1,
-                    "s_output_idx": 1,
-                    "loss_func": [{"func_name": "KDCrossEntropy",
-                                "func_weight": 1,
-                                "temperature": 1}]})
-    ```
+```python
+distill_config = KnowledgeDistillConfig()
+distill_config.add_output_soft_label({
+                "t_output_idx": 1,
+                "s_output_idx": 1,
+                "loss_func": [{"func_name": "KDCrossEntropy",
+                               "func_weight": 1,
+                               "temperature": 1}]})
+```
 
 5\. Use the `get_distill_model` API to invoke distillation configuration items and return a `DistillDualModels` model instance to be distilled. For details, see the `get_distill_model` documentation. The `teacher_model` and `student_model` arguments represent BERT instances. You can modify the JSON configuration under `bert_configs` to initialize BERT models of different sizes.
 
-    ```python
-    distill_model = get_distill_model(teacher_model, student_model, distill_config) # Pass the instances of the teacher and student models.
-    ```
+```python
+distill_model = get_distill_model(teacher_model, student_model, distill_config) # Pass the instances of the teacher and student models.
+```
 
-6\. Train the `DistillDualModels` model instance. For details, refer to the training scripts of the teacher and student models, or visit the official MindSpore or PyTorch websites. The following example shows how to perform configuration using BERT. Modify the key information by referring to the original training code `run_squad.py`, and then execute the command to perform training:
+6\. Train the `DistillDualModels` model instance. For details, refer to the training scripts of the teacher and student models, or visit the official MindSpore or PyTorch websites. The following example shows how to perform configuration using BERT. Modify the key information by referring to the original training code `run_squad.py`, and then run the command to perform training:
 
 - Change `model = modeling.BertForQuestionAnswering(config)` in the original code to `model = distill_model.student_model` to configure the optimizer for the student model.
 - Change `start_logits, end_logits = model(input_ids, segment_ids, input_mask)` in the original code to `loss, student_outputs, teacher_outputs = distill_model(input_ids, segment_ids, input_mask)` and comment out the original loss calculation section to train the `DistillDualModels` model instance.
-After training is complete, you can use the get_student_model method to obtain the trained student model. (For models under the MindSpore framework, you cannot train the DistillDualModels model instance again after executing the get_student_model method.)
 
-7\. Use the `get_student_model` method to obtain the trained student model after training is complete. (For models under the MindSpore framework, you cannot train the `DistillDualModels` model instance again after executing the `get_student_model` method.)
+7\. After training is complete, you can use the `get_student_model` method to obtain the trained student model. (For models under the MindSpore framework, you cannot train the `DistillDualModels` model instance again after executing the `get_student_model` method.)
 
-    ```python
-    student_model = distill_model.get_student_model()
-    ```
+```python
+student_model = distill_model.get_student_model()
+```
 
 8\. Execute the model distillation tuning task to obtain the trained student model.
 
-    ```bash
-    python3 distill_model.py
-    ```
+```bash
+python3 distill_model.py
+```

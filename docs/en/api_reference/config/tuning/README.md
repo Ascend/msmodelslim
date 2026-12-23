@@ -9,7 +9,7 @@ This directory is the field-level reference for msModelSlim auto-tuning configur
 3. **Look up evaluation services**: `evaluation` is dispatched by `type`. Use the [evaluation services](#4-evaluation-services-evaluation-dispatched-by-type) table below to find the corresponding page. Currently only `service_oriented` is available.
 4. **Look up embedded quantization configuration**: the `template` of `standing_high` and `binary_fallback` references a best-practice or `modelslim_v1` task configuration; for protocol pages, see [Quantization Task Configuration Reference Navigation](../quant/README.md); for processor `type` values, see [Configuration Reference Navigation](../README.md). `standing_high_with_experience` does not require a complete hand-written quantization YAML; it is generated from `quant_type` and `structure_configs`.
 
-> Except for this page, every page in this directory is generated from source Pydantic annotations by `skills/docs-management/scripts/gen_config_api_docs.py`. To change a field description, edit the source annotations such as `Field(description=)` and regenerate; do not edit pages that carry a `generated-by` marker directly.
+> Except for this page, every page in this directory is generated from source Pydantic annotations by `tools.config_docgen`. To change a field description, edit the source annotations such as `Field(description=)` and regenerate; do not edit pages that carry a `generated-by` marker directly.
 
 ## 2. Tuning Plan
 

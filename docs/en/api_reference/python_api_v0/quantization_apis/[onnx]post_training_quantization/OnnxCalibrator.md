@@ -21,7 +21,7 @@ OnnxCalibrator(input_model, cfg: QuantConfig, calib_data=None)
 ## Sample
 
 ```python
-from msmodelslim.onnx.squant_ptq import OnnxCalibrator, QuantConfig 
+from msmodelslim.onnx.squant_ptq import OnnxCalibrator, QuantConfig
 quant_config = QuantConfig(disable_names=[],
                      quant_mode=0,
                      amp_num=0)

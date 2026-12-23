@@ -32,14 +32,14 @@ from transformers import AutoTokenizer, AutoModelForCausalLM
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools import FakeQuantizeCalibrator
 if __name__ == '__main__':
     fp16_path = './chatglm2_6b/'  # File path
-    model = AutoModelForCausalLM.from_pretrained(pretrained_model_name_or_path=fp16_path, 
-                                                 local_files_only=True, 
+    model = AutoModelForCausalLM.from_pretrained(pretrained_model_name_or_path=fp16_path,
+                                                 local_files_only=True,
                                                  torch_dtype=torch.float32).cpu()
     tokenizer = AutoTokenizer.from_pretrained(pretrained_model_name_or_path=fp16_path, local_files_only=True,)
-    safetensor_dict = load_file('./quant_model_weight_w8a16.safetensors')  # Use the load_file() function to read a safetensor format file and parse it into a dictionary.
+    safetensor_dic = load_file('./quant_model_weight_w8a16.safetensors')  # Use the load_file() function to read a safetensor format file and parse it into a dictionary.
     with open('./quant_model_description_w8a16.json', 'r', encoding='utf-8') as file:
         description_dict = json.load(file)  # Use the json.load() function to read a file and parse it into a dictionary.
-    fakecalibrator = FakeQuantizeCalibrator(model, None, "cpu", description_dict, safetensor_dict)
+    fakecalibrator = FakeQuantizeCalibrator(model, None, "cpu", description_dict, safetensor_dic)
     model = fakecalibrator.model
 ```
 

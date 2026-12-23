@@ -24,9 +24,9 @@ run_quantize(input_model_path, output_model_path, quant_config)
 from msmodelslim.onnx.post_training_quant import QuantConfig, run_quantize
 def custom_read_data():
     calib_data = []
-    # TODO: Load the dataset, perform data preprocessing, and store the data into calib_data.
+    # TODO: Load the dataset, perform data preprocessing, and store the data into calib_data
     return calib_data
-calib_data = custom_read_data() 
+calib_data = custom_read_data()
 quant_config = QuantConfig(calib_data=calib_data, amp_num=5)
 input_model_path="/home/xxx/Resnet50/resnet50_pytorch.onnx"   # Configure according to the actual path of the model.
 output_model_path="/home/xxx/Resnet50/resnet50_quant.onnx"    # Configure according to the actual path of the model.

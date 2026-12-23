@@ -202,6 +202,7 @@ export SAVE_PATH=/path/to/output/wan22_w4a4f4                # Quantized weight 
 export EVAL_DATA_PATH=/path/to/eval/final_mini_dataset_0_01  # Evaluation dataset path; see Step 5 below for details
 export OUTPUT_DIR=/path/to/output/wan22_verification         # Inference result output directory
 export PYTHONPATH=/path/to/Wan2.2:$PYTHONPATH                # Inference repository path
+export YAML_PATH=/path/to/lab_practice/wan2_2/wan2_2_w4a4f4_mxfp_t2v.yaml   # Quantization configuration file path; see Step 2 for details
 
 # Check the environment versions (must be actually executed in the verification environment)
 npu-smi info
@@ -362,7 +363,7 @@ torchrun --nproc_per_node=4 --master_port=23459 vbench.py \
 
 ## 6. Accuracy Testing
 
-> For accuracy verification of the Wan2.2 generation model, it is recommended to combine **objective metrics with manual subjective evaluation**, focusing on: image clarity, color accuracy, temporal consistency, motion coherence, and whether the object structure degrades.
+> For accuracy verification of the Wan2.2 generation model, you are advised to combine **objective metrics with manual subjective evaluation**, focusing on: image clarity, color accuracy, temporal consistency, motion coherence, and whether the object structure degrades.
 
 ### 6.1 Test Design
 
@@ -414,7 +415,7 @@ ais_bench ais_bench/configs/vbench_examples/eval_vbench_standard.py \
 
 **Output and Record**:
 
-- Result root directory: `./outputs/default/{timestamp}/` (under the current directory where the command is executed)
+- Result root directory: `./outputs/default/{timestamp}/` (in the current directory where the command is executed)
 - Directory structure:
 
   ```text

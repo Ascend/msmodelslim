@@ -37,7 +37,7 @@ from safetensors.torch import load_file
 import json
 # Import weight compression interface
 from msmodelslim.pytorch.weight_compression import CompressConfig, Compressor
-# Prepare the weight file to be compressed and related compression config. Modify according to your actual situation.
+# Prepare the weight file to be compressed and related compression config. Modify according to your actual situation
 weight_path = "./quant_model_weight_w8a8s.safetensors"       # Path of the weight file to be compressed
 json_path = "./quant_model_description_w8a8s.json"          # Path of the description file of the weight file to be compressed
 # Use CompressConfig interface to configure compression parameters and return a config instance
@@ -45,6 +45,6 @@ compress_config = CompressConfig(do_pseudo_sparse=False, sparse_ratio=1, is_debu
 sparse_weight = load_file(weight_path)
 with open(json_path, 'r') as f:
     quant_model_description = json.load(f)
-# Use Compressor interface, passing in the loaded compression config and the weight file to be compressed.
+# Use Compressor interface, passing in the loaded compression config and the weight file to be compressed
 compressor = Compressor(config=compress_config, weight=sparse_weight, quant_model_description=quant_model_description)
 ```

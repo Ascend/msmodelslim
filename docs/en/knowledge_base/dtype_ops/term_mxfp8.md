@@ -18,10 +18,10 @@
 - E8M0: $e\in[-127,127]$; when encoded as an unsigned 8-bit value it is written as $e+127$, and $0\mathrm{xFF}$ is reserved for NaN.
 - Elements: E4M3 by default ($e_{\max}=8$, $\mathrm{max\_norm}=448$), with E5M2 optional ($e_{\max}=15$, $\mathrm{max\_norm}=57344$).
 
-| Element | Exponent Bits | Mantissa Bits (Including Implicit) | $e_{\max}$ | $\mathrm{max\_norm}$ | $\mathrm{min\_exp}$ |
-|------|--------|------------------|-----------|----------------------|---------------------|
-| E4M3 | 4 | 5 | 8 | 448 | $-6$ |
-| E5M2 | 5 | 4 | 15 | 57344 | $-14$ |
+| Element | Sign | Exponent | Mantissa | $e_{\max}$ | $\mathrm{max\_norm}$ | $\mathrm{min\_exp}$ |
+|------|------|------|------|-----------|----------------------|---------------------|
+| E4M3 | 1 | 4 | 3 | 8 | $2^{8}\times 1.75=448$ | $-6$ |
+| E5M2 | 1 | 5 | 2 | 15 | $2^{15}\times 1.75=57344$ | $-14$ |
 
 ### 2.2 Quantization Formula
 
@@ -48,14 +48,14 @@ Subtracting $e_{\max}$ places the largest element in the block at the upper edge
 
 ### 2.4 Applicable Scenarios and Limitations
 
-- **Applicable**: 8-bit deployment where outliers are numerous and the scale overhead should be amortized, for example [W8A8 MX Dynamic Quantization](../quantization_mode/linear_layer_quantization/term_w8a8_mx_dynamic.md).
+- **Applicable**: 8-bit deployment where outliers are numerous and the scale overhead should be amortized, for example [W8A8 MX Dynamic Quantization](../quantization_schema/linear_layer_quantization/term_w8a8_mx_dynamic.md).
 - **Limitations**: the benefit depends on hardware MX operators. Only the symmetric path is available.
 
 ---
 
 ## 3. Related Workflows
 
-- [Quantization Data Type Ops Usage Guide](usage_dtype_ops.md): the calling steps for the functions of this type, including `fmt`, whose default is `e4m3`.
+- [Quantization Data Type Ops Usage Guide](usage_dtype_ops.md): the calling steps for tensor-level quantization, dequantization, and parameter computation functions.
 - [One-Click Quantization Usage Guide](../../user_guide/usage_one_click_quantization.md): the execution entry point for quantization tasks.
 - [Quantization Accuracy Tuning Guide](../../user_guide/process_quantization_precision_tuning.md): accuracy problems caused by this format can be diagnosed through this workflow.
 
@@ -68,8 +68,8 @@ Subtracting $e_{\max}$ places the largest element in the block at the upper edge
 - [FP8](term_fp8.md): A sibling 8-bit floating-point format, the per-element counterpart.
 - [MXFP4](term_mxfp4.md): A sibling MX format whose element is E2M1.
 - [INT8](term_int8.md): A sibling 8-bit format, the integer affine counterpart.
-- [GEMM](../quantization_mode/term_gemm.md): A companion term; low-precision matrix multiplication.
-- [W8A8 MX Dynamic Quantization](../quantization_mode/linear_layer_quantization/term_w8a8_mx_dynamic.md): An application target; the linear layer uses this format.
+- [GEMM](../quantization_schema/term_gemm.md): A companion term; low-precision matrix multiplication.
+- [W8A8 MX Dynamic Quantization](../quantization_schema/linear_layer_quantization/term_w8a8_mx_dynamic.md): An application target; the linear layer uses this format.
 
 ---
 

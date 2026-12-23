@@ -27,7 +27,7 @@ get_distill_model(teacher, student, config)
 
 ```python
 from msmodelslim.common.knowledge_distill.knowledge_distill import KnowledgeDistillConfig, get_distill_model
-# Define the configuration.
+# Define the configuration
 distill_config = KnowledgeDistillConfig()
 distill_config.set_hard_label(0.5, 0) \
   .add_inter_soft_label({
@@ -38,7 +38,7 @@ distill_config.set_hard_label(0.5, 0) \
     "loss_func": [{"func_name": "KDCrossEntropy",
              "func_weight": 1}],
     'shape': [2048]
-  }) 
-# Pass in parameters and return the distilled model.
+  })
+# Pass in parameters and return the distilled model
 distill_model = get_distill_model(teacher_model, student_model, distill_config)
 ```

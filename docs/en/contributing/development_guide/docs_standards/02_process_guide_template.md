@@ -144,7 +144,7 @@ flowchart LR
 | {{interface_name}} | {{interface_summary}} | `[{{interface_link_text}}]({{interface_link}})` |
 
 > **Note**:  
-> Keep it an index table only: the command, API, or configuration protocol name, a one-sentence description of its purpose, and a link to the authoritative document. Write the parameter details in the linked document. For tool-oriented workflows, it is recommended to keep this section.
+> Keep it an index table only: the command, API, or configuration protocol name, a one-sentence description of its purpose, and a link to the authoritative document. Write the parameter details in the linked document. For tool-oriented workflows, you are advised to keep this section.
 
 ## 11. [OPTIONAL] Security Notes
 

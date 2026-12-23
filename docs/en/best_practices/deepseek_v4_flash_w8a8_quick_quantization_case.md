@@ -30,7 +30,7 @@
 
 > [!NOTE]
 >
-> The floating-point weights used in this case are DeepSeek-V4-Flash preview (not 0731). The official release DeepSeek-V4-Flash-0731 has the same structure as DSpark; use `--model_type DeepSeek-V4-Flash-0731 --quant_type w4a4c8`. For details, see [DeepSeek quantization notes](../../../example/DeepSeek/README.md#deepseek-v4-flash-0731-w4a4c8-quantization).
+> The floating-point weights used in this case are DeepSeek-V4-Flash preview (not 0731). The official release DeepSeek-V4-Flash-0731 has the same structure as DSpark; use `--model_type DeepSeek-V4-Flash-0731 --quant_type w4a4c8`. For details, see [DeepSeek quantization notes](../../../example/DeepSeek/README.md#deepseek-v4-flash-0731-w4a4c8-量化).
 
 ## 3. Inputs and Deliverables
 
@@ -278,7 +278,7 @@ Parameter description:
 
    When evaluating the quantized model, use the AISBench dataset, service parameters, generation parameters, and post-processing pipeline consistent with the baseline in the paper or on the model card, record the selected accuracy baseline score, and use the `${SAVE_PATH}` quantized model to obtain the quantized result score. This case does not require an additional test of the floating-point model.
 
-   Create the model configuration file `vllm_api_general_chat.py`:
+   Modify the built-in AISBench model configuration file `ais_bench/benchmark/configs/models/vllm_api/vllm_api_general_chat.py`:
 
    ```python
    from ais_bench.benchmark.models import VLLMCustomAPIChat

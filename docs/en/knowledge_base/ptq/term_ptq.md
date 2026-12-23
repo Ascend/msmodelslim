@@ -30,7 +30,7 @@ Different model architectures have different compute patterns and data-flow char
 
 | Architecture Type | Core Model Structure | Inference Compute Characteristics | Core Quantization Challenge and Response |
 | :--- | :--- | :--- | :--- |
-| [LLM Quantization](./llm/term_large_language_model_quantization.md) | Transformer Decoder-only | Autoregressive token-by-token generation, memory-bandwidth bound (Memory-bound); carries a KV cache | Activations have fixed outliers (Outliers) in specific channels, so outlier suppression or rotation algorithms such as [SmoothQuant](../quantization_algorithms/smooth_quant/term_smooth_quant.md) and [QuaRot](../quantization_algorithms/quarot/term_quarot.md) are required; KV cache quantization also needs to be combined in. |
+| [LLM Quantization](./llm/term_large_language_model_quantization.md) | Transformer Decoder-only | Autoregressive token-by-token generation, memory-bandwidth bound (Memory-bound); carries a KV cache | Activations have fixed outliers (Outliers) in specific channels, so outlier suppression or rotation algorithms such as [SmoothQuant](../quantization_algorithm/smooth_quant/term_smooth_quant.md) and [QuaRot](../quantization_algorithm/quarot/term_quarot.md) are required; KV cache quantization also needs to be combined in. |
 | [VLM Quantization](./vlm/term_vision_transformer_quantization.md) | ViT vision encoder + text decoder | Cross-modal heterogeneity; image features are fused into the text space through a projection layer | The distribution characteristics of the vision encoder and the text decoder differ greatly, and the modality-alignment projection layer (Merger/Projection) is sensitive to quantization, so multimodal calibration data is required together with targeted sensitivity protection or cross-modal rotation coordination. |
 | [DiT Quantization](./dit/term_diffusion_transformer_quantization.md) | Diffusion Transformer backbone | Multi-step iterative denoising, no KV cache, compute-intensive (Compute-bound) | The activation distribution is highly dynamic and non-stationary across timesteps (Timestep), so calibration must cover the denoising trajectory of multiple timesteps; multi-expert models need per-expert distribution statistics. |
 
@@ -55,11 +55,11 @@ Different model architectures have different compute patterns and data-flow char
 
 ## 4. Related Terms
 
-- [LLM Quantization](./llm/term_large_language_model_quantization.md): a subordinate concept; PTQ for autoregressive language models.
+- [LLM Quantization](./llm/term_large_language_model_quantization.md): a subordinate concept; PTQ for large language models.
 - [VLM Quantization](./vlm/term_vision_transformer_quantization.md): a subordinate concept; PTQ for multimodal vision-language models.
 - [DiT Quantization](./dit/term_diffusion_transformer_quantization.md): a subordinate concept; PTQ for diffusion Transformer generation models.
 - [Weight Conversion](./convert/term_weight_conversion.md): a companion term for offline reconstruction and format conversion of quantized weights.
-- [SmoothQuant](../quantization_algorithms/smooth_quant/term_smooth_quant.md): a companion algorithm; a commonly used activation outlier suppression technique in PTQ.
+- [SmoothQuant](../quantization_algorithm/smooth_quant/term_smooth_quant.md): a companion algorithm; a commonly used activation outlier suppression technique in PTQ.
 
 ---
 

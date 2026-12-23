@@ -29,7 +29,7 @@ quant_config = QuantConfig(disable_names=disable_names, amp_num=0, input_shape=i
 calib_data = []
 image = cv2.imdecode(np.fromfile("./random_image.jpg", dtype=np.uint8), 1)
 image = cv2.resize(image, (224, 224,), interpolation=cv2.INTER_CUBIC)
-image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB) 
+image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
 image = torch.from_numpy(image).permute(2, 0, 1)/255
 image = image.unsqueeze(0)
 calib_data.append([image])     # Pass in a random image to improve accuracy.

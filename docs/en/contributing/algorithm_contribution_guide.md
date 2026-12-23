@@ -14,10 +14,10 @@ This guide is intended for developers and algorithm engineers who plan to contri
 
 | Category | Description | Example Directory |
 | --- | --- | --- |
-| Outlier suppression | Reshaping the activation or weight distribution before quantization | `processor/anti_outlier/`, `processor/quarot/` |
-| Structural quantization | Weight quantization, activation quantization, KV Cache, Flash Attention (FA), and so on | `processor/quant/` |
-| Model compression | Algorithms such as sparsification that reduce the parameter count or storage footprint | `processor/sparse/` |
-| Sensitive layer analysis | Providing sensitivity metrics for fallback, mixed precision, and compression | `processor/analysis/` |
+| Outlier suppression | Reshaping the activation or weight distribution before quantization | `core/quantization_algorithm/anti_outlier/`, `core/quantization_algorithm/quarot/` |
+| Structural quantization | Weight quantization, activation quantization, KV Cache, Flash Attention (FA), and so on | `core/quantization_algorithm/quant/` |
+| Model compression | Algorithms such as sparsification that reduce the parameter count or storage footprint | `core/quantization_algorithm/sparse/` |
+| Sensitive layer analysis | Providing sensitivity metrics for fallback, mixed precision, and compression | `core/quantization_algorithm/analysis/` |
 
 **Not applicable scenarios**:
 
@@ -31,7 +31,7 @@ This guide is intended for developers and algorithm engineers who plan to contri
 **Prerequisites**:
 
 - You have read [Contributing to MindStudio ModelSlim](contributing_guide.md) and are able to submit Issues and PRs and sign the CLA;
-- You have checked [Quantization Algorithm Overview](../knowledge_base/quantization_algorithms/README.md) and confirmed how the capability to contribute relates to existing algorithms;
+- You have checked [Quantization Algorithm Overview](../knowledge_base/quantization_algorithm/README.md) and confirmed how the capability to contribute relates to existing algorithms;
 - You have selected at least one set of models for the comparison experiments, together with the evaluation or calibration data: the models and data must be publicly available, or already referenced in this repository's documentation or in `lab_practice`; reviewers and other contributors must be able to reproduce the results with the same configuration without private weights or undisclosed datasets;
 - The local development environment can run the project unit tests and pre-commit (see [Coding Standards](development_guide/coding_standards.md) and the [Developer Testing Guide](development_guide/testing_guide.md)).
 
@@ -79,7 +79,7 @@ flowchart TD
 **Operation**: Complete the self-check against the following points. Before submitting, provide the **scenario definition** and the **comparison conclusion**; the scenario must contain at least:
 
 1. **Target object**: The model family or structure type (such as an LLM Decoder, MLA, or diffusion UNet), the quantization mode (such as W4A8, W4A4 MXFP, or C8), or the business constraint (long sequences, limited memory, very little calibration data, and so on);
-2. **Comparison baseline**: the recommended algorithm or combination already available in the framework with the same positioning (see  [Quantization Algorithm Overview](../knowledge_base/quantization_algorithms/README.md));
+2. **Comparison baseline**: the recommended algorithm or combination already available in the framework with the same positioning (see  [Quantization Algorithm Overview](../knowledge_base/quantization_algorithm/README.md));
 3. **Advantage dimensions** (at least one that is quantifiable or reproducible), with the dataset scope and the corresponding metrics (including the baseline and this algorithm); the models and data must be publicly reproducible:
 
    | Dimension | Acceptable Form of Advantage (Example) |
@@ -134,16 +134,16 @@ flowchart TD
 
    ```text
    Algorithm flow:
-       Input: <floating-point weights / activations; whether calibration samples are needed and their form>
-       Steps: <step 1 -> ... -> step N> (such as collecting statistics, computing smoothing coefficients, writing back weights)
-       Output: <the processed weights or structure; the impact on subsequent quantization / compression steps>
-       Relationship with the preceding and following algorithms: <what it usually follows and precedes>
+     Input: <floating-point weights / activations; whether calibration samples are needed and their form>
+     Steps: <step 1 -> ... -> step N> (such as collecting statistics, computing smoothing coefficients, writing back weights)
+     Output: <the processed weights or structure; the impact on subsequent quantization / compression steps>
+     Relationship with the preceding and following algorithms: <what it usually follows and precedes>
    Tunable parameters:
-       Key parameters: <name; meaning; recommended default; reasonable value range>
-       Tuning advice: <which to tune first, and the approximate impact on accuracy / performance>
+     Key parameters: <name; meaning; recommended default; reasonable value range>
+     Tuning advice: <which to tune first, and the approximate impact on accuracy / performance>
    Model-side information requirements:
-       Required from the model: <such as the weights and activations of which layers / substructures, special connection relationships; write "no model-specific requirement" if none>
-       Cross-model generalization: <how the same approach covers different model families or structure variants; what the boundaries are>
+     Required from the model: <such as the weights and activations of which layers / substructures, special connection relationships; write "no model-specific requirement" if none>
+     Cross-model generalization: <how the same approach covers different model families or structure variants; what the boundaries are>
    ```
 
 3. **Can be completed after the initial review**: apart from the required content above, all remaining chapters of the template can be written after the initial review passes.
@@ -185,7 +185,7 @@ flowchart TD
 
 1. **Complete the remaining RFC chapters (detailed design)**: Write all the content agreed to be completed after the initial review passes (such as 3.2-3.5, test design, risks, prior art, open issues, and appendix), and refine the overall design to a codeable level: main module responsibilities, configuration fields and constraints, calibration / runtime requirements, relationship with the preceding and following algorithms, and the test plan. The details should still avoid implementation noise irrelevant to the review; the criterion is "a developer can start working according to the RFC".
 
-2. **Code implementation**: The landing point follows the RFC and may involve algorithm components, application flows, domain or model adaptation, and so on. Follow [Coding Standards](development_guide/coding_standards.md) and pre-commit; do not introduce large dependencies unrelated to the scenario. The following uses **Processor integration** as an example to describe the integration process (see `msmodelslim/processor/anti_outlier/smooth_quant/`); other landing points can follow the RFC and the existing repository conventions by analogy.
+2. **Code implementation**: The landing point follows the RFC and may involve algorithm components, application flows, domain or model adaptation, and so on. Follow [Coding Standards](development_guide/coding_standards.md) and pre-commit; do not introduce large dependencies unrelated to the scenario. The following uses **Processor integration** as an example to describe the integration process (see `msmodelslim/core/quantization_algorithm/anti_outlier/smooth_quant/`); other landing points can follow the RFC and the existing repository conventions by analogy.
 
    > **RFC -> Processor code landing point:**
    >
@@ -198,7 +198,7 @@ flowchart TD
    Recommended directory:
 
    ```text
-   msmodelslim/processor/<category>/<algo_name>/
+   msmodelslim/core/quantization_algorithm/<category>/<algo_name>/
    ├── __init__.py          # Exports Config and Processor
    ├── processor.py         # The Config and Processor body and registration
    ├── interface.py         # [Optional] Model adaptation interface; define it when model-specific structures are used, otherwise omit it
@@ -211,7 +211,7 @@ flowchart TD
    - **Processor preprocessing/postprocessing (corresponding to the algorithm end-to-end flow)**: Land the RFC flow in the session lifecycle -- the common hooks are `preprocess` / `process` / `postprocess`. When calibration data is needed, complete "attach statistics -> run the calibration data -> rewrite the structure or write back the parameters with the statistics"; when `is_data_free()` is true, the data-dependent path can be skipped. Specify the statistical object, the scope, and the skip or warning policy when there is no statistic or no hit; keep compatible with the data and structure assumptions of the preceding and following `spec.process` steps.
    - **Model adaptation interface (corresponding to the model generalization mechanism)**: If the algorithm needs model-specific structures or information, define the information requirement stated in the RFC as an Interface, implement it with a ModelAdapter, and provide at least one reference adaptation; when the interface is not implemented, there should be a diagnosable fallback or an explicit failure. It can be omitted when no model-specific information is needed.
 
-3. **Unit tests (in step with the implementation)**: Add tests as you develop rather than all at once after the implementation is finished. The path corresponds to the source directory (example: `msmodelslim/processor/.../xxx.py` -> `test/cases/processor/.../test_xxx.py`); other modules follow the existing `test/cases/` convention. At least cover the Config validation, the core computation and boundaries, the critical paths of the Processor under mocks or small-scale fake data, and typical failure branches; algorithms that need calibration can use mocks or fake data so that CI does not depend on large model weights. Execute according to [Developer Testing Guide](development_guide/testing_guide.md) and confirm that the line coverage of the code related to this change exceeds 80%.
+3. **Unit tests (in step with the implementation)**: Add tests as you develop rather than all at once after the implementation is finished. The path corresponds to the source directory (example: `msmodelslim/core/quantization_algorithm/.../xxx.py` -> `test/cases/core/quantization_algorithm/.../test_xxx.py`); other modules follow the existing `test/cases/` convention. At least cover the Config validation, the core computation and boundaries, the critical paths of the Processor under mocks or small-scale fake data, and typical failure branches; algorithms that need calibration can use mocks or fake data so that CI does not depend on large model weights. Execute according to [Developer Testing Guide](development_guide/testing_guide.md) and confirm that the line coverage of the code related to this change exceeds 80%.
 
 **Output**: the RFC with a complete detailed design; mergeable code consistent with the RFC; passing unit tests (coverage met).
 
@@ -228,14 +228,14 @@ flowchart TD
 | Deliverable | Requirement |
 | --- | --- |
 | Terminology entry | Applicable and not applicable scenarios are clearly stated; follow [Terminology Entry Template](development_guide/docs_standards/01_term_glossary_template.md) |
-| Usage guide | Recommended starting configuration and tuning priority, avoiding a bare list of fields; follow [Process Guide Template](development_guide/docs_standards/02_process_guide_template.md) |
-| Algorithm overview registration | Update the corresponding table and selection advice in [Quantization Algorithm Overview](../knowledge_base/quantization_algorithms/README.md) |
+| Usage guide | Recommended starting configuration and tuning priority, avoiding a bare list of fields; follow [Workflow Guide Template](development_guide/docs_standards/02_process_guide_template.md) |
+| Algorithm overview registration | Update the corresponding table and selection advice in [Quantization Algorithm Overview](../knowledge_base/quantization_algorithm/README.md) |
 | Best practice | At least one reproducible configuration in `lab_practice/` (if applicable) |
 
 Recommended documentation directory:
 
 ```text
-docs/en/knowledge_base/quantization_algorithms/<algo_name>/
+docs/en/knowledge_base/quantization_algorithm/<algo_name>/
 ├── term_<name>.md
 └── usage_<name>.md
 ```
@@ -288,13 +288,13 @@ Before merging, both the scenario advantage justification and the minimum thresh
 | Comparison experiment | At least one publicly obtainable model and dataset; the baseline configuration, this algorithm's configuration, the metric table, and the reproduction steps are given |
 | Integrable | It can be integrated into the framework through the entry point agreed in the RFC and used in reasonable combination with the existing flow or other algorithms |
 | Maintainable | It passes unit tests (line coverage of the code related to this change exceeds 80%) and pre-commit; the configuration or interface has types and validation; the critical paths have logs |
-| Complete documentation | The entry and the usage guide are complete, and it is registered in [Quantization Algorithm Overview](../knowledge_base/quantization_algorithms/README.md) |
+| Complete documentation | The entry and the usage guide are complete, and it is registered in [Quantization Algorithm Overview](../knowledge_base/quantization_algorithm/README.md) |
 
 ## 7. Terminology
 
 | Term | Brief Description | Link |
 | --- | --- | --- |
-| Quantization algorithms | Descriptions of algorithms such as outlier suppression, structural quantization, model compression, and sensitive layer analysis | [Quantization Algorithm Overview](../knowledge_base/quantization_algorithms/README.md) |
+| Quantization algorithms | Descriptions of algorithms such as outlier suppression, structural quantization, model compression, and sensitive layer analysis | [Quantization Algorithm Overview](../knowledge_base/quantization_algorithm/README.md) |
 | Quantization modes | Naming and conventions of bit-width combinations such as W8A8 and W4A8 | [Quantization Mode Naming Convention](../knowledge_base/model/README.md#quantization-mode-naming-convention) |
 
 ## 8. Security Notes

@@ -21,7 +21,7 @@ Vision-language models (VLMs) adopt a cross-modal heterogeneous topology and mai
 
 - **Vision Encoder**: usually a high-resolution Vision Transformer (ViT); it encodes two-dimensional image patches (Patches) into a sequence of visual feature tokens, and its computation is mainly non-autoregressive forward passes.
 - **Cross-modal projector / alignment layer (Projector/Merger)**: such as an MLP, Cross-Attention, or a pixel shuffle layer; it maps and aligns high-dimensional visual tokens into the text token embedding space.
-- **Autoregressive language model (LLM Decoder)**: it receives the mixed image and text token sequence and generates the answer through autoregressive decoding.
+- **Large Language Model Decoder (LLM Decoder)**: it receives the mixed image and text token sequence and generates the answer through autoregressive decoding.
 
 ### 2.2 Core Quantization Characteristics
 
@@ -29,7 +29,7 @@ Compared with pure language models, VLM quantization has the following notable c
 
 - **Markedly different bimodal distributions**: the dynamic range and channel variance characteristics of visual activations and text activations are completely different, so quantization calibration must rely on a real multimodal dataset that mixes images and text (with diverse images and paired instruction text).
 - **High sensitivity of the projection alignment layer to quantization error**: the projection layer performs the geometric coordinate transformation from visual to language space, and even fine numerical clipping can cause multimodal semantic alignment drift. In practice the projection layer is often kept at high precision (FP16/BF16) or quantized at an extremely fine granularity.
-- **Spatial geometric alignment across modalities**: when a rotation-based algorithm (such as [QuaRot](../../quantization_algorithms/quarot/term_quarot.md)) is used to remove activation outliers on the text side, the corresponding orthogonal transform must be applied to the vision-side output features as well, so that the two feature spaces remain strictly aligned before being fed into the language decoder.
+- **Spatial geometric alignment across modalities**: when a rotation-based algorithm (such as [QuaRot](../../quantization_algorithm/quarot/term_quarot.md)) is used to remove activation outliers on the text side, the corresponding orthogonal transform must be applied to the vision-side output features as well, so that the two feature spaces remain strictly aligned before being fed into the language decoder.
 - **Tiered quantization strategy per component**: the vision encoder is mostly dense forward computation (limited by compute throughput), while long-sequence generation by the language decoder is limited by memory bandwidth, so different quantization bit widths and algorithm strategies must be configured for each.
 
 ---
@@ -47,7 +47,7 @@ Compared with pure language models, VLM quantization has the following notable c
 - [PTQ](../term_ptq.md): the parent concept; vision-language model quantization is a concrete application of post-training quantization.
 - [LLM Quantization](../llm/term_large_language_model_quantization.md): a companion concept; the language decoding part of a VLM reuses the LLM quantization scheme.
 - [DiT Quantization](../dit/term_diffusion_transformer_quantization.md): a sibling concept; quantization of multimodal generation models.
-- [QuaRot](../../quantization_algorithms/quarot/term_quarot.md): a companion algorithm involving rotation transforms on the modality-alignment projection layer.
+- [QuaRot](../../quantization_algorithm/quarot/term_quarot.md): a companion algorithm involving rotation transforms on the modality-alignment projection layer.
 - [Weight Conversion](../convert/term_weight_conversion.md): a companion term for offline reconstruction and format conversion of quantized weights.
 
 ---

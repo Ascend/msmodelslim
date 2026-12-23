@@ -43,7 +43,7 @@ In the example above, $q=0$ is restored to $(0-(-128))\times0.047\approx6.02$, c
 ### 2.3 Why Quantize
 
 - **Reduce memory and memory access bandwidth**: weights drop from [FP16 / BF16](term_fp16_bf16.md) (2 bytes per element) to [INT8](term_int8.md) (1 byte per element), halving the weight footprint and the read bandwidth; the same applies to the KVCache.
-- **Enable low-precision matrix computation**: once both weights and activations are quantized to integers, the matrix multiplication can use integer/low-precision operators (see [GEMM](../quantization_mode/term_gemm.md)), giving a computational benefit on dedicated hardware.
+- **Enable low-precision matrix computation**: once both weights and activations are quantized to integers, the matrix multiplication can use integer/low-precision operators (see [GEMM](../quantization_schema/term_gemm.md)), giving a computational benefit on dedicated hardware.
 - **Compress the KVCache memory footprint**: quantizing the cached historical K/V significantly reduces the memory footprint of long-context inference.
 
 ### 2.4 Quantization Parameters: scale and zero_point
@@ -65,10 +65,10 @@ The **acquisition method** of the quantization parameters falls into two categor
 Quantization granularity refers to **the range of elements covered by one set of quantization parameters**. The finer the granularity, the more accurately the value distribution is characterized and the better the accuracy, but the greater the number of quantization parameters and the computational overhead. The common granularities and their characteristics are as follows:
 
 - **per-tensor**: the whole tensor shares one scale.
-- **per-channel**: one set of parameters per output channel (such as the out_dim column of the weight W); commonly used for weights.
-- **per-group**: one set of parameters per fixed-size group (such as 128 elements), as in the group quantization of [GPTQ](../quantization_algorithms/gptq/term_gptq.md)/[LAOS](../quantization_algorithms/laos/term_laos.md).
+- **per-channel**: one set of parameters along the selected axis. The same formula is used for both weights and activations: when attached to weights it is called per-channel (for example, the out_dim of W); when attached to activations and rows are split by token, it is called per-token. The `dtype_ops` functions are all `_per_channel_*`.
+- **per-group**: one set of parameters per fixed-size group (such as 128 elements), as in the group quantization of [GPTQ](../quantization_algorithm/gptq/term_gptq.md)/[LAOS](../quantization_algorithm/laos/term_laos.md).
 - **per-token**: one set of parameters per input row (each token); commonly used for the dynamic quantization of activations.
-- **per-head**: one set of parameters per attention head, used for attention-related tensors.
+- **per-head**: in the attention layout, the head dimension is moved to the last dimension; the formula is still per-channel.
 - **per-block**: one block-level exponent shared per fixed-size block (such as the 32 elements of [MXFP8](term_mxfp8.md)/[MXFP4](term_mxfp4.md)); it is the dedicated granularity of the MX format. Unlike per-group, which records a scale for each group, per-block shares the exponent.
 
 ### 2.7 Symmetry and Asymmetry
@@ -80,7 +80,7 @@ Quantization granularity refers to **the range of elements covered by one set of
 
 ## 3. Related Workflows
 
-- [Quantization Data Type Ops Usage Guide](usage_dtype_ops.md): maps the formulas in this entry onto function calls.
+- [Quantization Data Type Ops Usage Guide](usage_dtype_ops.md): the calling steps for tensor-level quantization, dequantization, and parameter computation functions.
 - [One-Click Quantization Usage Guide](../../user_guide/usage_one_click_quantization.md): the execution entry point for quantization tasks.
 - [Quantization Accuracy Tuning Guide](../../user_guide/process_quantization_precision_tuning.md): accuracy problems caused by the data type and the quantization scheme can be diagnosed and tuned through this workflow.
 
@@ -90,9 +90,9 @@ Quantization granularity refers to **the range of elements covered by one set of
 
 - [Quantization Data Types](README.md): The parent concept and the directory this entry belongs to.
 - [FP16 / BF16](term_fp16_bf16.md): A companion term; the 16-bit baseline before quantization.
-- [GEMM](../quantization_mode/term_gemm.md): A companion term; quantization is the prerequisite for an integer GEMM.
+- [GEMM](../quantization_schema/term_gemm.md): A companion term; quantization is the prerequisite for an integer GEMM.
 - [INT8](term_int8.md): A companion term; the most commonly used target format for quantization.
-- [Quantization Modes](../quantization_mode/README.md): A higher-level concept; the concrete implementation of quantization/dequantization in each mode.
+- [Quantization Modes](../quantization_schema/README.md): A higher-level concept; the concrete implementation of quantization/dequantization in each mode.
 
 ---
 

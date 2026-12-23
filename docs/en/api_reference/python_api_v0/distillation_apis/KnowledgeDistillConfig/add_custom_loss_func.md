@@ -25,7 +25,7 @@ add_custom_loss_func(name, instance)
 from msmodelslim.common.knowledge_distill.knowledge_distill import KnowledgeDistillConfig
 from mindspore.nn import Cell
 
-# An instance of a user-defined loss function.
+# An instance of a user-defined loss function
 class CustomLoss(Cell):
     def __init__(self):
         # init
@@ -33,7 +33,7 @@ class CustomLoss(Cell):
         # calculate loss by logits_s and logits_t
         return loss
 custom_loss = CustomLoss()
-# Define the configuration.
+# Define the configuration
 distill_config = KnowledgeDistillConfig()
 distill_config.set_hard_label(0.5, 0) \
   .add_custom_loss_func("custom_loss", custom_loss) \

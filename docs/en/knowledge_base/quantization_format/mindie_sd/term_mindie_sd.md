@@ -1,17 +1,17 @@
-# MindIE SD Quantization Format Terminology Entry
+# MindIE SD Quantization Format Support Matrix
 
 > **Entry Category**: [Quantization Format](../README.md)<br>
 > **English Name**: MindIE SD Quantization Format<br>
 > **Application Domain**: Multimodal generation model quantization and compression, MindIE SD deployment<br>
-> **msModelSlim Implementation**: [`msmodelslim/format/mindie_format/`](../../../../../msmodelslim/format/mindie_format/)
+> **msModelSlim Implementation**: [`msmodelslim/core/quantization_format/mindie_format/`](../../../../../msmodelslim/core/quantization_format/mindie_format/)
 
 ---
 
 ## 1. Overview
 
-MindIE SD is the [Quantization Format Terminology Entry](../README.md) of msModelSlim for **multimodal generation** scenarios, consumed by MindIE SD. It is enabled in one-click quantization through the saver type `mindie_format_saver`. It solves the problem of aligning the quantized weights of multimodal generation models such as diffusion / DiT models with the MindIE SD loading conventions. Its core feature is that it works together with the `multimodal_sd_modelslim_v1` configuration protocol and writes to disk as `quant_model_description*.json` + `quant_model_weight*.safetensors`.
+MindIE SD is the [Quantization Format Support Matrix](../README.md) of msModelSlim for **multimodal generation** scenarios, consumed by MindIE SD. It is enabled in one-click quantization through the saver type `mindie_format_saver`. It solves the problem of aligning the quantized weights of multimodal generation models such as diffusion / DiT models with the MindIE SD loading conventions. Its core feature is that it works together with the `multimodal_sd_modelslim_v1` configuration protocol and writes to disk as `quant_model_description*.json` + `quant_model_weight*.safetensors`.
 
-For configuration, execution, and deployment steps see the [MindIE SD Usage Guide](mindie_sd_usage.md). For the principles and formulas of each quantization mode see [Quantization Modes](../../quantization_mode/README.md) and the entry links in the support tables below.
+For configuration, execution, and deployment steps see the [MindIE SD Usage Guide](mindie_sd_usage.md). For the principles and formulas of each quantization mode see [Quantization Modes](../../quantization_schema/README.md) and the entry links in the support tables below.
 
 ---
 
@@ -132,17 +132,17 @@ All format enumerations in the table **can be written to disk by MindIE SD**; th
 
 ## 5. <span id="mode-support">Quantization Mode Support</span>
 
-> **Deliverable notes**: In the table, "Deliverable: quantization description JSON" corresponds to `quant_model_description*.json`; "Deliverable: quantization safetensors" corresponds to `quant_model_weight*.safetensors`. For the mode principles see the [Quantization Modes](../../quantization_mode/README.md) entry (this entry does not elaborate the dequantization formulas or NPU operators). Specific model and `quant_type` combinations are subject to the [Foundation Model Support Matrix](../../model/README.md) and lab_practice / example.
+> **Deliverable notes**: In the table, "Deliverable: quantization description JSON" corresponds to `quant_model_description*.json`; "Deliverable: quantization safetensors" corresponds to `quant_model_weight*.safetensors`. For the mode principles see the [Quantization Modes](../../quantization_schema/README.md) entry (this entry does not elaborate the dequantization formulas or NPU operators). Specific model and `quant_type` combinations are subject to the [Foundation Model Support Matrix](../../model/README.md) and lab_practice / example.
 
 | Format Enumeration | Whether MindIE SD Supports Write-to-Disk | Quantization Mode Entry | Deliverable: Quantization Description JSON | Deliverable: Quantization safetensors |
 | ---------------------- | ---------------- | ------ | ------------------------------------------------ | ----------------------------------------------- |
-| `FLOAT` | Supported | [Quantization Mode Overview](../../quantization_mode/README.md#modes) | [FLOAT Description Keys](#desc-float) | [FLOAT Weight Tensors](#st-float) |
-| `W8A8` | Supported | [W8A8 Static Quantization](../../quantization_mode/linear_layer_quantization/term_w8a8_static.md) | [W8A8 Description Keys](#desc-w8a8) | [W8A8 Weight Tensors](#st-w8a8) |
-| `W8A8_DYNAMIC` | Supported | [W8A8 Dynamic Quantization](../../quantization_mode/linear_layer_quantization/term_w8a8_dynamic.md) | [W8A8_DYNAMIC Description Keys](#desc-w8a8-dynamic) | [W8A8_DYNAMIC Weight Tensors](#st-w8a8-dynamic) |
-| `W8A8_MXFP8` | Supported | [W8A8 MX Dynamic Quantization](../../quantization_mode/linear_layer_quantization/term_w8a8_mx_dynamic.md) | [W8A8_MXFP8 Description Keys](#desc-w8a8-mxfp8) | [W8A8_MXFP8 Weight Tensors](#st-w8a8-mxfp8) |
-| `W4A4_MXFP4` | Supported | [W4A4 MX Dynamic Quantization](../../quantization_mode/linear_layer_quantization/term_w4a4_mx_dynamic.md) | [W4A4_MXFP4 Description Keys](#desc-w4a4-mxfp4) | [W4A4_MXFP4 Weight Tensors](#st-w4a4-mxfp4) |
-| `W4A4_MXFP4_DUALSCALE` | Supported | [W4A4 MX Dual Scale](../../quantization_mode/linear_layer_quantization/term_w4a4_mx_dualscale.md) | [W4A4_MXFP4_DUALSCALE Description Keys](#desc-mxfp-dualscale) | [W4A4_MXFP4_DUALSCALE Weight Tensors](#st-mxfp-dualscale) |
-| `FAQuant` | Supported (FA3 and so on) | [FA INT8 PerHead Quantization](../../quantization_mode/fa_quantization/term_fa_int8_perhead.md) | [FAQuant Description Keys](#desc-faquant) | [FAQuant Weight Tensors](#st-faquant) |
+| `FLOAT` | Supported | [Quantization Mode Overview](../../quantization_schema/README.md#modes) | [FLOAT Description Keys](#desc-float) | [FLOAT Weight Tensors](#st-float) |
+| `W8A8` | Supported | [W8A8 Static Quantization](../../quantization_schema/linear_layer_quantization/term_w8a8_static.md) | [W8A8 Description Keys](#desc-w8a8) | [W8A8 Weight Tensors](#st-w8a8) |
+| `W8A8_DYNAMIC` | Supported | [W8A8 Dynamic Quantization](../../quantization_schema/linear_layer_quantization/term_w8a8_dynamic.md) | [W8A8_DYNAMIC Description Keys](#desc-w8a8-dynamic) | [W8A8_DYNAMIC Weight Tensors](#st-w8a8-dynamic) |
+| `W8A8_MXFP8` | Supported | [W8A8 MX Dynamic Quantization](../../quantization_schema/linear_layer_quantization/term_w8a8_mx_dynamic.md) | [W8A8_MXFP8 Description Keys](#desc-w8a8-mxfp8) | [W8A8_MXFP8 Weight Tensors](#st-w8a8-mxfp8) |
+| `W4A4_MXFP4` | Supported | [W4A4 MX Dynamic Quantization](../../quantization_schema/linear_layer_quantization/term_w4a4_mx_dynamic.md) | [W4A4_MXFP4 Description Keys](#desc-w4a4-mxfp4) | [W4A4_MXFP4 Weight Tensors](#st-w4a4-mxfp4) |
+| `W4A4_MXFP4_DUALSCALE` | Supported | [W4A4 MX Dual Scale](../../quantization_schema/linear_layer_quantization/term_w4a4_mx_dualscale.md) | [W4A4_MXFP4_DUALSCALE Description Keys](#desc-mxfp-dualscale) | [W4A4_MXFP4_DUALSCALE Weight Tensors](#st-mxfp-dualscale) |
+| `FAQuant` | Supported (FA3 and so on) | [FA INT8 PerHead Quantization](../../quantization_schema/fa_quantization/term_fa_int8_perhead.md) | [FAQuant Description Keys](#desc-faquant) | [FAQuant Weight Tensors](#st-faquant) |
 
 ---
 
@@ -277,7 +277,7 @@ Building on the [W4A4_MXFP4 description keys](#desc-w4a4-mxfp4), the values are 
 | --------------------------------- | ----------- | ------------------ |
 | `{prefix}.scale`                  | `"FAQuant"` | FA per-head scale  |
 | `{prefix}.offset`                 | `"FAQuant"` | FA per-head offset |
-| Global `fa_quant_type`, layer-level `quant_type` | string | Written when FA3 and so on are enabled; the value of the layer-level `quant_type` depends on the quantization method of each Q/K/V branch; for the holistic modes see [FA Quantization](../../quantization_mode/fa_quantization/README.md) |
+| Global `fa_quant_type`, layer-level `quant_type` | string | Written when FA3 and so on are enabled; the value of the layer-level `quant_type` depends on the quantization method of each Q/K/V branch; for the holistic modes see [FA Quantization](../../quantization_schema/fa_quantization/README.md) |
 
 **<span id="st-faquant">`quant_model_weight*.safetensors`</span>**
 
@@ -313,7 +313,7 @@ Building on the [W4A4_MXFP4 description keys](#desc-w4a4-mxfp4), the values are 
 
 ## 9. Related Terms
 
-- [Quantization Format Terminology Entry](../README.md): the parent concept; the directory this entry belongs to.
-- [AscendV1 Quantization Format Terminology Entry](../ascendv1/term_ascendv1.md): other; a peer write-to-disk protocol that also belongs to quantization formats; modes whose handler is not implemented can switch to AscendV1.
-- [compressed-tensors Quantization Format Terminology Entry](../compressed_tensors/term_compressed_tensors.md): other; a peer write-to-disk protocol that also belongs to quantization formats.
-- [Quantization Modes](../../quantization_mode/README.md): a companion term; the deliverable enumerations of this format correspond to the quantization modes; see [Quantization Mode Support](#mode-support) on this page for details.
+- [Quantization Format Support Matrix](../README.md): the parent concept; the directory this entry belongs to.
+- [AscendV1 Quantization Format Support Matrix](../ascendv1/term_ascendv1.md): other; a peer write-to-disk protocol that also belongs to quantization formats; modes whose handler is not implemented can switch to AscendV1.
+- [compressed-tensors Quantization Format Support Matrix](../compressed_tensors/term_compressed_tensors.md): other; a peer write-to-disk protocol that also belongs to quantization formats.
+- [Quantization Modes](../../quantization_schema/README.md): a companion term; the deliverable enumerations of this format correspond to the quantization modes; see [Quantization Mode Support](#mode-support) on this page for details.

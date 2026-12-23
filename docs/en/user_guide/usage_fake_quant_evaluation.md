@@ -22,7 +22,7 @@ This guide is intended for developers and algorithm engineers who have already p
 **Prerequisites**:
 
 - One-click quantization has been used to generate the quantization export.
-- The runtime dependencies have been prepared according to the model release page and the corresponding integration guide: different models often require specific versions of `transformers` and other packages (consistent with the requirements of the one-click quantization feature).
+- The runtime dependencies have been prepared according to the model release page and the corresponding integration guide: different models often require specific versions of `transformers` and other packages (consistent with the requirements of the one-click quantization feature). In particular, for Qwen3.6-27B in the fake quantization scenario, `transformers==5.14.1` or a later version is recommended; earlier versions may occasionally produce garbled output.
 - The input samples to be verified have been determined (such as bad cases from dataset testing).
 
 **Follow-up operations**:
@@ -58,7 +58,7 @@ flowchart LR
 
 **Action**:
 
-1. Confirm the model type: the model has been integrated into msmodelslim and `model_type` has been registered.
+1. Confirm the model type: the model has been integrated into msModelSlim and `model_type` has been registered.
 2. Confirm the quantization format: currently only the **AscendV1** quantization format is supported (exported by `ascendv1_saver`).
 3. Confirm that the quantization type is supported: fake quantization inference currently supports the following quantization types.
 
@@ -223,7 +223,7 @@ msmodelslim eval \
 
 | Term | Brief Description | Link |
 | --- | --- | --- |
-| AscendV1 quantization format | The currently supported quantization export format | [AscendV1 Quantization Format Terminology Entry](../knowledge_base/quantization_format/ascendv1/term_ascendv1.md) |
+| AscendV1 quantization format | The currently supported quantization export format | [AscendV1 Quantization Format Support Matrix](../knowledge_base/quantization_format/ascendv1/term_ascendv1.md) |
 | Data parallelism (DP) | The method of splitting samples across devices for parallel inference in a multi-device setup | [Data Parallelism](../knowledge_base/parallel/data_parallelism/term_data_parallelism.md) |
 
 ## 9. Interface Documentation List

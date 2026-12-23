@@ -6,17 +6,17 @@
 
 2. The Python version required by this tool must be no earlier than 3.8 and no later than 3.12.
 
-3. If you use Ascend NPU devices, you need to install TorchNPU and its related dependencies. For the installation of the TorchNPU package, see [Ascend for PyTorch Installation](https://gitcode.com/Ascend/pytorch/blob/master/docs/en/installation_guide/_menu_installation_guide.md).
+3. If you use Ascend NPU devices, you need to install TorchNPU and its related dependencies. For the installation of the TorchNPU package, see [Ascend for PyTorch Installation](https://gitcode.com/Ascend/pytorch/blob/v2.15.0-26.3.0/docs/en/installation_guide/_menu_installation_guide.md).
 
 ## 2. Installation Methods
 
 ### 2.1 Online Installation
 
-If your device has Internet access, you can complete the download and installation of the tool automatically with a single command. See the MindStudio [Download](https://www.hiascend.com/en/developer/software/mindstudio/download?versionId=152&ids=45%2Cb1e62037594d4e5c9a0fd797ff490006%2C129%2C49%2C) page on the Ascend Community, select the corresponding CANN version, and choose "Online" as the installation method. The system will guide you through the subsequent operations.
+If your device has Internet access, you can complete the download and installation of the tool automatically with a single command. See the MindStudio [Download](https://www.hiascend.com/en-sg/developer/software/mindstudio/download?versionId=158&ids=45%2Cacfc3c97be81437a97e03e9c1556b394%2C129%2C49%2C) page on the Ascend Community, select the corresponding CANN version, and choose "Online" as the installation method. The system will guide you through the subsequent operations.
 
 ### 2.2 Offline Installation
 
-For devices in environments without external network access, such as enterprise intranets, first download the complete offline installation package on a machine with network access, and then transfer it to the target device for installation. See the MindStudio [Download](https://www.hiascend.com/en/developer/software/mindstudio/download?versionId=152&ids=45%2Cb1e62037594d4e5c9a0fd797ff490006%2C129%2C50%2C) page on the Ascend Community, select the corresponding CANN version, and choose "Offline" as the installation method to obtain the corresponding installation package and operation instructions.
+For devices in environments without external network access, such as enterprise intranets, first download the complete offline installation package on a machine with network access, and then transfer it to the target device for installation. See the MindStudio [Download](https://www.hiascend.com/en-sg/developer/software/mindstudio/download?versionId=158&ids=45%2Cacfc3c97be81437a97e03e9c1556b394%2C129%2C50%2C) page on the Ascend Community, select the corresponding CANN version, and choose "Offline" as the installation method to obtain the corresponding installation package and operation instructions.
 
 ### 2.3 Source Installation
 
@@ -26,8 +26,8 @@ If you want to use the features of the latest code, or modify the source code to
 
 Source code compilation uniformly uses the MindStudio standard build environment.
 
-- For daily development or when using a released image, see the [MindStudio Tool Development Environment Setup Guide](https://gitcode.com/Ascend/msot/blob/master/docs/en/common/dev_env_setup.md).
-- When you need to reproduce the environment from the base operating system, perform source build verification, or run unit test verification, you must refer to the [MindStudio Unified Build Image Creation Guide](https://gitcode.com/Ascend/msot/blob/master/docs/en/common/docker_image_build_guide.md) and build the environment image on site from the openEuler base image.
+- For daily development or when using a released image, see the [MindStudio Tool Development Environment Setup Guide](https://gitcode.com/Ascend/msot/blob/26.3.0/docs/en/common/dev_env_setup.md).
+- When you need to reproduce the environment from the base operating system, perform source build verification, or run unit test verification, you must refer to the [MindStudio Unified Build Image Creation Guide](https://gitcode.com/Ascend/msot/blob/26.3.0/docs/en/common/docker_image_build_guide.md) and build the environment image on site from the openEuler base image.
 
 The source compilation and unit test commands in the rest of this document are all executed in the specified image container or in the container of the environment image built on site. The CANN package version, GCC version, and Python version are subject to the Unified Build Image Creation Guide and are not duplicated in this repository.
 
@@ -37,12 +37,12 @@ After entering the interactive container shell opened by `ctr_in.py`, run the fo
 
 ```bash
 cd ~
-git clone https://gitcode.com/Ascend/msmodelslim.git
+git clone https://gitcode.com/Ascend/msmodelslim.git -b 26.3.0
 ```
 
 #### 2.3.2 Compilation
 
-Stay in the same interactive container shell opened by `ctr_in.py`, and run the following command in the repository root directory to automatically download dependencies and build:
+Stay in the same interactive container shell opened by `ctr_in.py`, and run the following commands in the repository root to automatically download dependencies and build:
 
 ```bash
 cd ~/msmodelslim
@@ -72,7 +72,7 @@ pip install artifacts/msmodelslim*.whl
 
 If information similar to the following is printed, the installation is successful:
 
-```text
+```output
 Successfully installed msmodelslim-{version}
 ```
 
@@ -96,7 +96,7 @@ If sparse quantization and compression are required, install CANN 8.2.RC1 or lat
 
    The following information is printed, indicating that the compilation is successful and the build folder is generated.
 
-   ```ColdFusion
+   ```output
    [100%] Built target compress_excutor
    ```
 
@@ -127,7 +127,7 @@ You can perform uninstallation by following these steps:
 1. Download the script.
 
    ```bash
-   curl -O https://inst.obs.cn-north-4.myhuaweicloud.com/26.2.0/ms_install.py
+   curl -O https://inst.obs.cn-north-4.myhuaweicloud.com/26.3.0/ms_install.py
    ```
 
    > [!NOTE]
@@ -145,11 +145,11 @@ You can perform uninstallation by following these steps:
 
    If the uninstallation is successful, the following information is printed:
 
-   ```ColdFusion
+   ```output
    Successfully uninstalled 1 tool ({tools_name})
    ```
 
 ## 5. Upgrade
 
 Upgrade means "uninstall first and then install". Directly run the installation command, and the tool will automatically uninstall the old version and guide you through the overwrite installation.<br>
-You can run the `pip show msmodelslim` command to view the version information of the current environment, and then select the version to upgrade to. When upgrading, pay attention to the version compatibility. For details, see [Release Notes](https://gitcode.com/Ascend/release-management/blob/master/MindStudio/26.2.0/release_notes_en.md).
+You can run the `pip show msmodelslim` command to view the version information of the current environment, and then select the version to upgrade to. When upgrading, pay attention to the version compatibility. For details, see [Release Notes](https://gitcode.com/Ascend/release-management/blob/master/MindStudio/26.3.0/release_notes_en.md).

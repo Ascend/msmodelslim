@@ -1,15 +1,15 @@
-# Quantization Format Terminology Entry
+# Quantization Format Support Matrix
 
 > **Entry Category**: Quantization Data Format<br>
 > **English Name**: Quantization Format<br>
 > **Application Domain**: Large language model quantization and compression, multimodal understanding and generation model quantization and compression, inference framework weight loading<br>
-> **msModelSlim Implementation**: [`msmodelslim/format/`](../../../../msmodelslim/format/)
+> **msModelSlim Implementation**: [`msmodelslim/core/quantization_format/`](../../../../msmodelslim/core/quantization_format/)
 
 ---
 
 ## 1. Overview
 
-[Quantization Format Terminology Entry](./README.md) is the **write-to-disk and load protocol** between the quantization tool and the inference framework: it defines the file structure, tensor naming, and metadata organization of quantized weights so that the target inference engine can dequantize correctly and complete inference. It solves the problem of how the quantization parameters produced by algorithms are consumed by downstream deployment.
+[Quantization Format Support Matrix](./README.md) is the **write-to-disk and load protocol** between the quantization tool and the inference framework: it defines the file structure, tensor naming, and metadata organization of quantized weights so that the target inference engine can dequantize correctly and complete inference. It solves the problem of how the quantization parameters produced by algorithms are consumed by downstream deployment.
 
 ---
 
@@ -21,9 +21,9 @@ The map is for **selection and navigation**: first choose a format by the target
 
 | Format | Typical Use Cases | Target Inference Framework | Mode Summary and Recommendations | Distributed Export | Entry | Usage Guide |
 | --- | --- | --- | --- | --- | --- | --- |
-| AscendV1 | General deployment on the Ascend side, such as LLM and multimodal understanding | vLLM Ascend, SGLang, MindIE | Covers 20+ modes such as W8A8 / W8A16 / W4A4 / MXFP / KV Cache / FA; **Atlas A2 products and Atlas A3 products should prefer W8A8 (static/dynamic)**, choosing W4 only when memory is tighter; **Ascend 950PR&950DT products should prefer MXFP (W8A8_MXFP8 / W4A4_MXFP4, etc.)** | Supported | [AscendV1 Quantization Format Terminology Entry](ascendv1/term_ascendv1.md) | [AscendV1 Usage Guide](ascendv1/ascendv1_usage.md) |
-| compressed-tensors | Quantized weights need to be loaded in HF-ecosystem frameworks such as vLLM, or need to align with the `quantization_config` of the compressed-tensors specification | The HF ecosystem, such as vLLM | Currently only **W8A8 Static / W8A8 Dynamic**; choose Static when the activation scale has been calibrated offline, and Dynamic when calibration-free operation or adaptation to dynamic inputs is required; KV Cache is not supported | Not supported | [compressed-tensors Quantization Format Terminology Entry](compressed_tensors/term_compressed_tensors.md) | [compressed-tensors Usage Guide](compressed_tensors/compressed_tensors_usage.md) |
-| MindIE SD | Delivery of multimodal **generation** models such as diffusion / DiT to MindIE | MindIE (multimodal generation) | A subset of the enumerations for the generation pipeline (including W8A8, MXFP, FAQuant, and so on); **select according to the model best-practice `quant_type`** rather than applying the LLM default AscendV1 path | Supported | [MindIE SD Quantization Format Terminology Entry](mindie_sd/term_mindie_sd.md) | [MindIE SD Usage Guide](mindie_sd/mindie_sd_usage.md) |
+| AscendV1 | General deployment on the Ascend side, such as LLM and multimodal understanding | vLLM Ascend, SGLang, MindIE | Covers 20+ modes such as W8A8 / W8A16 / W4A4 / MXFP / KV Cache / FA; **Atlas A2 products and Atlas A3 products should prefer W8A8 (static/dynamic)**, choosing W4 only when memory is tighter; **Ascend 950PR&950DT products should prefer MXFP (W8A8_MXFP8 / W4A4_MXFP4, etc.)** | Supported | [AscendV1 Quantization Format Support Matrix](ascendv1/term_ascendv1.md) | [AscendV1 Usage Guide](ascendv1/ascendv1_usage.md) |
+| compressed-tensors | Quantized weights need to be loaded in HF-ecosystem frameworks such as vLLM, or need to align with the `quantization_config` of the compressed-tensors specification | The HF ecosystem, such as vLLM | Currently only **W8A8 Static / W8A8 Dynamic**; choose Static when the activation scale has been calibrated offline, and Dynamic when calibration-free operation or adaptation to dynamic inputs is required; KV Cache is not supported | Not supported | [compressed-tensors Quantization Format Support Matrix](compressed_tensors/term_compressed_tensors.md) | [compressed-tensors Usage Guide](compressed_tensors/compressed_tensors_usage.md) |
+| MindIE SD | Delivery of multimodal **generation** models such as diffusion / DiT to MindIE | MindIE (multimodal generation) | A subset of the enumerations for the generation pipeline (including W8A8, MXFP, FAQuant, and so on); **select according to the model best-practice `quant_type`** rather than applying the LLM default AscendV1 path | Supported | [MindIE SD Quantization Format Support Matrix](mindie_sd/term_mindie_sd.md) | [MindIE SD Usage Guide](mindie_sd/mindie_sd_usage.md) |
 
 ---
 
@@ -55,9 +55,9 @@ To integrate a new format, follow the [Quantization Format Integration Guide](if
 
 ## 5. Related Terms
 
-- [AscendV1 Quantization Format Terminology Entry](ascendv1/term_ascendv1.md): a subordinate concept; the default quantization write-to-disk format on the Ascend side.
-- [compressed-tensors Quantization Format Terminology Entry](compressed_tensors/term_compressed_tensors.md): a subordinate concept; a quantization write-to-disk format compatible with the HuggingFace / vLLM ecosystem.
-- [MindIE SD Quantization Format Terminology Entry](mindie_sd/term_mindie_sd.md): a subordinate concept; the MindIE write-to-disk format for multimodal generation scenarios.
-- [Quantization Algorithms](../quantization_algorithms/README.md): other; the algorithm family on the quantization computing and calibration side, whose output is written to disk by each quantization format.
-- [Quantization Modes](../quantization_mode/README.md): a companion term; format enumerations and deliverable fields correspond to the quantization modes.
+- [AscendV1 Quantization Format Support Matrix](ascendv1/term_ascendv1.md): a subordinate concept; the default quantization write-to-disk format on the Ascend side.
+- [compressed-tensors Quantization Format Support Matrix](compressed_tensors/term_compressed_tensors.md): a subordinate concept; a quantization write-to-disk format compatible with the HuggingFace / vLLM ecosystem.
+- [MindIE SD Quantization Format Support Matrix](mindie_sd/term_mindie_sd.md): a subordinate concept; the MindIE write-to-disk format for multimodal generation scenarios.
+- [Quantization Algorithms](../quantization_algorithm/README.md): other; the algorithm family on the quantization computing and calibration side, whose output is written to disk by each quantization format.
+- [Quantization Modes](../quantization_schema/README.md): a companion term; format enumerations and deliverable fields correspond to the quantization modes.
 - [Foundation Model Support Matrix](../model/README.md): other; the selection and validation reference for model x mode x inference stack.

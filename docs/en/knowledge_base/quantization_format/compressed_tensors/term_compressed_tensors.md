@@ -1,17 +1,17 @@
-# compressed-tensors Quantization Format Terminology Entry
+# compressed-tensors Quantization Format Support Matrix
 
 > **Entry Category**: [Quantization Data Format](../README.md)<br>
 > **English Name**: compressed_tensors<br>
 > **Application Domain**: Quantized weight exchange in the HuggingFace / vLLM ecosystem<br>
-> **msModelSlim Implementation**: [`msmodelslim/format/compressed_tensors_format/`](../../../../../msmodelslim/format/compressed_tensors_format/)
+> **msModelSlim Implementation**: [`msmodelslim/core/quantization_format/compressed_tensors_format/`](../../../../../msmodelslim/core/quantization_format/compressed_tensors_format/)
 
 ---
 
 ## 1. Overview
 
-compressed-tensors is the [Quantization Format Terminology Entry](../README.md) compatible with the HuggingFace / vLLM ecosystem, and its field conventions follow the [vllm-project/compressed-tensors](https://github.com/vllm-project/compressed-tensors) specification. msModelSlim has this specification's structure definitions **built in at export time**, so the quantization process **does not require** installing the `compressed-tensors` package. Its core characteristic is writing the scheme into `config.json` -> `quantization_config` and the weights into HF-style safetensors.
+compressed-tensors is the [Quantization Format Support Matrix](../README.md) compatible with the HuggingFace / vLLM ecosystem, and its field conventions follow the [vllm-project/compressed-tensors](https://github.com/vllm-project/compressed-tensors) specification. msModelSlim has this specification's structure definitions **built in at export time**, so the quantization process **does not require** installing the `compressed-tensors` package. Its core characteristic is writing the scheme into `config.json` -> `quantization_config` and the weights into HF-style safetensors.
 
-For configuration, execution, and deployment steps see the [compressed-tensors Usage Guide](compressed_tensors_usage.md). For the principles and formulas of each quantization mode see [Quantization Modes](../../quantization_mode/README.md) and the entry links in the support tables below.
+For configuration, execution, and deployment steps see the [compressed-tensors Usage Guide](compressed_tensors_usage.md). For the principles and formulas of each quantization mode see [Quantization Modes](../../quantization_schema/README.md) and the entry links in the support tables below.
 
 ---
 
@@ -37,7 +37,7 @@ Therefore, users can understand compressed-tensors as: **the HF-ecosystem standa
 
 ### 3.1 Directory and File Description
 
-After running one-click quantization with the compressed-tensors write-to-disk format specified (the saver `type` is `compressed_tensors`), the following files are generated under the specified `save_path` directory:
+After running one-click quantization with the compressed-tensors write-to-disk format specified (the saver `type` is `compressed_tensors`), the following files are generated in the specified `save_path` directory:
 
 ```text
 save_directory/
@@ -143,12 +143,12 @@ All Presets in the table **can be exported by compressed-tensors**; the table de
 
 ## 5. <span id="mode-support">Quantization Mode Support</span>
 
-> **Deliverable notes**: In the table, "Deliverable: quantization_config" corresponds to the scheme inside `config.json`; "Deliverable: safetensors" corresponds to `model*.safetensors`. For the mode principles see the [Quantization Modes](../../quantization_mode/README.md) entry. The deliverables of this entry are described in two columns: `quantization_config` and `model*.safetensors`.
+> **Deliverable notes**: In the table, "Deliverable: quantization_config" corresponds to the scheme inside `config.json`; "Deliverable: safetensors" corresponds to `model*.safetensors`. For the mode principles see the [Quantization Modes](../../quantization_schema/README.md) entry. The deliverables of this entry are described in two columns: `quantization_config` and `model*.safetensors`.
 
 | Format Preset | Whether compressed-tensors Supports Export | Quantization Mode Entry | Deliverable: quantization_config | Deliverable: safetensors |
 | ------------ | ------------------------- | ---------------- | ----------------------------------------- | ------------------------------------- |
-| W8A8 Static | Supported | [W8A8 Static Quantization](../../quantization_mode/linear_layer_quantization/term_w8a8_static.md) | [W8A8 Static scheme](#desc-w8a8-static) | [W8A8 Static weight tensors](#st-w8a8-static) |
-| W8A8 Dynamic | Supported | [W8A8 Dynamic Quantization](../../quantization_mode/linear_layer_quantization/term_w8a8_dynamic.md) | [W8A8 Dynamic scheme](#desc-w8a8-dynamic) | [W8A8 Dynamic weight tensors](#st-w8a8-dynamic) |
+| W8A8 Static | Supported | [W8A8 Static Quantization](../../quantization_schema/linear_layer_quantization/term_w8a8_static.md) | [W8A8 Static scheme](#desc-w8a8-static) | [W8A8 Static weight tensors](#st-w8a8-static) |
+| W8A8 Dynamic | Supported | [W8A8 Dynamic Quantization](../../quantization_schema/linear_layer_quantization/term_w8a8_dynamic.md) | [W8A8 Dynamic scheme](#desc-w8a8-dynamic) | [W8A8 Dynamic weight tensors](#st-w8a8-dynamic) |
 
 ---
 
@@ -220,7 +220,7 @@ A typical `config_groups` entry (the activation is dynamic; `input_activations.d
 - Distributed export is not supported (`support_distributed() = False`).
 - KV Cache quantization is not supported yet (`kv_cache_scheme = null`).
 - Only the two QIR types W8A8 Static / W8A8 Dynamic have handlers.
-- The quantization mode principles and operator descriptions are not elaborated (see [Quantization Modes](../../quantization_mode/README.md)).
+- The quantization mode principles and operator descriptions are not elaborated (see [Quantization Modes](../../quantization_schema/README.md)).
 
 ---
 
@@ -234,7 +234,7 @@ A typical `config_groups` entry (the activation is dynamic; `input_activations.d
 
 ## 9. Related Terms
 
-- [Quantization Format Terminology Entry](../README.md): the parent concept; the directory this entry belongs to.
-- [AscendV1 Quantization Format Terminology Entry](../ascendv1/term_ascendv1.md): other; a peer write-to-disk protocol that also belongs to quantization formats.
-- [MindIE SD Quantization Format Terminology Entry](../mindie_sd/term_mindie_sd.md): other; a peer write-to-disk protocol that also belongs to quantization formats.
-- [Quantization Modes](../../quantization_mode/README.md): a companion term; the Presets and deliverable fields of this format correspond to the quantization modes; see [Quantization Mode Support](#mode-support) on this page for details.
+- [Quantization Format Support Matrix](../README.md): the parent concept; the directory this entry belongs to.
+- [AscendV1 Quantization Format Support Matrix](../ascendv1/term_ascendv1.md): other; a peer write-to-disk protocol that also belongs to quantization formats.
+- [MindIE SD Quantization Format Support Matrix](../mindie_sd/term_mindie_sd.md): other; a peer write-to-disk protocol that also belongs to quantization formats.
+- [Quantization Modes](../../quantization_schema/README.md): a companion term; the Presets and deliverable fields of this format correspond to the quantization modes; see [Quantization Mode Support](#mode-support) on this page for details.

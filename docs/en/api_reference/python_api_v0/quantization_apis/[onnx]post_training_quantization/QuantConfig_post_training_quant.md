@@ -15,7 +15,7 @@ QuantConfig(quant_mode=1, is_signed_quant=True, is_per_channel=True, calib_data=
 | Parameter | Input/Return Value | Description | Constraints |
 | ------ | ------ | ------ | ------ |
 | quant_mode | Input | Quantization mode. | Optional.<br>Data Type: int.<br>Value Range [0, 1], Default Value: 1.<br>1 indicates Label-Free quantization. 0 indicates Data-Free quantization. |
-| is_signed_quant | Input | Whether activation uses signed quantization. | Optional.<br>Data Type: bool.<br>Default Value: True. False indicates uint8 quantization, True indicates int8 quantization.<br>It is recommended to set True for CNN models and False for Transformer models. |
+| is_signed_quant | Input | Whether activation uses signed quantization. | Optional.<br>Data Type: bool.<br>Default Value: True. False indicates uint8 quantization, True indicates int8 quantization.<br>You are advised to set True for CNN models and False for Transformer models. |
 | is_per_channel | Input | Whether weights use per_channel quantization. | Optional.<br>Data Type: bool.<br>Default Value: True. |
 | calib_data | Input | Calibration data. | Optional.<br>Data Type: list, Default Value: [].<br>For single-input models, configure \[[input1]]; for multi-input models, configure \[[input1, input2, input3]].<br>When configured as empty, calibration data will be randomly generated. |
 | calib_method | Input | Method for activation calibration. | Optional.<br>Data Type: int.<br>Optional values: [0,1,2]. Default Value: 0.<br>(1) 0 indicates min-max calibration. (2) 1 indicates Percentile. (3) 2 indicates Entropy. |
@@ -33,7 +33,7 @@ QuantConfig(quant_mode=1, is_signed_quant=True, is_per_channel=True, calib_data=
 from msmodelslim.onnx.post_training_quant import QuantConfig
 def custom_read_data():
     calib_data = []
-    # TODO: Load the dataset, perform data preprocessing, and store the data into calib_data.
+    # TODO: Load the dataset, perform data preprocessing, and store the data into calib_data
     return calib_data
 calib_data = custom_read_data()
 quant_config = QuantConfig(calib_data=calib_data, amp_num=5)

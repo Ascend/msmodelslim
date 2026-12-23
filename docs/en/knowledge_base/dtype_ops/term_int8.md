@@ -6,7 +6,7 @@
 
 ## 1. Overview
 
-**INT8** is an 8-bit signed integer with values in $[-128, 127]$, that is, 256 uniform levels. It compresses a floating-point tensor to half the memory access width and interfaces with the integer [GEMM](../quantization_mode/term_gemm.md). The quantization method is affine quantization: the floating-point value is mapped onto an integer grid through a scale and an optional zero-point, rounded with `roundTiesToEven` as specified in [IEEE 754-2019](https://ieeexplore.ieee.org/document/8766229), and then saturated to $[-128, 127]$. For function usage, see the [Quantization Data Type Ops Usage Guide](usage_dtype_ops.md).
+**INT8** is an 8-bit signed integer with values in $[-128, 127]$, that is, 256 uniform levels. It compresses a floating-point tensor to half the memory access width and interfaces with the integer [GEMM](../quantization_schema/term_gemm.md). The quantization method is affine quantization: the floating-point value is mapped onto an integer grid through a scale and an optional zero-point, rounded with `roundTiesToEven` as specified in [IEEE 754-2019](https://ieeexplore.ieee.org/document/8766229), and then saturated to $[-128, 127]$. For function usage, see the [Quantization Data Type Ops Usage Guide](usage_dtype_ops.md).
 
 ---
 
@@ -39,7 +39,7 @@ $$s = \frac{x_{\max} - x_{\min}}{2^b - 1}, \qquad z = \mathrm{round}\left(\frac{
 
 - $x_{\min}$ and $x_{\max}$: the lower and upper bounds of the statistical interval. The quantization interval is forced to contain $0$ so that the integer zero-point falls within $[q_{\min}, q_{\max}]$.
 
-Rounding uses `roundTiesToEven`, which is mandatory in IEEE / OCP; out-of-range values are saturated and the sign is preserved.
+Rounding uses `roundTiesToEven`, which is mandatory in IEEE / OCP (Open Compute Project); out-of-range values are saturated and the sign is preserved.
 
 ### 2.3 Relationship to Related Formats
 
@@ -49,8 +49,8 @@ Rounding uses `roundTiesToEven`, which is mandatory in IEEE / OCP; out-of-range 
 
 ### 2.4 Applicable Scenarios and Limitations
 
-- **Applicable**: weights, activations, and the KVCache, for example [W8A8 Static Quantization](../quantization_mode/linear_layer_quantization/term_w8a8_static.md), [W8A8 Dynamic Quantization](../quantization_mode/linear_layer_quantization/term_w8a8_dynamic.md), and [KVCache-PerChannel Quantization](../quantization_mode/kv_cache_quantization/term_kv_cache_perchannel.md).
-- **Limitations**: uniform levels are sensitive to outliers, so [SmoothQuant](../quantization_algorithms/smooth_quant/term_smooth_quant.md) is often used together with it. Asymmetric quantization stores one extra offset.
+- **Applicable**: weights, activations, and the KVCache, for example [W8A8 Static Quantization](../quantization_schema/linear_layer_quantization/term_w8a8_static.md), [W8A8 Dynamic Quantization](../quantization_schema/linear_layer_quantization/term_w8a8_dynamic.md), and [KVCache-PerChannel Quantization](../quantization_schema/kv_cache_quantization/term_kv_cache_perchannel.md).
+- **Limitations**: uniform levels are sensitive to outliers, so [SmoothQuant](../quantization_algorithm/smooth_quant/term_smooth_quant.md) is often used together with it. Asymmetric quantization stores one extra offset.
 
 ---
 
@@ -69,8 +69,8 @@ Rounding uses `roundTiesToEven`, which is mandatory in IEEE / OCP; out-of-range 
 - [FP16 / BF16](term_fp16_bf16.md): A comparison term; the unquantized 16-bit baseline.
 - [INT4](term_int4.md): A sibling integer format with half the bit width.
 - [FP8](term_fp8.md): A sibling 8-bit format, the per-element floating-point counterpart.
-- [GEMM](../quantization_mode/term_gemm.md): A companion term; integer matrix multiplication.
-- [W8A8 Static Quantization](../quantization_mode/linear_layer_quantization/term_w8a8_static.md): An application target; the linear layer uses this format.
+- [GEMM](../quantization_schema/term_gemm.md): A companion term; integer matrix multiplication.
+- [W8A8 Static Quantization](../quantization_schema/linear_layer_quantization/term_w8a8_static.md): An application target; the linear layer uses this format.
 
 ---
 

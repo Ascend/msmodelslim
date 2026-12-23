@@ -9,7 +9,7 @@ This directory is the field-level reference for msModelSlim configuration (YAML)
 3. **Look up save formats**: each item of `spec.save[]` is dispatched by `type`. Use the [save formats](#4-save-formats-specsave-dispatched-by-type) table below to find the corresponding page; the VLM / multimodal generation protocols accept only the AscendV1 and MindIE types.
 4. **Look up tuning**: for the top-level auto-tuning structure, see [Auto Tuning Configuration Reference Navigation](tuning/README.md); for the fields of `strategy` and `evaluation`, see the [auto tuning](#5-auto-tuning) table below.
 
-> This page, [Quantization Task Configuration Reference Navigation](quant/README.md), and [Auto Tuning Configuration Reference Navigation](tuning/README.md) are hand-written navigation pages; the remaining configuration pages are generated from source Pydantic annotations by `skills/docs-management/scripts/gen_config_api_docs.py`. To change a field description, edit the source annotations such as `Field(description=)` and regenerate; do not edit pages that carry a `generated-by` marker directly.
+> This page, [Quantization Task Configuration Reference Navigation](quant/README.md), and [Auto Tuning Configuration Reference Navigation](tuning/README.md) are hand-written navigation pages; the remaining configuration pages are generated from source Pydantic annotations by `tools.config_docgen`. To change a field description, edit the source annotations such as `Field(description=)` and regenerate; do not edit pages that carry a `generated-by` marker directly.
 
 ## 2. Task Configuration (Selected by `apiversion`)
 
@@ -39,15 +39,15 @@ To look up fields by protocol, see [Quantization Task Configuration Reference Na
 | `flex_awq_ssz` | [flex_awq_ssz](processor/flex_awq_ssz.md) | FlexAWQSSZ smooth quantization. |
 | `flex_smooth_quant` | [flex_smooth_quant](processor/flex_smooth_quant.md) | FlexSmoothQuant smooth quantization. |
 | `float_sparse` | [float_sparse](processor/float_sparse.md) | Floating-point sparsity. |
-| `group` | [group](processor/group.md) | Combiner processor; shares the inference process. |
+| `group` | [group](processor/group.md) | DevKit: combiner processor that shares the inference process. For the usage guide, see [Group](../../knowledge_base/devkit/group/usage_group.md). |
 | `iter_smooth` | [iter_smooth](processor/iter_smooth.md) | Iterative smoothing. |
 | `kv_smooth` | [kv_smooth](processor/kv_smooth.md) | KV cache smoothing. |
 | `linear_quant` | [linear_quant](processor/linear_quant.md) | Linear layer quantization, including `qconfig` (activation/weight). |
-| `load` | [load](processor/load.md) | Module load/unload. |
+| `load` | [load](processor/load.md) | DevKit: module load/unload. |
 | `oasq` | [oasq](processor/oasq.md) | OASQ outlier-aware smooth quantization. |
 | `online_quarot` | [online_quarot](processor/online_quarot.md) | Online QuaRot rotation. |
 | `quarot` | [quarot](processor/quarot.md) | Offline QuaRot rotation. |
-| `saver` | [saver](processor/saver.md) | Unified save processor. |
+| `saver` | [saver](processor/saver.md) | DevKit: unified save processor. |
 | `smooth_quant` | [smooth_quant](processor/smooth_quant.md) | SmoothQuant smooth quantization. |
 | `svd_res` | [svd_res](processor/svd_res.md) | SVD low-rank residual compensation. |
 | `trainable_linear_quant` | [trainable_linear_quant](processor/trainable_linear_quant.md) | Trainable linear quantization (TLQ). |

@@ -45,7 +45,7 @@ session_config = SessionConfig(
     device="npu"
 )
 
-# Load the pipeline.
+# Load the pipeline
 pipeline = load_pipeline(...)
 
 model = pipeline.transformer

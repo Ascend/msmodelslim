@@ -18,9 +18,9 @@ This workflow applies to adapting the data parallelism mechanism for a quantizat
 
 | Type | Name | Source or Location | Format or Constraint | Acceptance Method |
 | --- | --- | --- | --- | --- |
-| Input | Quantization algorithm that has passed single-device verification | `msmodelslim/processor/` (an existing implementation in this repository or a new one) | The base class `support_distributed()` returns `False` by default and must be overridden according to this workflow | The single-device quantization artifact is correct and the quantization workflow runs through completely |
+| Input | Quantization algorithm that has passed single-device verification | `msmodelslim/core/quantization_algorithm/` (an existing implementation in this repository or a new one) | The base class `support_distributed()` returns `False` by default and must be overridden according to this workflow | The single-device quantization artifact is correct and the quantization workflow runs through completely |
 | Input | Model adapter | `msmodelslim/model/` | Supports `layer_wise` layer-by-layer loading (interfaces such as `generate_decoder_layer`) | `msmodelslim quant` can hit it and load it layer by layer on a single device |
-| Deliverable | Processor code that declares and implements synchronization | `msmodelslim/processor/` (modified in place at the original path) | `support_distributed()` returns `True`; the Observer / Processor implements cross-device synchronization according to this workflow | Passes the distributed support check when `DPLayerWiseRunner` starts (no `UnsupportedError` in the log) |
+| Deliverable | Processor code that declares and implements synchronization | `msmodelslim/core/quantization_algorithm/` (modified in place at the original path) | `support_distributed()` returns `True`; the Observer / Processor implements cross-device synchronization according to this workflow | Passes the distributed support check when `DPLayerWiseRunner` starts (no `UnsupportedError` in the log) |
 
 ## 4. Process Overview
 
@@ -42,7 +42,7 @@ flowchart LR
 
 **Action**:
 
-1. In the Processor class, override `support_distributed()` (the base class [`BaseSessionProcessor`](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/processor/base.py) returns `False` by default):
+1. In the Processor class, override `support_distributed()` (the base class [`AutoSessionProcessor`](../../../../../msmodelslim/core/quantization_algorithm/base.py) returns `False` by default):
 
    ```python
    def support_distributed(self) -> bool:
@@ -67,7 +67,7 @@ flowchart LR
 
 **Action**:
 
-1. In `preprocess`, **after all structural changes are complete**, initialize and inject the statistics component `DistHelper` (taking FA3 as an example, see [`processor.py`](../../../../../msmodelslim/processor/quant/fa3/processor.py)):
+1. In `preprocess`, **after all structural changes are complete**, initialize and inject the statistics component `DistHelper` (taking FA3 as an example, see [`processor.py`](../../../../../msmodelslim/core/quantization_algorithm/quant/fa3/processor.py)):
 
    ```python
    if dist.is_initialized():
@@ -114,7 +114,7 @@ Decision principle: any quantity that each device computes from its own local sl
 
 **Inputs**: the list of variables to synchronize from step 3, and the `DistHelper` injected in step 2.
 
-**Action**: choose one or a combination of the following according to the algorithm's form, reusing the existing utilities in [`dist_ops.py`](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/utils/distributed/dist_ops.py) where possible:
+**Action**: choose one or a combination of the following according to the algorithm's form, reusing the existing utilities in [`dist_ops.py`](../../../../../msmodelslim/utils/distributed/dist_ops.py) where possible:
 
 | Utility Function | Main Parameters | Function and Typical Scenario |
 | --- | --- | --- |
@@ -123,7 +123,7 @@ Decision principle: any quantity that each device computes from its own local sl
 | `sync_gather_tensor_lists` | `tensor_list`; `on_cpu`; `group` | Collects each rank's tensor list and flattens it into one large list. Suitable for merging the activation tensors cached per batch during calibration all at once in `postprocess` |
 
 - **Form A: synchronization inside the Observer** (the statistics are accumulated in the Observer).
-  Taking [FA3PerHeadObserver](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/processor/quant/fa3/processor.py) as an example, the Observer passes a synchronization switch `sync` based on the shared-module decision during the forward pass:
+  Taking [FA3PerHeadObserver](../../../../../msmodelslim/core/quantization_algorithm/quant/fa3/processor.py) as an example, the Observer passes a synchronization switch `sync` based on the shared-module decision during the forward pass:
 
   ```python
     def forward(self, x: torch.Tensor) -> torch.Tensor:
@@ -133,7 +133,7 @@ Decision principle: any quantity that each device computes from its own local sl
         return x
   ```
 
-  [RecallWindowObserver](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/core/observer/recall_window.py) calls `sync_base_operation` to reduce according to the synchronization switch when it updates the activation statistics internally:
+  [RecallWindowObserver](../../../../../msmodelslim/core/observer/recall_window.py) calls `sync_base_operation` to reduce according to the synchronization switch when it updates the activation statistics internally:
 
   ```python
     if sync and dist.is_initialized():
@@ -142,7 +142,7 @@ Decision principle: any quantity that each device computes from its own local sl
   ```
 
 - **Form B: synchronization inside the Processor** (during calibration only activations are cached locally).
-  Taking [FlexSmoothQuant](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/processor/anti_outlier/flex_smooth/processor.py) as an example, the hook only appends activation tensors locally:
+  Taking [FlexSmoothQuant](../../../../../msmodelslim/core/quantization_algorithm/anti_outlier/flex_smooth/processor.py) as an example, the hook only appends activation tensors locally:
 
   ```python
   # FlexStatsCollector.create_hook: the calibration forward pass only collects locally
@@ -198,17 +198,17 @@ Decision principle: any quantity that each device computes from its own local sl
 
    `--device_id 0 1 2 3 4 5 6 7` specifies the list of device indexes that participate in quantization.
 
-3. Confirm the runner actually selected. `_choose_runner_type` of `modelslim_v1` decides the execution pipeline by the following rules (corresponding to [`quant_service.py`](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/core/quant_service/modelslim_v1/quant_service.py)):
+3. Confirm the runner actually selected. `_choose_runner_type` of `modelslim_v1` decides the execution pipeline by the following rules (corresponding to [`quant_service.py`](../../../../../msmodelslim/core/quant_service/modelslim_v1/quant_service.py)):
 
    | `spec.runner` Value | Device List | Selected Runner |
    | --- | --- | --- |
-   | `model_wise` | Any | `ModelWiseRunner` |
+   | `model_wise` | Any | `PPRunner` |
    | `layer_wise` | Any | `LayerWiseRunner` |
    | `dp_layer_wise` | Any | `DPLayerWiseRunner` |
    | `auto` | Multiple devices (> 1) | `DPLayerWiseRunner` |
    | `auto` (or not configured) | Single device / unspecified | `LayerWiseRunner` |
 
-   In `DPLayerWiseRunner.run()`, when the number of devices is <= 1 it falls back to single-device `LayerWiseRunner` execution and prints a warning ([`dp_layer_wise_runner.py`](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/core/runner/dp_layer_wise_runner.py)).
+   In `DPLayerWiseRunner.run()`, when the number of devices is <= 1 it falls back to single-device `LayerWiseRunner` execution and prints a warning ([`dp_layer_wise_runner.py`](../../../../../msmodelslim/core/runner/dp_layer_wise_runner.py)).
 
 **Output**: a configuration (YAML + command) confirmed to run multi-device quantization with `DPLayerWiseRunner`.
 
@@ -224,7 +224,7 @@ Decision principle: any quantity that each device computes from its own local sl
 
 | Case | Brief Description | Link |
 | --- | --- | --- |
-| FA3Quant multi-device adaptation | `sync_base_operation` inside the Observer reduces the per-head min/max; a complete example of completeness support (step 4 of this guide contains the code snippet) | [FA3QuantProcessor](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/processor/quant/fa3/processor.py) |
+| FA3Quant multi-device adaptation | `sync_base_operation` inside the Observer reduces the per-head min/max; a complete example of completeness support (step 4 of this guide contains the code snippet) | [FA3QuantProcessor](../../../../../msmodelslim/core/quantization_algorithm/quant/fa3/processor.py) |
 
 ## 8. Terminology
 
@@ -237,10 +237,10 @@ Decision principle: any quantity that each device computes from its own local sl
 
 | API or Capability | Brief Description | Link |
 | --- | --- | --- |
-| `DistHelper` | Module topology classification utility: `is_shared` / `is_local_only` | [dist_helper.py](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/utils/distributed/dist_helper.py) |
-| `sync_base_operation` and others | Cross-rank statistics reduction utility functions | [dist_ops.py](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/utils/distributed/dist_ops.py) |
-| `support_distributed()` | Processor distributed support declaration (the base class returns `False`) | [processor/base.py](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/processor/base.py) |
-| `ascendv1_saver_distributed` | Distributed saver (converted automatically from `ascendv1_saver`) | [ascendv1_distributed.py](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/core/quant_service/modelslim_v1/save/ascendv1_distributed.py) |
+| `DistHelper` | Module topology classification utility: `is_shared` / `is_local_only` | [dist_helper.py](../../../../../msmodelslim/utils/distributed/dist_helper.py) |
+| `sync_base_operation` and others | Cross-rank statistics reduction utility functions | [dist_ops.py](../../../../../msmodelslim/utils/distributed/dist_ops.py) |
+| `support_distributed()` | Processor distributed support declaration (the base class returns `False`) | [core/quantization_algorithm/base.py](../../../../../msmodelslim/core/quantization_algorithm/base.py) |
+| `ascendv1_saver_distributed` | Distributed saver (converted automatically from `ascendv1_saver`) | [ascendv1_distributed.py](../../../../../msmodelslim/core/quant_service/modelslim_v1/save/ascendv1_distributed.py) |
 | `--device npu --device_id 0 1 ...` | Multi-device quantization entry configuration | [One-Click Quantization Usage Guide](../../../user_guide/usage_one_click_quantization.md) |
 
 ## 10. Product Form and Resource Constraints

@@ -1,319 +1,235 @@
 # Project Directory Structure Overview
 
-The msModelSlim project tracks the evolutionary trajectory of AI from small models to foundation models.
+The msModelSlim project has tracked the evolution of AI from small models to foundation models. To embrace the wave of foundation model quantization, msModelSlim has developed a hierarchically decoupled framework for foundation model quantization, called the V1 framework, and classifies the earlier small-model compression capabilities (pruning, distillation, quantization) under the V0 framework. You are advised to use the V1 framework, and your contributions to its development are welcome. The msModelSlim V1 framework is still evolving and does not yet fully cover the capabilities of the V0 framework or the small-model compression features, so legacy code is still needed to fill the gaps. Currently, V0 and V1 code coexist in the same repository; they are isolated by directory as much as possible and will be gradually unified later. V0 source code is distributed in the top-level `ascend_utils/`, `modelslim/`, `precision_tool/`, and `security/` directories of the repository, as well as the `common/`, `mindspore/`, `onnx/`, `pytorch/`, and `quant/` directories under `msmodelslim/`.
 
-Initial development introduced compression capabilities including pruning, distillation, and quantization for small models. Following the emergence of foundation models, development progressively shifted toward foundation model quantization techniques.
-
-msModelSlim supports industry-standard foundation model quantization algorithms, including SmoothQuant, GPTQ, and HQQ.
-
-As foundation model architectures grow more complex and quantization bit-widths scale down to a 4-bit configuration or even ultra-low bit-widths, standalone algorithms can no longer simultaneously satisfy performance and accuracy requirements. Consequently, composite strategies have become the standard practice.
-
-Furthermore, the number of foundation models is growing exponentially, posing strict requirements for better tool usability, higher quantization tuning efficiency, and reduced single-model processing duration.
-
-To address these challenges, msModelSlim has developed a hierarchically decoupled framework for foundation model quantization, referred to as the V1 framework. Legacy quantization approaches are categorized under the V0 framework.
-
-You are advised to use the V1 framework, and your contributions to its development are highly welcome.
-
-As the msModelSlim V1 framework is continuously evolving, it does not yet fully encapsulate all capabilities of the V0 framework or previous small model compression features. Legacy code is still required to bridge these functional gaps.
-
-Currently, three codebases coexist within the msModelSlim repository. They are organized into separate directories where possible and will be progressively consolidated in future updates.
-
----
-
-# Top-Level Directory Structure of the Repository
+## Top-Level Directory Structure of the Repository
 
 ```text
 msmodelslim/
-├── ascend_utils/          # Base dependencies for small model compression including pruning, quantization, and distillation
+├── ascend_utils/          # Base dependencies for small-model pruning, quantization, distillation, and other compression features (V0 framework)
 ├── config/                # Global configuration directory (V1 framework)
-├── docs/                  # Project documentation including installation guides, quickstart guides, algorithm descriptions, feature guides, and case studies
-├── example/               # Model quantization examples (primarily V0 scripts, alongside centralized V1 process FAQs)
-├── lab_calib/             # Calibration dataset examples containing formats such as JSON, JSONL, and images (V1 framework)
-├── lab_practice/          # Best-practice quantization configurations for various models (V1 framework)
-├── modelslim/             # Compatibility layer for the modelslim alias (V0 framework)
-├── msmodelslim/           # Project source code
+├── docs/                  # Project documentation, such as installation guides, quick start, algorithm descriptions, feature guides, and case studies
+├── example/               # Quantization examples for each model (mainly V0 framework quantization scripts, but V1 quantization process FAQs are managed here uniformly)
+├── lab_calib/             # Quantization calibration dataset examples, such as json, jsonl, and images (V1 framework)
+├── lab_practice/          # Best-practice quantization configurations for each model (V1 framework)
+├── modelslim/             # Compatible modelslim alias (V0 framework)
+├── msmodelslim/           # V1 framework source code
+├── pre-commit/            # Git pre-commit check configuration
 ├── precision_tool/        # Pseudo-quantization accuracy evaluation tool (V0 framework)
-├── security/              # Core security verification modules (V0 framework)
-├── skills/                # Agent Skills (document management, quantization installation/adaptation/quantization/strategy/tuning/evaluation, etc.)
+├── security/              # Security check basic module (V0 framework)
+├── skills/                # Agent Skills (documentation management, quant installation/adaptation/quantization/strategy/tuning/evaluation, etc.)
 ├── test/                  # Test cases and test scripts
+├── tools/                 # Development and documentation generation tools
+├── build.py               # Build script: dependency fetching, compilation, installation, and testing
 ├── install.sh             # Installation script
+├── mkdocs.yml             # Documentation site configuration
 ├── requirements.txt       # Third-party dependency list
 ├── pytest.ini             # Test configuration
-├── README.md              # Project overview and usage guidelines
+├── README.md              # Project overview and usage instructions
+├── README_EN.md           # English project overview and usage instructions
 ├── LICENSE                # Open source license
-├── OWNERS                 # Code ownership and approval configuration
+├── OWNERS                 # Code maintenance approval configuration
 └── setup.py               # Packaging and installation configuration script
 ```
 
-The V1 framework involves the following directories:
+## `msmodelslim/` Directory Structure
 
 ```text
 msmodelslim/
-├── config/                # Global configuration directory
-├── docs/                  # Project documentation including installation guides, quickstart guides, algorithm descriptions, feature guides, and case studies
-├── example/               # Model quantization examples (primarily V0 scripts, alongside centralized V1 process FAQs)
-├── lab_calib/             # Calibration dataset examples containing formats such as JSON, JSONL, and images
-├── lab_practice/          # Repository for verified best-practice model quantization configurations
-├── msmodelslim/           # Project source code
-├── skills/                # Agent Skills (including quantization installation/adaptation/quantization/strategy/tuning/evaluation)
-├── test/                  # Test cases and test scripts
-├── install.sh             # Installation script
-├── requirements.txt       # Third-party dependency list
-├── pytest.ini             # Test configuration
-├── README.md              # Project overview and usage guidelines
-├── LICENSE                # Open source license
-├── OWNERS                 # Code ownership and approval configuration
-└── setup.py               # Packaging and installation configuration script
-```
-
-> Note: This is the top-level project structure. The source code is primarily located in the `msmodelslim/` subdirectory and is described in detail below.
-
----
-
-# `msmodelslim/` Structure (Level-1 Directory)
-
-```text
-msmodelslim/
-├── app/              # Application layer for features such as one-click quantization, auto tuning, and model analysis (V1 framework)
-├── cli/              # Interface layer containing the command-line interface and functional subcommands (V1 framework)
-├── common/           # Framework-agnostic compression logic including knowledge distillation, low-rank factorization, and pruning (small models)
-├── core/             # Domain layer containing business logic and functional modules for quantization (V1 framework)
-├── infra/            # Infrastructure layer containing adapters for external dependencies (V1 framework)
-├── ir/               # Domain layer defining core intermediate representations and low-bit modes such as W8A8 quantization (V1 framework)
-├── mindspore/        # Adapter components and functional implementations for the MindSpore framework (V0 and small models)
-├── model/            # Infrastructure layer containing model-specific structure adapters for models such as DeepSeek and Qwen (V1 framework)
-├── onnx/             # Adapter components and functional implementations for the ONNX framework (V0 and small models)
-├── processor/        # Domain layer implementing quantization execution processors such as the GPTQ algorithm (V1 framework)
-├── pytorch/          # Adapter components and functional implementations for the PyTorch framework (V0 and small models)
-├── quant/            # Multimodal quantization capabilities (V0 framework)
+├── app/              # Application layer, providing "one-click quantization, auto tuning, and model sensitive layer analysis"
+├── cli/              # Interface layer, command-line interface and feature subcommands
+├── common/           # Compression logic unrelated to AI frameworks, such as knowledge distillation, low-rank decomposition, and pruning (V0 framework)
+├── core/             # Domain layer, business knowledge base for quantization algorithms, schemas, formats, DevKit, etc. (V1 framework)
+├── infra/            # Infrastructure layer, adaptation for various external dependencies (V1 framework)
+├── mindspore/        # Adaptation and function implementation for the MindSpore framework (V0 framework)
+├── model/            # Model adaptation, such as DeepSeek and Qwen (V1 framework)
+├── onnx/             # Adaptation and function implementation for the ONNX framework (V0 framework)
+├── pytorch/          # Adaptation and function implementation for the PyTorch framework (V0 framework)
+├── quant/            # Multimodal quantization (V0 framework)
 ├── utils/            # Common modules, such as logging, configuration, validation, and security (V1 framework)
-├── Third_Party_Open_Source_Software_Notice
+├── Third_Party_Open_Source_Software_Notice    # Third-party open source software notice
 └── __init__.py
 ```
 
-The V1 framework involves the following directories:
+> NOTE: The following sections focus on the V1 framework directories (`app/`, `cli/`, `core/`, `infra/`, `model/`, and `utils/`).
+
+### `app/` Directory Structure
 
 ```text
-msmodelslim/
-├── app/              # Application layer for features such as one-click quantization, auto tuning, and quantization analysis
-├── cli/              # Interface layer containing the command-line interface and functional subcommands
-├── core/             # Domain layer containing business logic and functional modules for quantization
-├── infra/            # Infrastructure layer containing adapters for external dependencies
-├── ir/               # Domain layer defining core intermediate representations and low-bit modes such as W8A8 quantization
-├── model/            # Infrastructure layer containing model-specific structure adapters for models such as DeepSeek and Qwen
-├── processor/        # Domain layer implementing quantization execution processors such as the GPTQ algorithm
-├── utils/            # Common modules, such as logging, configuration, validation, and security
-├── Third_Party_Open_Source_Software_Notice
-└── __init__.py
-```
-
-> Note: The following section describes the V1 framework directory components.
-
----
-
-# `app/` Directory Structure
-
-```text
-app/                          # Application layer for features such as one-click quantization, auto tuning, and quantization analysis
+app/                          # Application layer, providing "one-click quantization, auto tuning, and model sensitive layer analysis"
 ├── __init__.py
-├── analysis/                    # Quantization analysis application module
+├── analysis/                    # Model sensitive layer analysis
 │   ├── __init__.py
-│   ├── application.py               # Workflow and orchestration for quantization analysis
-│   └── result_displayer_infra.py    # Infrastructure interface for result visualization
-├── auto_tuning/                 # Automatic tuning application module
+│   ├── application.py               # Business flow of model sensitive layer analysis
+│   └── result_displayer_infra.py    # Infrastructure requirement for "result display" raised by model sensitive layer analysis
+├── auto_tuning/                 # Auto tuning
 │   ├── __init__.py
-│   ├── application.py               # Workflow and orchestration for auto tuning
-│   ├── evaluation_service_infra.py  # Infrastructure interface for evaluation services
-│   ├── model_info_interface.py      # Model adaptation interface for retrieving model metadata
-│   ├── plan_manager_infra.py        # Infrastructure interface for tuning plan management
-│   ├── practice_accuracy_infra.py   # Infrastructure interface for quantization configuration accuracy caching
-│   ├── practice_history_infra.py    # Infrastructure interface for tuning history management
-│   └── practice_manager_infra.py    # Infrastructure interface for practice management
-└── naive_quantization/          # One-click quantization application module
+│   ├── application.py               # Business flow of auto tuning
+│   ├── evaluation_service_infra.py  # Infrastructure requirement for "evaluation" raised by auto tuning
+│   ├── model_info_interface.py      # Model adaptation requirement for "model information retrieval" raised by auto tuning
+│   ├── plan_manager_infra.py        # Infrastructure requirement for "tuning plan management" raised by auto tuning
+│   ├── practice_accuracy_infra.py   # Infrastructure requirement for "quantization configuration accuracy cache" raised by auto tuning
+│   ├── practice_history_infra.py    # Infrastructure requirement for "tuning history management" raised by auto tuning
+│   └── practice_manager_infra.py    # Infrastructure requirement for "best practice management" raised by auto tuning
+├── eval/                        # Fake quantization evaluation
+│   ├── __init__.py
+│   ├── application.py               # Business flow of fake quantization evaluation
+│   └── result_displayer_infra.py    # Infrastructure requirement for "result display" raised by fake quantization evaluation
+├── naive_quantization/          # One-click quantization
+│   ├── __init__.py
+│   ├── application.py               # Business flow of one-click quantization
+│   ├── model_info_interface.py      # Model adaptation requirement for "model information retrieval" raised by one-click quantization
+│   └── practice_manager_infra.py    # Infrastructure requirement for "best practice management" raised by one-click quantization
+└── train/                       # Training
     ├── __init__.py
-    ├── application.py               # Workflow and orchestration for one-click quantization
-    ├── model_info_interface.py      # Model adaptation interface for retrieving model metadata
-    └── practice_manager_infra.py    # Infrastructure interface for best-practice configuration management
+    ├── proxy/                       # Training task proxy
+    └── qat/                         # Quantization-aware training
 ```
 
----
-
-# `cli/` Directory Structure
+### `cli/` Directory Structure
 
 ```text
-cli/                          # Interface layer containing the command-line interface and functional subcommands
+cli/                          # Interface layer, command-line interface and feature subcommands
 ├── __init__.py
-├── __main__.py                   # Primary entry point for the msmodelslim CLI application
-├── analysis/                     # Quantization analysis subcommand module
+├── __main__.py                   # Main entry point of the msmodelslim command
+├── logo.py                       # Command-line logo and version information
+├── utils.py                      # Common command-line utilities
+├── analysis/                     # Model sensitive layer analysis subcommand
 │   ├── __init__.py
-│   └── __main__.py                   # Entry point for the msmodelslim analyze command
-├── auto_tuning/                  # Automatic tuning subcommand module
+│   └── __main__.py                   # Entry point of the msmodelslim analyze command
+├── auto_tuning/                  # Auto tuning subcommand
 │   ├── __init__.py
-│   └── __main__.py                   # Entry point for the msmodelslim tune command
-├── naive_quantization/           # One-click quantization subcommand module
+│   └── __main__.py                   # Entry point of the msmodelslim tune command
+├── eval/                         # Fake quantization evaluation subcommand
 │   ├── __init__.py
-│   └── __main__.py                   # Entry point for the msmodelslim quant command
-└── utils.py                      # General-purpose utility functions for the CLI module
-```
-
----
-
-# `core/` Directory Structure
-
-```text
-core/                     # Domain layer organizing and managing quantization capabilities by domain
-├── __init__.py
-├── analysis_service/         # Quantization analysis module that analyzes specific models using defined metrics to guide quantization scheme design
-│   ├── __init__.py
-│   ├── interface.py              # Definition and protocol for the quantization analysis service
-│   └── pipeline_analysis/        # msModelSlim V1 pipeline-based quantization analysis service
-├── base/                     # Base protocols (to be deprecated; existing implementations will be relocated to respective modules)
-│   ├── __init__.py
-│   ├── processor.py
-│   └── protocol.py
-├── const.py                  # Constants (to be deprecated; existing implementations will be relocated to respective knowledge bases)
-├── context/                  # Context knowledge base for the unified management and sharing of states across processing workflows. Users can treat the context as unlimited-capacity storage
-│   ├── __init__.py
-│   ├── base.py                   # Base class for context
-│   ├── context_factory.py        # Context factory
-│   ├── interface.py              # Definition and protocol for the context
-│   ├── local_dict_context/       # Local dictionary-based context
-│   └── shared_dict_context/      # Multi-process dictionary-based context
-├── graph/                    # Subgraph pattern module. Quantization algorithms rely on matching specific structural subgraphs in models, which is a prerequisite for applying quantization methods.
-│   ├── __init__.py
-│   └── adapter_types.py          # Outlier suppression subgraph pattern (to be expanded into separate files for each pattern)
-├── observer/                 # Feature statistics module
-│   ├── __init__.py
-│   ├── histogram.py              # Histogram statistics
-│   ├── minmax.py                 # Min-max statistics
-│   └── recall_window.py          # Sliding-window statistics
-├── practice/                 # Best practice module (to be optimized; currently only one schema is supported)
-│   ├── __init__.py
-│   └── interface.py              # Best practice definition
-├── quant_service/            # Quantization service module that converts floating-point models into quantized models and generates quantized weights
-│   ├── __init__.py
-│   ├── dataset_loader_infra.py   # Infrastructure interface for dataset loading
-│   ├── interface.py              # Definition and protocol for the quantization service
-│   ├── key_info_persistence_infra.py
-│   ├── modelslim_v0/             # msModelSlim V0-based LLM quantization service
-│   ├── modelslim_v1/             # msModelSlim V1-based LLM quantization service
-│   ├── multimodal_sd_v1/         # msModelSlim V1-based multimodal generative model quantization service
-│   ├── multimodal_vlm_v1/        # msModelSlim V1-based multimodal understanding model quantization service
-│   └── proxy/                    # Comprehensive quantization service based on the preceding quantization services
-├── quantizer/                # Weight and activation quantization module (to be organized)
-│   ├── __init__.py
-│   ├── attention.py
-│   ├── base.py
-│   ├── impl/
-│   └── linear.py
-├── runner/                   # Scheduling module (to be organized)
-│   ├── __init__.py
-│   ├── base.py
-│   ├── dp_layer_wise_runner.py
-│   ├── generated_runner.py
-│   ├── layer_wise_runner.py
-│   ├── model_hook_interface.py
-│   ├── pipeline_interface.py
-│   └── pipeline_parallel_runner.py
-└── tune_strategy/            # Tuning strategy module that adjusts quantization configurations based on accuracy feedback
+│   └── __main__.py                   # Entry point of the msmodelslim eval command
+└── naive_quantization/           # One-click quantization subcommand
     ├── __init__.py
-    ├── base.py                   # Base class for tuning strategies
-    ├── common/                   # Common module for tuning strategies.
-    ├── dataset_loader_infra.py   # Infrastructure interface for dataset loading
-    ├── interface.py              # Definition and protocol for tuning strategies
-    ├── plugin_factory.py         # Plugin-based factory for tuning strategies
-    ├── standing_high/            # Standing-high tuning strategy
-    ├── standing_high_with_experience/  # Standing-high tuning strategy based on expert experience
-    └── binary_fallback/          # Binary fallback tuning strategy.
+    └── __main__.py                   # Entry point of the msmodelslim quant command
 ```
 
----
-
-# `infra/` Directory Structure
+### `core/` Directory Structure
 
 ```text
-infra/                                     # Infrastructure module for external dependency adaptation and cross-component support
+core/                     # Domain layer, accumulates and manages quantization knowledge by domain
 ├── __init__.py
-├── dataset_loader/                            # Dataset loading infrastructure
-├── evaluation/                                # Evaluation tool infrastructure
-├── analysis_pipeline_loader.py                # YAML-based pipeline template loader
-├── debug_info_persistence.py                  # JSON and Safetensors-based debug information persistence component
-├── file_dataset_loader.py                     # File-based LLM dataset loader
-├── logging_analysis_result_displayer.py       # Log-based analysis result displayer
-├── plugin_practice_dirs.py
-├── service_oriented_evaluate_service.py       # Service-based model evaluation service
-├── vllm_ascend_server.py                      # vLLM-Ascend-based service serving infrastructure
-├── yaml_plan_manager.py                       # YAML-based tuning plan manager
-├── yaml_practice_accuracy_manager.py          # YAML-based tuning accuracy cache manager
-├── yaml_practice_history_manager.py           # YAML-based tuning history manager
-├── yaml_practice_manager.py                   # YAML-based best practice manager
-└── yaml_quant_config_exporter.py              # YAML-based quantization configuration exporter
+├── analysis_service/         # Model sensitive layer analysis service
+├── base/                     # Base protocols for processors and scheduling requests
+├── const.py                  # Common enumerations such as device types and quantization types
+├── context/                  # Context that passes and aggregates intermediate results between flows
+├── convert/                  # Types, configurations, and protocols for offline weight conversion
+├── devkit/                    # Grouping, loading, and saving in the quantization flow
+│   ├── __init__.py
+│   ├── group.py                  # Merges multiple processors to reduce calibration runs
+│   ├── load.py                   # Loads or unloads modules before and after the pipeline
+│   └── save.py                   # Saves quantization results in the specified format
+├── dtype_ops/                # Quantization and dequantization operators for each data format
+├── graph/                    # Subgraph construction and adaptation
+├── infer_engine/             # Fake quantization inference engine
+├── observer/                 # Feature statistics for activations and weights
+├── practice/                 # Best-practice configurations
+├── quant_service/            # Quantization service that organizes calibration, quantization, and saving flows
+├── quantization_algorithm/   # Quantization algorithm knowledge base
+├── quantization_format/      # Quantization format knowledge base
+├── quantization_schema/      # Quantization schema knowledge base
+├── quantizer/                # Weight and activation quantization
+├── runner/                   # Quantization flow scheduling
+├── train/                    # Training tasks, training hooks, and launchers
+└── tune_strategy/            # Tuning strategies
 ```
 
----
+Corresponding documentation entries:
 
-# `ir/` Directory Structure
+- Algorithms: [Quantization Algorithms](../../knowledge_base/quantization_algorithm/README.md)
+- DevKit: [DevKit](../../knowledge_base/devkit/README.md)
+- Schemas: [Quantization Schemas](../../knowledge_base/quantization_schema/README.md)
+- Formats: [Quantization Formats](../../knowledge_base/quantization_format/README.md)
+
+#### `quantization_algorithm/` Directory Structure
 
 ```text
-ir/                           # Domain layer module for quantization representations that concisely describe structures replacing floating-point operations
+quantization_algorithm/   # Quantization algorithm knowledge base, integrating model sensitive layer analysis, outlier suppression, structure quantization, and other algorithms
 ├── __init__.py
-├── qal/                          # Data type definitions
-├── api/                          # Unified quantization and dequantization algorithms for all data types
-├── const.py                      # Common quantization configuration combinations
-├── w8a8_static.py                # W8A8 static quantization mode
-├── w8a8_dynamic.py               # W8A8 dynamic quantization mode
-└── ...                           # Other quantization modes
+├── base.py                   # Algorithm base classes and processor configuration
+├── analysis/                 # Model sensitive layer analysis algorithms
+├── anti_outlier/             # Outlier suppression algorithms, such as SmoothQuant
+├── quant/                    # Structure quantization algorithms
+├── convert/                  # Offline weight conversion algorithms
+└── ...                       # Other algorithms, such as QuaRot, sparsification, and FlatQuant
 ```
 
----
-
-# `model/` Directory Structure
+#### `quantization_schema/` Directory Structure
 
 ```text
-model/                        # Infrastructure layer module for model adaptation and cross-component support
+quantization_schema/          # Quantization schema knowledge base, describing the quantized structures that replace floating-point structures
 ├── __init__.py
-├── base.py                       # Base class for adapters
-├── interface.py                  # Base model adaptation protocol
+├── qal/                          # Quantization abstraction layer, defining quantization data types
+├── api/                          # Quantization and dequantization interfaces for each data type
+├── kernels/                      # Quantization compute kernels
+├── const.py                      # Common quantization combinations
+├── w8a8_static.py                # W8A8 static quantization schema
+├── w8a8_dynamic.py               # W8A8 dynamic quantization schema
+└── ...                           # Other quantization schemas
+```
+
+#### `quantization_format/` Directory Structure
+
+```text
+quantization_format/          # Quantization format knowledge base, defining the save format of quantization results
+├── __init__.py
+├── base.py                       # Format base classes
+├── interface.py                  # Format export protocol
+├── registry.py                   # Built-in format registration
+├── ascendV1_format/              # AscendV1 save format
+├── compressed_tensors_format/    # compressed-tensors save format
+├── mindie_format/                # MindIE save format
+└── ...                           # Other formats and layout conversions
+```
+
+### `infra/` Directory Structure
+
+```text
+infra/                                     # Infrastructure, satisfying the external dependency requirements of other components
+├── __init__.py
+├── dataset_loader/                            # Dataset loading
+├── evaluation/                                # Evaluation tool adaptation, such as AISBench
+├── io/                                        # JSON and Safetensors read/write
+├── logging_analysis_result_displayer.py       # Log-based display of model sensitive layer analysis results
+├── vllm_ascend_server.py                      # vLLM-Ascend-based service inference
+├── yaml_practice_manager.py                   # YAML-based best practice management
+└── ...                                        # Other external dependency adapters, such as tuning plans, accuracy cache, and quantization configuration export
+```
+
+### `model/` Directory Structure
+
+```text
+model/                        # Model adaptation, satisfying the model adaptation requirements of other components
+├── __init__.py
+├── base.py                       # Model adaptation base class
+├── interface.py                  # Basic model adaptation protocol
 ├── interface_hub.py              # Model adaptation protocol routing
-├── common/                       # Common model logic
-├── default/                      # Default model adapter (fallback implementation)
-├── deepseek_v3/                  # DeepSeek V3 series adapter
-├── deepseek_v3_2/                # DeepSeek V3.2 series adapter
-└── ...                           # Other model adapters
+├── common/                       # Logic shared by multiple models
+├── default/                      # Default model adaptation
+├── plugin_factory/               # Loads model adaptation as plugins
+├── transformers/                 # Loading and adaptation of Transformers models
+├── deepseek_v3/                  # Example of a specific model adaptation
+└── ...                           # Other model adaptations
 ```
 
----
-
-# `processor/` Directory Structure
+### `utils/` Directory Structure
 
 ```text
-processor/                # Domain layer algorithm module integrating quantization analysis, outlier suppression, and structured quantization
-├── __init__.py
-├── base.py                   # Base algorithm class
-├── common/                   # Common module
-├── analysis/                 # Quantization analysis metric algorithms
-├── anti_outlier/             # SmoothQuant outlier suppression algorithms
-├── quant/                    # Structured quantization algorithms
-├── quarot/                   # QuaRot-related processors
-└── ...                       # Other algorithms
-```
-
----
-
-# `utils/` Directory Structure
-
-```text
-utils/                   # General-purpose utilities module
+utils/                   # Common modules
 ├── __init__.py
 ├── patch/                    # External library patches
-├── plugin/                   # Plugins
-├── security/                 # Security utilities
-├── validation/               # Type and value validation utilities
-├── config.py                 # General configuration loader and manager
-├── config_map.py             #Configuration mapping utility
+├── plugin/                   # Plugin mechanism
+├── security/                 # Security checks for paths, permissions, and more
+├── validation/               # Type and value validation
+├── config.py                 # Common configuration loading and management
+├── config_map.py             # Configuration mapping
 ├── exception.py              # Custom exception types
 ├── exception_decorator.py    # Unified exception decorator
-├── logging.py                # Log system encapsulation
-├── timeout.py                # Timeout control utility
-└── ...                       # Other general-purpose modules
+├── logging.py                # Logging
+├── timeout.py                # Timeout control
+└── ...                       # Other common modules, such as device, distributed, and cache
 ```

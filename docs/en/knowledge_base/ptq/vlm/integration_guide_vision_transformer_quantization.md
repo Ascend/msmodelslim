@@ -50,7 +50,7 @@ msmodelslim/model/{model_name}/
 
 **Action**:
 
-In `loader.py`, inherit from [BaseModelAdapterLoader](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/model/plugin_factory/base_loader.py), and specify the import path of the adapter class through `ADAPTER_CLASS_PATH`:
+In `loader.py`, inherit from [BaseModelAdapterLoader](../../../../../msmodelslim/model/plugin_factory/base_loader.py), and specify the import path of the adapter class through `ADAPTER_CLASS_PATH`:
 
 ```python
 # msmodelslim/model/{model_name}/loader.py
@@ -70,13 +70,13 @@ class {ModelName}AdapterLoader(BaseModelAdapterLoader):
 **Action**:
 
 1. **Base Model Class Selection**:
-   - Inheriting from [VLMBaseModelAdapter](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/model/common/vlm_base.py) is recommended (it already provides generic multimodal implementations such as `_load_config`, `_collect_inputs_to_device`, and sharded weight reading).
-   - If the model structure is highly customized and the base class cannot be reused, inherit from [BaseModelAdapter](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/model/base.py) and implement the config loading and data collection logic yourself.
+   - Inheriting from [VLMBaseModelAdapter](../../../../../msmodelslim/model/common/vlm_base.py) is recommended (it already provides generic multimodal implementations such as `_load_config`, `_collect_inputs_to_device`, and sharded weight reading).
+   - If the model structure is highly customized and the base class cannot be reused, inherit from [BaseModelAdapter](../../../../../msmodelslim/model/base.py) and implement the config loading and data collection logic yourself.
 
 2. **Core Quantization Interface**:
-   - [`ModelSlimPipelineInterfaceV1`](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/core/runner/pipeline_interface.py) (must be implemented)**: the core model pipeline interface, which the scheduler uses to drive multimodal quantization.
+   - **[`ModelSlimPipelineInterfaceV1`](../../../../../msmodelslim/core/runner/pipeline_interface.py) (must be implemented)**: the core model pipeline interface, which the scheduler uses to drive multimodal quantization.
 
-3. **Optional Algorithm Extension Interfaces** (all defined in [Interface Hub](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/model/interface_hub.py)):
+3. **Optional Algorithm Extension Interfaces** (all defined in [Interface Hub](../../../../../msmodelslim/model/interface_hub.py)):
    - **`IterSmoothInterface` / `FlexSmoothQuantInterface`**: if the scheme needs outlier smoothing suppression, inherit the corresponding interface and configure the operator mapping on the language Decoder.
    - **`QuaRotInterface`**: if the scheme needs a rotation matrix to smooth outliers, inherit this interface (it applies to the language part only).
 
@@ -103,7 +103,7 @@ class {ModelName}ModelAdapter(
 
 ### Step 4: Implement the Pipeline Core Interface Methods
 
-**Objective**: Implement the methods declared in [ModelSlimPipelineInterfaceV1](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/core/runner/pipeline_interface.py) so that the scheduler (Runner) can drive multimodal data processing, loading, and layer-wise quantization as a whole.
+**Objective**: Implement the methods declared in [ModelSlimPipelineInterfaceV1](../../../../../msmodelslim/core/runner/pipeline_interface.py) so that the scheduler (Runner) can drive multimodal data processing, loading, and layer-wise quantization as a whole.
 
 **Action**:
 
@@ -131,7 +131,7 @@ def enable_kv_cache(self, model: nn.Module, need_kv_cache: bool) -> None:
 
 **Implementation Notes**:
 
-- **Full vision + layer-wise language**: for a VLM it is recommended to load the complete vision encoder in `init_model`, but to initialize only the first layer of the language model (temporarily setting `num_hidden_layers=1`); the remaining layers are loaded and released on demand through `generate_decoder_layer` during the forward pass, avoiding out-of-memory during multimodal quantization of large models.
+- **Full vision + layer-wise language**: for a VLM you are advised to load the complete vision encoder in `init_model`, but to initialize only the first layer of the language model (temporarily setting `num_hidden_layers=1`); the remaining layers are loaded and released on demand through `generate_decoder_layer` during the forward pass, avoiding out-of-memory during multimodal quantization of large models.
 - **Feature fusion alignment**: the visual feature extraction and fusion in `generate_model_forward` (such as replacing the `<image>` placeholder with `masked_scatter`, or the DeepStack cross-layer injection) must be exactly consistent with the original model's official forward logic.
 - **MoE weight conversion**: if the model stores MoE experts as 3D fused weights, they must be converted to standard Linear layers when the Decoder is loaded, so that the quantization framework can process them layer by layer.
 
@@ -196,7 +196,7 @@ Add configuration items in `config/config.ini` (note: the key names in the three
      save:
        - type: ascendv1_saver
          part_file_size: 4
-     dataset: calib_images              # Calibration image directory or index.jsonl
+     dataset: calibImages              # Calibration image directory or index.jsonl
      default_text: "Describe this image in detail."
    ```
 
@@ -231,8 +231,8 @@ Add configuration items in `config/config.ini` (note: the key names in the three
 
 | API or Capability | Brief Description | Link |
 | --- | --- | --- |
-| Interface Hub | A centralized definition and summary of the interfaces that quantization mechanisms and algorithm components require from models | [Interface Hub](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/model/interface_hub.py) |
+| Interface Hub | A centralized definition and summary of the interfaces that quantization mechanisms and algorithm components require from models | [Interface Hub](../../../../../msmodelslim/model/interface_hub.py) |
 | VLM Quantization Usage Guide | The complete standard multimodal understanding model quantization workflow, configuration protocol, and out-of-the-box examples | [VLM Quantization Usage Guide](usage_vision_transformer_quantization.md) |
 | multimodal_vlm_modelslim_v1 Configuration Description | Field descriptions for multimodal understanding configuration such as `process`/`save`/`dataset` | [multimodal_vlm_modelslim_v1 Configuration Description](../../../api_reference/config/quant/multimodal_vlm_modelslim_v1.md) |
 | One-Click Quantization Usage Guide | One-click quantization CLI entry point and complete command parameter reference | [One-Click Quantization Usage Guide](../../../user_guide/usage_one_click_quantization.md) |
-| Quantization Algorithm Overview | Detailed description of outlier smoothing suppression and the various quantization algorithms | [Quantization Algorithm Overview](../../quantization_algorithms/README.md) |
+| Quantization Algorithm Overview | Detailed description of outlier smoothing suppression and the various quantization algorithms | [Quantization Algorithm Overview](../../quantization_algorithm/README.md) |

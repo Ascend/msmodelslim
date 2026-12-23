@@ -12,15 +12,15 @@ The post-training quantization tool requires you to provide a PyTorch training s
 
 #### 1.2.1 Automatic Mixed-Precision Quantization Algorithm
 
-To optimize quantization accuracy, the msModelSlim tool integrates an automatic mixed-precision module for PyTorch PTQ. This module automatically identifies and rolls back quantization-sensitive layers to floating-point calculations, preventing significant accuracy loss. The core of the algorithm is to calculate the mean squared error (MSE) of each quantization layer between its pre-quantized and post-quantized outputs, measure the quantization sensitivity of each quantization layer based on the MSE sequence, and automatically roll back the sensitive layers with the largest MSE to improve quantization accuracy.
+To optimize quantization accuracy, the msModelSlim tool integrates an automatic mixed-precision module for PyTorch PTQ. This module automatically identifies and rolls back quantization-sensitive layers to floating-point calculations, preventing significant accuracy loss. The core of the algorithm is to calculate the mean squared error (MSE) of each quantization layer between its pre-quantized and post-quantized outputs, measure the quantization sensitivity of each quantization layer based on the MSE ranking, and automatically roll back the sensitive layers with the largest MSE to improve quantization accuracy.
 
 ### 1.2.2 Accuracy Retention Strategies
 
 To further minimize accuracy loss, the msModelSlim tool integrates multiple accuracy retention strategies for PyTorch PTQ to optimize weight quantization parameters and rounding modes.
 
-- Easy Quant weight optimization: optimizes quantization parameters using output similarity to reduce quantization error across input and output tensors. It is recommended for data-free scenarios and usually delivers a noticeable improvement.
-- ADMM weight optimization: uses the Alternating Direction Method of Multipliers (ADMM) to iteratively update and optimize weight quantization parameters. It is recommended for use in label-free scenarios to improve quantization performance.
-- Rounding optimization: Standard rounding is not optimal in quantization. Using adaptive rounding to optimize weight rounding improves quantization accuracy. It is recommended for label-free scenarios to improve quantization performance.
+- Easy Quant weight optimization: optimizes quantization parameters using output similarity to reduce quantization error across input and output tensors. You are advised to use it in data-free scenarios, where it usually delivers a noticeable improvement.
+- ADMM weight optimization: uses the Alternating Direction Method of Multipliers (ADMM) to iteratively update and optimize weight quantization parameters. You are advised to use it in label-free scenarios to improve quantization performance.
+- Rounding optimization: Standard rounding is not optimal in quantization. Using adaptive rounding to optimize weight rounding improves quantization accuracy. You are advised to use it in label-free scenarios to improve quantization performance.
 
 ### 1.2.3 Example
 
@@ -140,7 +140,7 @@ pipe.to("npu")  # Set it to pipe.to("cuda") when using GPU.
 
 pipe.transformer = Listener(pipe.transformer)
 
-# Calibration prompts. Configure multiple entries as needed.
+# Calibration prompts. Configure multiple entries as needed
 calib_prompts = ['a photo of a cat holding a sign that says hello world']
 
 for prompt in calib_prompts:
@@ -285,7 +285,7 @@ Accuracy Retention Strategies
 
 To further minimize quantization accuracy loss, the msModelSlim tool integrates several accuracy retention strategies in Data-Free mode.
 
-Strategy 1 (recommended): If the post-quantization accuracy does not meet expectations, implement accuracy retention strategies to recover accuracy. The tool integrates multiple accuracy retention strategies to optimize weight quantization parameters and rounding modes. You can configure these strategies in the `keep_acc` parameter. Setting the `sigma` parameter to `0` enables activation min-max quantization. When `sigma` is set to `0`, do not use `keep_acc` accuracy retention strategies. The following code block shows a configuration example for `keep_acc`:
+Strategy 1 (recommended): If the post-quantization accuracy does not meet expectations, implement accuracy retention strategies to recover accuracy. The tool integrates multiple accuracy retention strategies to optimize weight quantization parameters and rounding modes. You can configure these strategies in the `keep_acc` parameter. Setting the `sigma` parameter to `0` enables activation min-max quantization. Using the optimization strategies configured by the `keep_acc` parameter at the same time is not recommended. The following code block shows a configuration example for `keep_acc`:
 
 ```python
 config = QuantConfig(quant_mode=0,
@@ -314,7 +314,7 @@ def get_calib_data():
 
 This section describes the quantization configuration workflows for static shape and dynamic shape scenarios. ResNet-50 is used as an example of a static shape model, and YOLOv5m is used as an example of a dynamic shape model. It guides you in calling the Python APIs to execute label-free model identification and quantization, saving the optimized output into an `.onnx` file for inference server deployment.
 
-The code samples in this section call the `post_training_quant` interface to configure Label-Free quantization. To customize accuracy retention strategies, use the `squant_ptq` interface to perform Label-Free quantization instead. Perform the configuration steps in [Data-Free Mode (`squant_ptq`)](#231-data-free-mode-squant_ptq) and modify the `quant_mode` and `calib_data` parameters.
+The code samples in this section call the `post_training_quant` interface to configure Label-Free quantization. To customize accuracy retention strategies, use the `squant_ptq` interface to perform Label-Free quantization instead. Refer to the configuration steps for Data-Free mode (using the `squant_ptq` interface as an example) and note that the `quant_mode` and `calib_data` parameters must be modified.
 
 Prerequisites
 The development environment has been configured by referring to the [Installation Guide](../../install_guide/install_guide.md).
@@ -335,7 +335,7 @@ Figure 2 Functional implementation process of the post_training_quant interface
 
 The key steps are described as follows:
 
-Prepare the original ONNX model and dataset. Use `QuantConfig` to customize the quantization parameters for your static shape or dynamic shape deployment scenario. To input calibration data, refer to the configuration details described in the data preprocessing section.
+Prepare the original ONNX model and dataset. Use `QuantConfig` to customize the quantization parameters for your static shape or dynamic shape deployment scenario. To input calibration data, refer to the two methods provided in the Data Preprocessing section.
 
 Call `run_quantize` to save the quantized model.
 
@@ -355,7 +355,7 @@ from msmodelslim.onnx.post_training_quant.label_free.preprocess_func import prep
 from msmodelslim import set_logger_level  # Optional. Import the log configuration interface.
 set_logger_level("info")  # Optional. Set log output level. An info level displays tuning log details on screen at runtime.
 
-# prepare a small calibration dataset, read the dataset, preprocess it, and store the output in calib_data.
+# prepare a small calibration dataset, read the dataset, preprocess it, and store the output in calib_data
 def custom_read_data():
     calib_data = preprocess_func_imagenet("./data_path/") # Initialize the dataset preprocessing function with the actual dataset path. If you do not use this function, refer to the data preprocessing section.
     return calib_data
@@ -386,10 +386,10 @@ from msmodelslim.onnx.post_training_quant import QuantConfig, run_quantize  # Im
 from msmodelslim import set_logger_level  # Optional. Import the log configuration interface.
 set_logger_level("info")  # Optional. Set log output level. An info level displays tuning log details on screen at runtime.
 
-# prepare a small calibration dataset, read the dataset, preprocess it, and store the output in calib_data. If left empty, calibration data will be randomly generated.
+# prepare a small calibration dataset, read the dataset, preprocess it, and store the output in calib_data. If left empty, calibration data will be randomly generated
 def custom_read_data():
     calib_data = []
-    # Read the dataset, preprocess the data, and save the data to calib_data.
+    # Read the dataset, preprocess the data, and save the data to calib_data
     return calib_data
 calib_data = custom_read_data()
 
@@ -466,83 +466,83 @@ Install msModelSlim. For details, see the [msModelSlim Installation Guide](../..
 - `config.checkpoint_file_path`: path to the pre-trained weight file.
 
     ```python
-    target = config.device_target
-    # init context
-    ms.set_context(mode=ms.GRAPH_MODE, device_target=target, save_graphs=False)
-    if target == "Ascend":
-        device_id = int(os.getenv('DEVICE_ID'))
-        ms.set_context(device_id=device_id)
-    # create dataset
-    dataset = create_dataset(dataset_path=config.data_path, do_train=False, batch_size=config.batch_size,
-                                eval_image_size=config.eval_image_size,
-                                target=target)
-    # define net
-    model = resnet(class_num=config.class_num)
-    # load checkpoint
-    param_dict = ms.load_checkpoint(config.checkpoint_file_path)
-    ms.load_param_into_net(model, param_dict)
-    model.set_train(False)
+target = config.device_target
+# init context
+ms.set_context(mode=ms.GRAPH_MODE, device_target=target, save_graphs=False)
+if target == "Ascend":
+    device_id = int(os.getenv('DEVICE_ID'))
+    ms.set_context(device_id=device_id)
+# create dataset
+dataset = create_dataset(dataset_path=config.data_path, do_train=False, batch_size=config.batch_size,
+                            eval_image_size=config.eval_image_size,
+                            target=target)
+# define net
+model = resnet(class_num=config.class_num)
+# load checkpoint
+param_dict = ms.load_checkpoint(config.checkpoint_file_path)
+ms.load_param_into_net(model, param_dict)
+model.set_train(False)
     ```
 
 3\. Import the quantization interface into `resnet50_quant.py`.
 
     ```python
-    from msmodelslim.mindspore.quant.ptq_quant.quantize_model import quantize_model
-    from msmodelslim.mindspore.quant.ptq_quant.create_config import create_quant_config
-    from msmodelslim.mindspore.quant.ptq_quant.save_model import save_model
+from msmodelslim.mindspore.quant.ptq_quant.quantize_model import quantize_model
+from msmodelslim.mindspore.quant.ptq_quant.create_config import create_quant_config
+from msmodelslim.mindspore.quant.ptq_quant.save_model import save_model
     ```
 
 4\. (Optional) Adjust the log output level. After the tuning task starts, the quantization tuning log information will be printed and displayed.
 
     ```python
-    import logging
-    logging.getLogger().setLevel(logging.INFO)    # Configure as needed.
+import logging
+logging.getLogger().setLevel(logging.INFO)    # Configure as needed.
     ```
 
 5\. Prepare a pre-trained model.
 The current script already contains the code for loading the pre-trained model, so you can skip this step. For other models, configure their scripts as follows:
 
     ```python
-    model = get_user_network() # Load the model structure and return the model instance.
-    load_checkpoint(ckpt_file_path, model)    # Load pre-trained model parameters. Configure as needed.
+model = get_user_network() # Load the model structure and return the model instance.
+load_checkpoint(ckpt_file_path, model)    # Load pre-trained model parameters. Configure as needed.
     ```
 
 6\. Use the `create_quant_config` interface to generate a configuration file.
 
     ```python
-    config_file = "./quant_config.json"    # Storage path and name of the quantization configuration file to be generated. Configure as needed.
-    create_quant_config(config_file, model)
+config_file = "./quant_config.json"    # Storage path and name of the quantization configuration file to be generated. Configure as needed.
+create_quant_config(config_file, model)
     ```
 
 7\. Use the `quantize_model` interface to modify the original model and insert quantization operators. The shape of `input_data` here must match the shape of the input of the pre-trained model.
 
     ```python
-    import mindspore as ms
-    from mindspore import dtype as mstype
-    input_data = ms.Tensor(np.random.uniform(size=[256, 3, 224, 224]), dtype=mstype.float32)    # Configure as needed.
-    model_calibrate = quantize_model(config_file, model, input_data)    # Quantized model generated by calling the quantize_model interface.
+import mindspore as ms
+from mindspore import dtype as mstype
+input_data = ms.Tensor(np.random.uniform(size=[256, 3, 224, 224]), dtype=mstype.float32)    # Configure as needed.
+model_calibrate = quantize_model(config_file, model, input_data)    # Quantized model generated by calling the quantize_model interface.
     ```
 
 8\. Calibrate the quantized model. During the calibration process, forward propagation is performed using a small dataset to calibrate parameters within the quantization operators, thereby improving the accuracy after quantization.
 
     ```python
-    for i, data in enumerate(dataset.create_dict_iterator(num_epochs=1)):
-        model(data['image'])
-        if i >= 2:
-            break
+for i, data in enumerate(dataset.create_dict_iterator(num_epochs=1)):
+    model(data['image'])
+    if i >= 2:
+        break
     ```
 
 9\. Use the `save_model` interface to save the quantized model.
 
     ```python
-    file_name = "./quantized_model"    # Specify the storage path and filename for the quantized model.
-    save_model(file_name, model_calibrate, input_data, file_format="AIR")    # Configure the format of the quantized model as needed.
+file_name = "./quantized_model"    # Specify the storage path and filename for the quantized model.
+save_model(file_name, model_calibrate, input_data, file_format="AIR")    # Configure the format of the quantized model as needed.
     ```
 
 10\. Start the model quantization and tuning task, and obtain a completely quantized model in the directory specified in step 9.
 
     ```bash
-    python3 resnet50_quant.py
+python3 resnet50_quant.py
     ```
 
 ## 4. QAT
@@ -568,53 +568,53 @@ If you run the following commands as a non-root user, add `--user` to the end of
 3\. Call the `qsin_qat` interface before the optimizer initializes to replace the model with the output model of `qsin_qat`. For details, see the `QatConfig` and `qsin_qat` documentation. In the training code, remember to save the fake-quantized model weight file in `.ckpt` format, which is required when exporting the quantized ONNX model.
 
     ```python
-    quant_config = QatConfig(grad_scale=0.001)
-    quant_logger = get_logger()
-    model = qsin_qat(model, quant_config, quant_logger).to(model.device)     # Configure the model instance to be quantized, quantization configuration, and quantization output logs as needed. Ensure the model is deployed on the NPU following the original training workflow.
+quant_config = QatConfig(grad_scale=0.001)
+quant_logger = get_logger()
+model = qsin_qat(model, quant_config, quant_logger).to(model.device)     # Configure the model instance to be quantized, quantization configuration, and quantization output logs as needed. Ensure the model is deployed on the NPU following the original training workflow.
     ```
 
 4\. Call the original training workflow to perform single-device training. Run `train_full_1p.sh` to start the single-device training task.
 
     ```bash
-    bash ./test/train_full_1p.sh --data_path=/datasets/imagenet  # Set the dataset path as needed.
+bash ./test/train_full_1p.sh --data_path=/datasets/imagenet  # Set the dataset path as needed.
     ```
 
 5\. Export the quantized ONNX model. After the fake-quantization model weight .ckpt file is saved, create a new quant_deploy.py file, add the following code, and call the "save_qsin_qat_model" function. Configure it by referring to save_qsin_qat_model.
 
     ```python
-    import argparse
-    import os
-    import torch
-    from ascend_utils.common.security.pytorch import safe_torch_load
-    import models.image_classification.resnet as nvmodels
+import argparse
+import os
+import torch
+from ascend_utils.common.security.pytorch import safe_torch_load
+import models.image_classification.resnet as nvmodels
 
-    # Initialize the model.
-    parser = argparse.ArgumentParser(description='PyTorch ImageNet Training')
-    parser.add_argument('-b', '--batch-size', default=1, type=int,
-                        metavar='N',
-                        help='onnx bs')
-    parser.add_argument('--pretrained', default="./org_model_best.pth.tar", type=str,
-                        help='use pre-trained model')
-    parser.add_argument('--quant_ckpt', default="./checkpoint_77.244_asym.pth.tar", type=str,
-                        help='use pre-trained model')
+# Initialize the model
+parser = argparse.ArgumentParser(description='PyTorch ImageNet Training')
+parser.add_argument('-b', '--batch-size', default=1, type=int,
+                    metavar='N',
+                    help='onnx bs')
+parser.add_argument('--pretrained', default="./org_model_best.pth.tar", type=str,
+                    help='use pre-trained model')
+parser.add_argument('--quant_ckpt', default="./checkpoint_77.244_asym.pth.tar", type=str,
+                    help='use pre-trained model')
 
-    args = parser.parse_args()
+args = parser.parse_args()
 
-    model = nvmodels.build_resnet("resnet50", "classic", is_training=False)
-    pretrained_dict = safe_torch_load(args.pretrained, map_location='cpu')["state_dict"]
-    model.load_state_dict(pretrained_dict, strict=False)
-    # Save the quantized ONNX model
-    from msmodelslim.pytorch.quant.qat_tools import save_qsin_qat_model
-    #Configure the name of the output model file (in .onnx format), input shape, fake-quantization model weight, and ONNX input name as needed.
-    save_onnx_name='./resnet50.onnx'
-    dummy_input = torch.ones([args.batch_size, 3, 224, 224]).type(torch.float32)
-    saved_ckpt = args.quant_ckpt
-    input_names=['input1']
-    save_qsin_qat_model(model, save_onnx_name, dummy_input, saved_ckpt, input_names)
+model = nvmodels.build_resnet("resnet50", "classic", is_training=False)
+pretrained_dict = safe_torch_load(args.pretrained, map_location='cpu')["state_dict"]
+model.load_state_dict(pretrained_dict, strict=False)
+# Save the quantized ONNX model
+from msmodelslim.pytorch.quant.qat_tools import save_qsin_qat_model
+#Configure the name of the output model file (in .onnx format), input shape, fake-quantization model weight, and ONNX input name as needed
+save_onnx_name='./resnet50.onnx'
+dummy_input = torch.ones([args.batch_size, 3, 224, 224]).type(torch.float32)
+saved_ckpt = args.quant_ckpt
+input_names=['input1']
+save_qsin_qat_model(model, save_onnx_name, dummy_input, saved_ckpt, input_names)
     ```
 
 6\. Run the quantization script to obtain the quantized ONNX model.
 
     ```bash
-    python3 quant_deploy.py
+python3 quant_deploy.py
     ```

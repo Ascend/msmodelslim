@@ -32,7 +32,7 @@ This case actually covers the 5 steps of the [Quantization Accuracy Tuning Guide
 
 | Type | Name | Source or Storage Location | Format or Constraints | Acceptance Method |
 | --- | --- | --- | --- | --- |
-| Input | Qwen3-32B floating-point model | The locally stored model weight directory | Includes the model configuration, weight shards, and auxiliary files required for the category (such as tokenizer and config) | The files are complete; if the official source provides a checksum or version number, the local corresponding value must match the official one. |
+| Input | Qwen3-32B floating-point model | The locally stored model weight directory | Includes the model configuration, weight shards, and auxiliary files required (such as tokenizer and config) | The files are complete; if the official source provides a checksum or version number, the local corresponding value must match the official one. |
 | Input | Quantization configuration YAML | The configuration files provided for each step of this case (one per experiment group) | modelslim_v1 protocol YAML | Can be loaded and executed by `msmodelslim quant` |
 | Input | Calibration dataset | The calibration dataset directory built into the repository; for the format, see [`msmodelslim/lab_calib/mix_calib.jsonl`](../../../lab_calib/mix_calib.jsonl) and [`qwen3_cot_w4a4.json`](../../../lab_calib/qwen3_cot_w4a4.json) | JSON/JSONL; the samples match the task and language | The samples can be preprocessed by the model tokenizer, and the quantization process can read them normally |
 | Input | Evaluation datasets and badcases | The AIME25 and GPQA evaluation datasets and the AISBench evaluation results | A question-and-answer format matching the task | The floating-point model can reproduce the original accuracy on the evaluation datasets |
@@ -90,15 +90,15 @@ msmodelslim quant \
 
 1. **Tune one by one in priority order**: Follow the tuning order of Iterative Smooth first, then asymmetric → symmetric → adjusting alpha → other algorithms, and execute the following loop each time: generate configuration → quantize → deploy and evaluate. At each step, decide based on the evaluation result whether to continue to the next step (all with the same `linear_quant` static quantization and `save` format). The key points of each algorithm configuration are as follows (for complete parameters, see the algorithm documentation):
 
-   a. **Iterative Smooth (asymmetric/alpha:0.5)**: Try the asymmetric scheme first. The asymmetric scheme supports only the `norm-linear` subgraph. For details, see [Iterative Smooth Algorithm](../knowledge_base/quantization_algorithms/iterative_smooth/usage_iterative_smooth.md).
+   a. **Iterative Smooth (asymmetric/alpha:0.5)**: Try the asymmetric scheme first. The asymmetric scheme supports only the `norm-linear` subgraph. For details, see [Iterative Smooth Algorithm](../knowledge_base/quantization_algorithm/iterative_smooth/usage_iterative_smooth.md).
 
-   b. **Iterative Smooth (symmetric/alpha:0.5)**: Switch to the symmetric scheme and use the default alpha value of 0.5. For details, see [Iterative Smooth Algorithm](../knowledge_base/quantization_algorithms/iterative_smooth/usage_iterative_smooth.md). — If the accuracy does not meet the target after evaluation, adjust alpha.
+   b. **Iterative Smooth (symmetric/alpha:0.5)**: Switch to the symmetric scheme and use the default alpha value of 0.5. For details, see [Iterative Smooth Algorithm](../knowledge_base/quantization_algorithm/iterative_smooth/usage_iterative_smooth.md). — If the accuracy does not meet the target after evaluation, adjust alpha.
 
-   c. **Iterative Smooth (symmetric/alpha:0.9)**: Keep the symmetric scheme and increase alpha to 0.9. For details, see [Iterative Smooth Algorithm](../knowledge_base/quantization_algorithms/iterative_smooth/usage_iterative_smooth.md). — If the accuracy still does not meet the target after evaluation, switch to another outlier suppression algorithm.
+   c. **Iterative Smooth (symmetric/alpha:0.9)**: Keep the symmetric scheme and increase alpha to 0.9. For details, see [Iterative Smooth Algorithm](../knowledge_base/quantization_algorithm/iterative_smooth/usage_iterative_smooth.md). — If the accuracy still does not meet the target after evaluation, switch to another outlier suppression algorithm.
 
-   d. **Flex Smooth Quant (alternative)**: alpha/beta are automatically searched by default. For details, see [Flex Smooth Quant Algorithm](../knowledge_base/quantization_algorithms/flex_smooth_quant/usage_flex_smooth_quant.md). — Use only when none of the Iterative Smooth schemes meets the target.
+   d. **Flex Smooth Quant (alternative)**: alpha/beta are automatically searched by default. For details, see [Flex Smooth Quant Algorithm](../knowledge_base/quantization_algorithm/flex_smooth_quant/usage_flex_smooth_quant.md). — Use only when none of the Iterative Smooth schemes meets the target.
 
-   For an algorithm comparison, see [Outlier Suppression Algorithms](../knowledge_base/quantization_algorithms/README.md#1-outlier-suppression-algorithms).
+   For an algorithm comparison, see [Outlier Suppression Algorithms](../knowledge_base/quantization_algorithm/README.md#1-outlier-suppression-algorithms).
 
 2. **Deploy and evaluate**: Deploy each group of quantized output to the target inference engine, run the evaluation command (AIME25 dataset), and record the accuracy and quantization time.
 3. **Summarize and compare**: Summarize the accuracy and quantization time of each algorithm and select the overall best scheme.
@@ -127,7 +127,7 @@ msmodelslim quant \
 
 1. **Tune one by one in priority order**: You can first try the two methods `per_tensor` (static quantization) and `per_token` (dynamic quantization). If neither `per_tensor` nor `per_token` meets the target, you can refer to [Quantization Accuracy Tuning Guide - Quantization Algorithm Selection](../user_guide/process_quantization_precision_tuning.md#step-3-choosing-the-quantization-algorithm) and try other quantization strategies, such as switching the weight quantization method (`ssz`/`gptq`/`autoround`) or the activation quantization method (`histogram`), or using the `pd_mix` mixed granularity.
 
-   a. **per_tensor (static quantization)**: In the `linear_quant` processor of the quantization configuration YAML, set `qconfig.act.scope` to `per_tensor` and run the quantization command. For the `linear_quant` processor parameters, see [Linear Quant Algorithm](../knowledge_base/quantization_algorithms/linear_quant/usage_linear_quant.md); for the quantization method parameters, see [MinMax](../knowledge_base/quantization_algorithms/minmax/usage_minmax.md). — If the accuracy does not meet the target after evaluation, switch to per_token.
+   a. **per_tensor (static quantization)**: In the `linear_quant` processor of the quantization configuration YAML, set `qconfig.act.scope` to `per_tensor` and run the quantization command. For the `linear_quant` processor parameters, see [Linear Quant Algorithm](../knowledge_base/quantization_algorithm/linear_quant/usage_linear_quant.md); for the quantization method parameters, see [MinMax](../knowledge_base/quantization_algorithm/minmax/usage_minmax.md). — If the accuracy does not meet the target after evaluation, switch to per_token.
 
    b. **per_token (dynamic quantization)**: Change `qconfig.act.scope` to `per_token` and run the quantization command. — If the accuracy still does not meet the target after evaluation, refer to the guide link above and try other quantization strategies.
 

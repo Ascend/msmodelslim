@@ -17,7 +17,7 @@ The documents in this directory are organized by model type and task scenario to
 ## 3. Training Acceleration and Model Reconstruction
 
 - [Training Acceleration and Model Reconstruction](pruning_and_distillation.md)
-  - Includes importance-based pruning, transformer model pruning, Sparse Tool description, and model distillation.
+  - Includes importance-based pruning, transformer model pruning, Sparse tool, and model distillation.
 - [Sparse Training Acceleration](sparse_acceleration_training.md)
   - Includes sparse training acceleration workflows for width-expanded and depth-expanded models.
 
@@ -26,7 +26,7 @@ The documents in this directory are organized by model type and task scenario to
 - [Quantized Weight Format Description](quantized_weight_format.md)
   - Includes descriptions of the quantized weight file and the weight description file, alongside dequantization formulas and KV Cache quantization specifications.
 - [MindSpeed Adapter](mindspeed_adapter.md)
-  - Includes MindSpeed-LLM model quantization adaptation workflows and examples.
+  - Includes MindSpeed LLM model quantization adaptation workflows and examples.
 - [Fake Quantization Accuracy Testing Tool](fake_quantization_accuracy_testing_tool.md)
   - Includes the usage and testing process of the Precision Tool.
 - [Inference Optimization for Multimodal Generative Models](inference_optimization_for_multimodal_generative_model.md)

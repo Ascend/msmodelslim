@@ -95,7 +95,7 @@ Positional parameters:
 - The historical usage `--metrics attention_mse` (when scope is omitted) is converted to `analyze attn --metrics mse` and `--patterns` is discarded; this behavior exists only for backward compatibility, the command gives a deprecation notice, and it is not recommended as a formal usage.
 - `--top_k` must be an integer greater than 0; `--calibration_dataset`: for LLMs it is `.json`/`.jsonl`, and for VLMs it may be a text-and-image directory name (such as `calibImages`). Both are provided only by `linear`/`layer`/`attn`; `attn_head` has neither parameter (passing one raises `unrecognized arguments`, and neither is listed in the help information).
 - `--save_path` is available for all four scopes, and what is written differs by scope: `linear`/`layer`/`attn` output a quantization YAML (`top <n>:` plus a `disable_names` list; for the `layer` scope, the whole-block fallback name is `<block>.*`), and when a directory is specified the file name is `<model_type>-<metrics>.yaml`; `attn_head` outputs `head.pt` (containing the two dictionaries `prefix_matching` and `copying`), delivered for use by the long-sequence KV Cache compression capability of the subsequent MindIE inference framework, and it is not written into the quantization configuration. A directory that does not exist is created automatically; when this parameter is not specified, the results are only printed to the log.
-- `attn_head` / `ra_compress` supports LLMs only; it does not apply to multimodal understanding or multimodal generation models. This scenario does not provide `--top_k` or `--calibration_dataset`, and the calibration input is constructed by the algorithm itself at runtime; for details, see [RA Compress Usage Guide](../../knowledge_base/quantization_algorithms/ra_compress/usage_ra_compress.md).
+- `attn_head` / `ra_compress` supports LLMs only; it does not apply to multimodal understanding or multimodal generation models. This scenario does not provide `--top_k` or `--calibration_dataset`, and the calibration input is constructed by the algorithm itself at runtime; for details, see [RA Compress Usage Guide](../../knowledge_base/quantization_algorithm/ra_compress/usage_ra_compress.md).
 
 ## 5. Usage Examples
 
@@ -111,7 +111,7 @@ msmodelslim analyze \
 
 `${MODEL_TYPE}` is the model type name, and `${MODEL_PATH}` is the weight directory. When `scope` is omitted, the analysis proceeds as the default `linear`, using the default metric `kurtosis`, the default `--top_k 15`, and the default calibration set `mix_calib.jsonl`; it outputs the 15 most sensitive layer names, which can be written into the `exclude` of `linear_quant` in the quantization YAML.
 
-### 5.2 Scope, the Metric, and topk
+### 5.2 Specifying the Scope, Metric, and topk
 
 ```bash
 msmodelslim analyze linear \
@@ -171,7 +171,7 @@ msmodelslim analyze attn_head \
   --save_path ./head_result
 ```
 
-Applies to LLMs only; multimodal understanding and multimodal generation models are not supported. This scenario does not support `--calibration_dataset` or `--top_k`: the algorithm constructs a controlled random calibration input itself at runtime (the first token plus a random repeated segment), and an external calibration set takes no part in the computation. The resulting `head.pt` is delivered to the MindIE inference framework for long-sequence KV Cache compression: users can complete long-sequence compression on this basis, and the compressed model can be used for subsequent inference deployment; for the specific list of adapted quantization models, see the "Models Supported by MindIE" section of [What Is MindIE](https://www.hiascend.com/document/detail/en/mindie/10RC3/whatismindie/mindie_what_0001.html). This artifact is not written into the quantization configuration. For the calibration input conventions, see [RA Compress Attention Head Screening and Analysis Usage Guide](../../knowledge_base/quantization_algorithms/ra_compress/usage_ra_compress.md).
+Applies to LLMs only; multimodal understanding and multimodal generation models are not supported. This scenario does not support `--calibration_dataset` or `--top_k`: the algorithm constructs a controlled random calibration input itself at runtime (the first token plus a random repeated segment), and an external calibration set takes no part in the computation. The resulting `head.pt` is delivered to the MindIE inference framework for long-sequence KV Cache compression: users can complete long-sequence compression on this basis, and the compressed model can be used for subsequent inference deployment; for the specific list of adapted quantization models, see the "Models Supported by MindIE" section of [What Is MindIE](https://www.hiascend.com/document/detail/en/mindie/10RC3/whatismindie/mindie_what_0001.html). This artifact is not written into the quantization configuration. For the calibration input conventions, see [RA Compress Attention Head Screening and Analysis Usage Guide](../../knowledge_base/quantization_algorithm/ra_compress/usage_ra_compress.md).
 
 ## 6. Exit Codes and Exception Handling
 

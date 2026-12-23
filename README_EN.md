@@ -22,6 +22,10 @@ English | [简体中文](https://gitcode.com/Ascend/msmodelslim/blob/master/READ
 
 <span style="font-size:14px;">
 
+🔹 **[2026.11.11]**
+
+- Added the msModelSlim Q&A skill (`modelslim-qa`)
+
 🔹 **[2026.09.03]**
 
 - Added quantization support for the `Step-3.7-Flash` (W8A8 MXFP8) multimodal model
@@ -69,9 +73,9 @@ English | [简体中文](https://gitcode.com/Ascend/msmodelslim/blob/master/READ
 
 **MindStudio ModelSlim (msModelSlim)** is a high-performance model compression tool in the Ascend ecosystem. It supports quantization and compression of dense LLMs, MoE models, and multimodal models. Developers can quickly tune models through the command line and configuration, and export models adapted to frameworks such as MindIE and vLLM-Ascend for efficient deployment on Ascend AI Processors.
 
-**What it can bring to you:**
+**What it can do for you:**
 
-- 🚀 **Inference acceleration**: Quantization significantly reduces memory usage and improves inference throughput and deployment cost efficiency (for example, the original weights of the Qwen3.6-27B model are over 50 GB, while the W8A8-quantized weights are reduced to about 30 GB, saving roughly 40% of memory).
+- 🚀 **Inference acceleration**: Quantization significantly reduces NPU memory usage and improves inference throughput and deployment cost efficiency (for example, Qwen3.6-27B has original weights of over 50 GB and W8A8-quantized weights of over 30 GB, saving about 40% of NPU memory).
 - 🎯 **Out of the Box**: Integrates best practices for mainstream large model quantization, and a single `msmodelslim quant` command completes quantization.
 - 🔧 **Controllable accuracy**: Provides sensitive layer analysis, automatic tuning, and an accuracy feedback loop, making quantization accuracy measurable and tunable.
 - 🧩 **Ecosystem-friendly**: The exported quantized weights seamlessly integrate with mainstream inference frameworks such as vLLM-Ascend.
@@ -80,7 +84,7 @@ English | [简体中文](https://gitcode.com/Ascend/msmodelslim/blob/master/READ
 
 ## 🚀 Quick Start
 
-**A step-by-step guide to end-to-end model quantization**. See [Quick Start](./docs/en/quick_start/quantization_quick_start.md).
+MindStudio ModelSlim (msModelSlim) is a model compression tool for the Ascend ecosystem, covering the quantization and compression of large language models and multimodal models. Taking Qwen3.6-27B as an example, this guide shows how to compress model weights to W8A8 format with one-click quantization and verify inference deployment with vLLM-Ascend. For details, see [msModelSlim Quick Start](./docs/en/quick_start/quantization_quick_start.md).
 
 ---
 
@@ -96,7 +100,7 @@ pip install msmodelslim
 msmodelslim --help
 ```
 
-> For more installation methods, see [Installation Guide](./docs/en/install_guide/install_guide.md).
+> The tool also supports online installation, offline installation, and installation from source. For details, see [msModelSlim Installation Guide](./docs/en/install_guide/install_guide.md).
 
 ---
 
@@ -107,9 +111,9 @@ msmodelslim --help
 | Business Process | Corresponding Tool/Feature |
 |---------|--------------|
 | [New Model Quantization Tuning Process](./docs/en/user_guide/process_new_model_quantization_tuning.md) | [Weight Quantization](./docs/en/user_guide/usage_weight_quantization.md), [Sensitive Layer Analysis](./docs/en/user_guide/usage_sensitive_linear_analysis.md) |
-| [Precision Tuning Methods](./docs/en/user_guide/process_quantization_precision_tuning.md) | [Sensitive Layer Analysis](./docs/en/user_guide/usage_sensitive_linear_analysis.md), [Automatic Tuning](./docs/en/user_guide/usage_auto_precision_tuning.md), [Debug Mode](./docs/en/user_guide/usage_debug_mode.md) |
+| [Accuracy Tuning Methods](./docs/en/user_guide/process_quantization_precision_tuning.md) | [Sensitive Layer Analysis](./docs/en/user_guide/usage_sensitive_linear_analysis.md), [Automatic Tuning](./docs/en/user_guide/usage_auto_precision_tuning.md), [Debug Mode](./docs/en/user_guide/usage_debug_mode.md) |
 | [Mainstream Model Quantization Deployment](./docs/en/user_guide/process_mainstream_model_deployment.md) | [One-Click Quantization](./docs/en/user_guide/usage_one_click_quantization.md) |
-| [Locating Quantization Inference Precision Anomalies](./docs/en/user_guide/process_quantization_accuracy_anomaly_locating.md) | [Debug Mode](./docs/en/user_guide/usage_debug_mode.md) |
+| [Locating Quantization Inference Accuracy Anomalies](./docs/en/user_guide/process_quantization_accuracy_anomaly_locating.md) | [Debug Mode](./docs/en/user_guide/usage_debug_mode.md) |
 
 > For more usage guides, see [Usage Guide](./docs/en/user_guide/README.md).
 
@@ -131,13 +135,15 @@ msmodelslim --help
 
 **Encountered a problem?** See [FAQs](./docs/en/support/faq.md).
 
+**Want to ask questions directly?** The project includes the [modelslim-qa Skill](./skills/modelslim-qa/SKILL.md), which can help answer questions about installation, capability boundaries, quantization operations, troubleshooting, deployment, accuracy, and concepts.
+
 ---
 
 ## 🌌 Intelligent Search
 
 To improve document retrieval efficiency, we provide multiple efficient search methods:<br>
-🔹 [AI Agent (msagent)](https://gitcode.com/Ascend/msagent/blob/master/docs/en/agent_guide/quantizer.md): The msModelSlim quantization capability has been integrated into the msagent agent, allowing model quantization tasks to be completed automatically through natural language interaction.<br>
-🔹 [AI FAQ (DeepWiki)](https://deepwiki.com/Keithwwa/msmodelslim): Natural language Q&A to quickly grasp the project architecture and module relationships.<br>
+🔹 [AI Agent (msagent)](https://gitcode.com/Ascend/msagent/blob/master/docs/en/agent_guide/quantizer.md): The msModelSlim quantization capability has been integrated into msagent, allowing model quantization tasks to be completed automatically through natural language interaction.<br>
+🔹 [AI Q&A (DeepWiki)](https://deepwiki.com/Keithwwa/msmodelslim): Natural language Q&A to quickly grasp the project architecture and module relationships.<br>
 
 ---
 
@@ -162,10 +168,11 @@ Everyone is welcome to contribute to the community. If you have any questions or
 
 |                                                                         Real-time Interaction (WeChat Group)                                                                          |                                                                               Official Updates (Official Account)                                                                                | In-depth Support (Assistant/Forum)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 |:----------------------------------------------------------------------------------------------------------------------------------------------------------:|:----------------------------------------------------------------------------------------------------------------------------------------------------------------------:|:------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| <img src="https://raw.gitcode.com/Ascend/docs/files/master/common/Writing_Template/figures/qr_code_wechat_work.png" width="120"><br><sub>*Scan the QR code to join the technical exchange group*</sub> | <img src="https://raw.gitcode.com/Ascend/docs/files/master/common/Writing_Template/figures/qr_code_wechat_official_account.png" width="120"><br><sub>*Scan the QR code to follow the official account*</sub> | Scan the QR code to join the group and follow the official account for the fastest communication platform for MindStudio users and developers:<br> **Quick Questions:** Discuss technical issues with community members in real time<br>**Stay Updated:** Get version release and feature update notifications as soon as possible<br> **Experience Sharing:** Exchange best practices and hands-on insights with developers  <br> <br> **More support channels**:👉 Ascend Assistant: [![WeChat](https://img.shields.io/badge/WeChat-07C160?style=flat-square&logo=wechat&logoColor=white)](https://gitcode.com/Ascend/msit/blob/master/docs/en/figures/readme/xiaozhushou.png) 👉 Ascend Forum: [![Website](https://img.shields.io/badge/Website-%231e37ff?style=flat-square&logo=RSS&logoColor=white)](https://www.hiascend.com/forum/) |
+| <img src="https://raw.gitcode.com/Ascend/docs/files/master/common/Writing_Template/figures/qr_code_wechat_work.png" width="120"><br><sub>*Scan the QR code to join the technical exchange group*</sub> | <img src="https://raw.gitcode.com/Ascend/docs/files/master/common/Writing_Template/figures/qr_code_wechat_official_account.png" width="120"><br><sub>*Scan the QR code to follow the official account*</sub> | Scan the QR code to join the group and follow the official account for the fastest communication platform for MindStudio users and developers:<br> **Quick Questions:** Discuss technical issues with community members in real time<br>**Stay Updated:** Get version release and feature update notifications as soon as possible<br> **Experience Sharing:** Exchange best practices and hands-on insights with developers  <br> <br> **More support channels**: 👉 Ascend Assistant: [![WeChat](https://img.shields.io/badge/WeChat-07C160?style=flat-square&logo=wechat&logoColor=white)](https://gitcode.com/Ascend/msit/blob/master/docs/zh/figures/readme/xiaozhushou.png) 👉 Ascend Forum: [![Website](https://img.shields.io/badge/Website-%231e37ff?style=flat-square&logo=RSS&logoColor=white)](https://www.hiascend.com/forum/) |
 
 ---
 
 ## 🙏 Acknowledgments
 
-This tool is jointly contributed by Huawei Technologies Co., Ltd. and developers. We appreciate every PR from the community and welcome contributions.
+This tool is jointly contributed by Huawei Technologies Co., Ltd. and developers.
+We appreciate every PR from the community and welcome contributions.

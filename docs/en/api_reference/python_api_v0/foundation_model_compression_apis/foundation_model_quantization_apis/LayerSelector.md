@@ -59,20 +59,20 @@ Use LayerSelector to analyze the quantization difficulty of each model layer and
 ```python
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.layer_select import LayerSelector
 
-# Initialize LayerSelector.
+# Initialize LayerSelector
 layer_selector = LayerSelector(model, range_method="quantile")
 
-# Run analysis.
+# Run analysis
 layer_selector.run(calib_data)
 
-# Select layers by threshold.
+# Select layers by threshold
 disable_names = layer_selector.select_layers_by_threshold(threshold=1.0)
 
-# Or select layers by level.
+# Or select layers by level
 disable_names = layer_selector.select_layers_by_disable_level(disable_level=10)
 
-# Apply selected layers to quantization config.
+# Apply selected layers to quantization config
 quant_config = QuantConfig(disable_names=disable_names)
 calibrator = Calibrator(model, quant_config, calib_data=calib_data)
-calibrator.run() 
+calibrator.run()
 ```

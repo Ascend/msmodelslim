@@ -23,24 +23,17 @@ Calibrator(model, cfg: QuantConfig, calib_data=None, disable_level='L0', all_ten
 
 ### Mixed Quantization Priority Description
 
-When mix_cfg and the existing fallback mechanism are used simultaneously, the **matching priority** of different configurations is as follows, **matching from top to bottom in the following order. The first match takes effect, and no subsequent matching is performed**:
+When mix_cfg and the existing fallback mechanism are used at the same time, the **matching priority** of the different configurations is as follows. **Matching proceeds from top to bottom in the order below. The first match takes effect and no further matching is performed**:
 
 1. Fallback layers (rollback_names)
-
-    Determined jointly by disable_names/disable_level (automatic fallback logic). disable_names is a parameter of QuantConfig, refer to [QuantConfig Parameter Description](./pytorch_QuantConfig.md#parameters).
-    Once matched, it falls back to floating point, and mix_cfg is no longer considered.
-
+Determined jointly by disable_names/disable_level (the automatic fallback logic). disable_names is a parameter of QuantConfig; see [QuantConfig Parameter Description](./pytorch_QuantConfig.md#parameters).
+Once matched, the layer falls back to floating point and mix_cfg is no longer considered.
 2. Explicit layer name specification in mix_cfg
-
-    If mix_cfg explicitly specifies the quantization type for a certain layer (with a one-to-one layer name match), it takes precedence over wildcard matching.
-
+If mix_cfg explicitly specifies the quantization type of a layer (a one-to-one layer name match), it takes precedence over wildcard matching.
 3. Wildcard rules in mix_cfg
-
-    If the layer name successfully matches a wildcard pattern, the quantization type corresponding to that wildcard is used.
-
+If the layer name matches a wildcard pattern, the quantization type corresponding to that wildcard is used.
 4. Default configuration (QuantConfig)
-
-    If none of the above matches, the QuantConfig object passed via the cfg parameter is used as the default quantization type.
+If none of the above matches, the QuantConfig object passed through the cfg parameter is used as the default quantization type.
 
 #### Sample of Priority
 
@@ -71,19 +64,12 @@ disable_names=["model.layers.5.mlp.down_proj"]
 Then the result would be:
 
 - model.layers.0.mlp.down_proj is expected to be w8a16
-
 - model.layers.1.mlp.down_proj is expected to be w8a16
-
 - model.layers.2.mlp.down_proj is expected to be w8a8_dynamic
-
 - model.layers.3.mlp.down_proj is expected to be w8a16
-
 - model.layers.4.mlp.down_proj is expected to be w8a8
-
 - model.layers.5.mlp.down_proj is float
-
 - All q_proj layers are float
-
 - Some layers will fall back to float with higher priority according to the automatic fallback algorithm, which may include some of the layers expected above.
 
 ## Sample
@@ -93,7 +79,7 @@ Complete the configuration of all parameters in the QuantConfig initialization a
 ```python
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools import Calibrator, QuantConfig
 quant_config = QuantConfig(dev_type='cpu', pr=0.5, mm_tensor=False)
-model = AutoModel.from_pretrained('/chatglm2-6b', 
+model = AutoModel.from_pretrained('/chatglm2-6b',
                                   local_files_only=True,
                                   torch_dtype=torch.float32).cpu()   # Configure according to the actual path of the model.
 calibrator = Calibrator(model, quant_config, calib_data=dataset_calib, disable_level='L0')
@@ -107,8 +93,8 @@ Configure all parameters in the QuantConfig initialization according to actual r
 from transformers import AutoModel
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools import Calibrator, QuantConfig
 quant_config = QuantConfig(dev_type='cpu', pr=0.5, mm_tensor=False)
-model = AutoModel.from_pretrained('/chatglm2-6b', 
-                                  local_files_only=True, 
+model = AutoModel.from_pretrained('/chatglm2-6b',
+                                  local_files_only=True,
                                   torch_dtype=torch.float32).cpu()   # Configure according to the actual path of the model.
 mix_cfg = {
     "*down*": "w8a16",

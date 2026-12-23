@@ -58,7 +58,7 @@ The key steps are as follows:
 
 1. Prepare the original model and calibration data.
 
-2. (Optional) Suppress outliers in the LLM model. You can determine whether to enable outlier suppression by referring to [Accuracy Retention Policies](#18-accuracy-retention-policies).
+2. (Optional) Suppress outliers in the LLM model. You can determine whether to enable outlier suppression by referring to the accuracy retention policies.
     - Use `AntiOutlierConfig` to generate the outlier suppression configuration.
     - Call `AntiOutlier` and pass the model and calibration data to generate a suppressor.
     - Call `process()` of the suppressor to suppress outliers in the original model.
@@ -76,31 +76,31 @@ The key steps are as follows:
 1\. Prepare the model, weight files, and calibration data. This section uses ChatGLM2-6B as an example. Example directory structure:
 
     ```text
-    ├── config.json
-    ├── configuration_chatglm.py
-    ├── modeling_chatglm.py
-    ├── pytorch_model-00001-of-00007.bin
-    ├── pytorch_model-00002-of-00007.bin
-    ├── pytorch_model-00003-of-00007.bin
-    ├── pytorch_model-00004-of-00007.bin
-    ├── pytorch_model-00005-of-00007.bin
-    ├── pytorch_model-00006-of-00007.bin
-    ├── pytorch_model-00007-of-00007.bin
-    ├── pytorch_model.bin.index.json
-    ├── quantization.py
-    ├── README.md
-    ├── tokenization_chatglm.py
-    ├── tokenizer.model
-    ├── tokenizer_config.json
+├── config.json
+├── configuration_chatglm.py
+├── modeling_chatglm.py
+├── pytorch_model-00001-of-00007.bin
+├── pytorch_model-00002-of-00007.bin
+├── pytorch_model-00003-of-00007.bin
+├── pytorch_model-00004-of-00007.bin
+├── pytorch_model-00005-of-00007.bin
+├── pytorch_model-00006-of-00007.bin
+├── pytorch_model-00007-of-00007.bin
+├── pytorch_model.bin.index.json
+├── quantization.py
+├── README.md
+├── tokenization_chatglm.py
+├── tokenizer.model
+├── tokenizer_config.json
     ```
 
 2\. Before quantizing the ChatGLM2-6B model, run the following commands to install the required dependencies. If the quantization tool prompts that a dependency is missing during execution, install it as prompted.
 
     ```bash
-    pip3 install protobuf==4.24.1
-    pip3 install sentencepiece==0.1.99
-    pip3 install sympy==1.11.1
-    pip3 install transformers==4.43.0 # For details about the version requirements, see the chatglm2-6b/config.json file in the ChatGLM2-6B repository.
+pip3 install protobuf==4.24.1
+pip3 install sentencepiece==0.1.99
+pip3 install sympy==1.11.1
+pip3 install transformers==4.43.0 # For details about the version requirements, see the chatglm2-6b/config.json file in the ChatGLM2-6B repository.
     ```
 
 3\. Create a quantization script named `quant.py` for the new model, edit the `quant.py` file, import the sample code based on your actual quantization scenario, and modify it accordingly.
@@ -108,109 +108,109 @@ The key steps are as follows:
     - The sample code to be imported for the `W8A8_per_channel` quantization scenario is as follows. For details about the sample code for KVCache, low-bit, and `per_token` quantization scenarios, see [Quantization Code Samples](quantization_and_sparse_quantization_scenario_import_code_examples.md).
 
     ```python
-    # Import dependencies
-    import torch
-    import torch_npu   # To perform quantization on the CPU, skip this step.
-    from transformers import AutoTokenizer, AutoModel
+# Import dependencies
+import torch
+import torch_npu   # To perform quantization on the CPU, skip this step.
+from transformers import AutoTokenizer, AutoModel
 
-    # For local path
-    tokenizer = AutoTokenizer.from_pretrained(pretrained_model_name_or_path='./chatglm2', local_files_only=True) # If custom code exists, set trust_remote_code=True. Ensure the security of the loaded modeling file.
-    model = AutoModel.from_pretrained(
-        pretrained_model_name_or_path='./chatglm2', local_files_only=True
-    ).npu()    # To perform multi-device quantization on the NPU, refer to the prerequisites for configuration and set device_map='auto'. When creating a model, remove .npu(). To perform quantization on the CPU, set torch_dtype=torch.float32 and remove .npu(). If custom code exists, set trust_remote_code=True. Ensure the modeling file is safe to load.
-    # Prepare calibration data and modify the data as needed.
-    calib_list = ["Where is the capital of China?",
-                "Please write a poem:",
-                "How can I learn Python?",
-                "Please help me write a report on the optimization of foundation model inference:",
-                "List the most worth-seeing tourist attractions in China."]
-    # Define the function for obtaining calibration data.
-    def get_calib_dataset(tokenizer, calib_list):
-        calib_dataset = []
-        for calib_data in calib_list:
-            inputs = tokenizer([calib_data], return_tensors='pt').to(model.device)
-            print(inputs)
-            calib_dataset.append([inputs.data['input_ids'], inputs.data['attention_mask']])
-        return calib_dataset
+# For local path
+tokenizer = AutoTokenizer.from_pretrained(pretrained_model_name_or_path='./chatglm2', local_files_only=True) # If custom code exists, set trust_remote_code=True. Ensure the security of the loaded modeling file.
+model = AutoModel.from_pretrained(
+    pretrained_model_name_or_path='./chatglm2', local_files_only=True
+  ).npu()    # To perform multi-device quantization on the NPU, refer to the prerequisites for configuration and set device_map='auto'. When creating a model, remove .npu(). To perform quantization on the CPU, set torch_dtype=torch.float32 and remove .npu(). If custom code exists, set trust_remote_code=True. Ensure the modeling file is safe to load.
+# Prepare calibration data and modify the data as needed
+calib_list = ["Where is the capital of China?",
+              "Please write a poem:",
+              "How can I learn Python?",
+              "Please help me write a report on the optimization of foundation model inference:",
+              "List the most worth-seeing tourist attractions in China."]
+# Define the function for obtaining calibration data
+def get_calib_dataset(tokenizer, calib_list):
+    calib_dataset = []
+    for calib_data in calib_list:
+        inputs = tokenizer([calib_data], return_tensors='pt').to(model.device)
+        print(inputs)
+        calib_dataset.append([inputs.data['input_ids'], inputs.data['attention_mask']])
+    return calib_dataset
 
-    dataset_calib = get_calib_dataset(tokenizer, calib_list)  # Obtain calibration data.
+dataset_calib = get_calib_dataset(tokenizer, calib_list)  # Obtain calibration data.
 
-    # Quantization configuration (modify it as needed)
-    from msmodelslim.pytorch.llm_ptq.llm_ptq_tools import Calibrator, QuantConfig    # Import quantization configuration interfaces.
-    # Specify quantization parameters and return a quantization configuration instance by using QuantConfig.
-    quant_config = QuantConfig(
-        a_bit=8,
-        w_bit=8,
-        disable_names=['transformer.encoder.layers.0.self_attention.query_key_value','transformer.encoder.layers.0.self_attention.dense', 'transformer.encoder.layers.0.mlp.dense_h_to_4h'],
-        dev_id=model.device.index,
-        dev_type='npu',   # To perform quantization on the CPU, set dev_type='cpu' and remove the dev_id=model.device.index configuration.
-        act_method=3,
-        pr=0.5,
-        mm_tensor=False
-    )
-    # Define calibration by using the Calibrator interface with the loaded original model, quantization configuration, and calibration data.
-    calibrator = Calibrator(model, quant_config, calib_data=dataset_calib, disable_level='L0')
-    calibrator.run()     # Use run() to perform quantization.
-    calibrator.save('./quant_weight', save_type=[ 'numpy', 'safe_tensor'])      # Save model quantization parameters by using save(). Modify the path as needed.
-    print('Save quant weight success!')
+# Quantization configuration (modify it as needed)
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools import Calibrator, QuantConfig    # Import quantization configuration interfaces.
+# Specify quantization parameters and return a quantization configuration instance by using QuantConfig
+quant_config = QuantConfig(
+    a_bit=8,
+    w_bit=8,
+    disable_names=['transformer.encoder.layers.0.self_attention.query_key_value','transformer.encoder.layers.0.self_attention.dense', 'transformer.encoder.layers.0.mlp.dense_h_to_4h'],
+    dev_id=model.device.index,
+    dev_type='npu',   # To perform quantization on the CPU, set dev_type='cpu' and remove the dev_id=model.device.index configuration.
+    act_method=3,
+    pr=0.5,
+    mm_tensor=False
+  )
+# Define calibration by using the Calibrator interface with the loaded original model, quantization configuration, and calibration data
+calibrator = Calibrator(model, quant_config, calib_data=dataset_calib, disable_level='L0')
+calibrator.run()     # Use run() to perform quantization.
+calibrator.save('./quant_weight', save_type=[ 'numpy', 'safe_tensor'])      # Save model quantization parameters by using save(). Modify the path as needed.
+print('Save quant weight success!')
     ```
 
     The sample code to be imported for the `W8A16_per_channel` or `W4A16_per_channel` quantization scenario is as follows. The sample code for the MinMax, HQQ, GPTQ, AWQ, and `W4A16 per_group` quantization scenarios is available in the corresponding W8A16 or W4A16 quantization scenario sections.
 
     ```python
-    # Import dependencies
-    import torch
-    import torch_npu   # To perform quantization on the CPU, skip this step.
-    from transformers import AutoTokenizer, AutoModel
+# Import dependencies
+import torch
+import torch_npu   # To perform quantization on the CPU, skip this step.
+from transformers import AutoTokenizer, AutoModel
 
-    # For local path
-    tokenizer = AutoTokenizer.from_pretrained(pretrained_model_name_or_path='./chatglm2', local_files_only=True)
-    model = AutoModel.from_pretrained(
-        pretrained_model_name_or_path='./chatglm2', local_files_only=True
-        ).npu()    # To perform multi-device quantization on the NPU, refer to the prerequisites for configuration and set device_map='auto'. When creating a model, remove .npu(). To perform quantization on the CPU, set torch_dtype=torch.float32 and remove .npu().
-    # Prepare calibration data and modify the data as needed. In W8A16 Label-Free mode, skip this step.
-    calib_list = ["Where is the capital of China?",
-                "Please write a poem:",
-                "How can I learn Python?",
-                "Please help me write a report on the optimization of foundation model inference:",
-                "List the most worth-seeing tourist attractions in China."]
-    # Define the function for obtaining calibration data.
-    def get_calib_dataset(tokenizer, calib_list):
-        calib_dataset = []
-        for calib_data in calib_list:
-            inputs = tokenizer([calib_data], return_tensors='pt').to(model.device)
-            print(inputs)
-            calib_dataset.append([inputs.data['input_ids'], inputs.data['attention_mask']])
-        return calib_dataset
+# For local path
+tokenizer = AutoTokenizer.from_pretrained(pretrained_model_name_or_path='./chatglm2', local_files_only=True)
+model = AutoModel.from_pretrained(
+    pretrained_model_name_or_path='./chatglm2', local_files_only=True
+    ).npu()    # To perform multi-device quantization on the NPU, refer to the prerequisites for configuration and set device_map='auto'. When creating a model, remove .npu(). To perform quantization on the CPU, set torch_dtype=torch.float32 and remove .npu().
+# Prepare calibration data and modify the data as needed. In W8A16 Label-Free mode, skip this step
+calib_list = ["Where is the capital of China?",
+              "Please write a poem:",
+              "How can I learn Python?",
+              "Please help me write a report on the optimization of foundation model inference:",
+              "List the most worth-seeing tourist attractions in China."]
+# Define the function for obtaining calibration data
+def get_calib_dataset(tokenizer, calib_list):
+    calib_dataset = []
+    for calib_data in calib_list:
+        inputs = tokenizer([calib_data], return_tensors='pt').to(model.device)
+        print(inputs)
+        calib_dataset.append([inputs.data['input_ids'], inputs.data['attention_mask']])
+    return calib_dataset
 
-    dataset_calib = get_calib_dataset(tokenizer, calib_list)  # Obtain calibration data.
+dataset_calib = get_calib_dataset(tokenizer, calib_list)  # Obtain calibration data.
 
-    # Quantization configuration (modify it as needed)
-    from msmodelslim.pytorch.llm_ptq.llm_ptq_tools import Calibrator, QuantConfig    # Import quantization configuration interfaces.
-    # Specify quantization parameters and return a quantization configuration instance by using QuantConfig.
-    quant_config = QuantConfig(
-        w_bit=8,     # In W4A16 scenarios, set w_bit to 4. In the W4A16 per_group scenario, refer to the W4A16 per_group quantization parameter settings.
-        a_bit=16,
-        disable_names=[],
-        dev_id=model.device.index,
-        dev_type='npu',   # To perform quantization on the CPU, set dev_type='cpu' and remove the dev_id=model.device.index configuration.
-        w_sym=False,
-        mm_tensor=False
-    )
-    # Define calibration by using the Calibrator interface with the loaded original model, quantization configuration, and calibration data.
-    calibrator = Calibrator(model, quant_config, calib_data=dataset_calib, disable_level='L0')
-    calibrator.run()     # Use run() to perform quantization.
-    calibrator.save('./quant_weight', save_type=[ 'numpy', 'safe_tensor'])      # Save model quantization parameters by using save(). Modify the path as needed.
-    print('Save quant weight success!')
+# Quantization configuration (modify it as needed)
+from msmodelslim.pytorch.llm_ptq.llm_ptq_tools import Calibrator, QuantConfig    # Import quantization configuration interfaces.
+# Specify quantization parameters and return a quantization configuration instance by using QuantConfig
+quant_config = QuantConfig(
+    w_bit=8,     # In W4A16 scenarios, set w_bit to 4. In the W4A16 per_group scenario, refer to the W4A16 per_group quantization parameter settings.
+    a_bit=16,
+    disable_names=[],
+    dev_id=model.device.index,
+    dev_type='npu',   # To perform quantization on the CPU, set dev_type='cpu' and remove the dev_id=model.device.index configuration.
+    w_sym=False,
+    mm_tensor=False
+  )
+# Define calibration by using the Calibrator interface with the loaded original model, quantization configuration, and calibration data
+calibrator = Calibrator(model, quant_config, calib_data=dataset_calib, disable_level='L0')
+calibrator.run()     # Use run() to perform quantization.
+calibrator.save('./quant_weight', save_type=[ 'numpy', 'safe_tensor'])      # Save model quantization parameters by using save(). Modify the path as needed.
+print('Save quant weight success!')
     ```
 
-4\. Start the model quantization task and obtain model quantization parameters from the specified output directory. For details about the quantized weight files, see [Quantized Weight Files](#17-quantized-weight-files). To use MindIE for subsequent inference and deployment tasks, save the file in safetensors format. For details about models supported for quantization, see [Models Supported by MindIE](https://www.hiascend.com/software/mindie/modellist).
+4\. Start the model quantization task and obtain model quantization parameters from the specified output directory. For details about the quantized weight files, see quantized weight files. To use MindIE for subsequent inference and deployment tasks, save the file in safetensors format. For details about models supported for quantization, see [Models Supported by MindIE](https://www.hiascend.com/software/mindie/modellist).
 
 ```bash
 python3 quant.py
 ```
 
-After the quantization task is complete, the model accuracy may decrease. You can optimize the configuration by referring to [Accuracy Retention Policies](#18-accuracy-retention-policies) to reduce accuracy loss.
+After the quantization task is complete, the model accuracy may decrease. You can optimize the configuration by referring to the accuracy retention policies to reduce accuracy loss.
 
 ### 1.6 Code Samples in Quantization and Sparse Quantization Scenarios
 
@@ -497,13 +497,13 @@ model = AutoModel.from_pretrained(
     torch_dtype=torch.float16,
     local_files_only=True
   ).npu()    # To perform multi-device quantization on the NPU, refer to the prerequisites for configuration, set device_map='auto', and set torch_dtype to the default data type of the model. To perform quantization on the NPU, move the model to the NPU for single-device calibration (model = model.npu()). This is not required for multi-device calibration.
-# Prepare calibration data and modify the data as needed.
+# Prepare calibration data and modify the data as needed
 calib_list = ["Where is the capital of China?",
               "Please write a poem:",
               "How can I learn Python?",
               "Please help me write a report on the optimization of foundation model inference:",
               "List the most worth-seeing tourist attractions in China."]
-# Define the function for obtaining calibration data.
+# Define the function for obtaining calibration data
 def get_calib_dataset(tokenizer, calib_list):
     calib_dataset = []
     for calib_data in calib_list:
@@ -515,7 +515,7 @@ dataset_calib = get_calib_dataset(tokenizer, calib_list)  # Obtain calibration d
 
 # Sparse quantization configuration (modify it as needed)
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools import Calibrator, QuantConfig    # Import sparse quantization configuration interfaces.
-# Specify sparse quantization parameters and return a configuration instance by using QuantConfig.
+# Specify sparse quantization parameters and return a configuration instance by using QuantConfig
 quant_config = QuantConfig(
     w_bit=4,
     disable_names=['transformer.encoder.layers.0.self_attention.query_key_value','transformer.encoder.layers.0.self_attention.dense', 'transformer.encoder.layers.0.mlp.dense_h_to_4h'],
@@ -528,7 +528,7 @@ quant_config = QuantConfig(
     mm_tensor=False,
     co_sparse=True
  )
-# Define calibration by using Calibrator with the loaded original model, sparse quantization configuration, and calibration data.
+# Define calibration by using Calibrator with the loaded original model, sparse quantization configuration, and calibration data
 calibrator = Calibrator(model, quant_config, calib_data=dataset_calib, disable_level='L0')
 calibrator.run()     # Use run() to perform quantization.
 calibrator.save('./quant_weight')      # Save model quantization parameters by using save(). Modify the path as needed.
@@ -591,21 +591,21 @@ def make_dir(path):
         os.makedirs(path, mode=0o750, exist_ok=True)
     return path
 
-# Prepare the target weight file and compression configuration (modify it as needed).
+# Prepare the target weight file and compression configuration (modify it as needed)
 weight_path = "./chatglm2/quant_weight.npy"       # Path to the weight file to be compressed.
 save_path = "./compress"                          # Path to save the compressed weight files.
 index_root = make_dir(os.path.join(save_path, 'index'))
 weight_root = make_dir(os.path.join(save_path, 'weight'))
 info_root = make_dir(os.path.join(save_path, 'info'))
 
-# Use CompressConfig to configure parameters and return the configuration instance.
+# Use CompressConfig to configure parameters and return the configuration instance
 compress_config = CompressConfig(do_pseudo_sparse=False, sparse_ratio=1, is_debug=True, record_detail_root=save_path, multiprocess_num=8)
 
-#Use Compressor by passing the compression configuration and target weight file.
+#Use Compressor by passing the compression configuration and target weight file
 compressor = Compressor(compress_config, weight_path)
 compress_weight, compress_index, compress_info = compressor.run()
 
-#Save the compressed output files by using the export() method.
+#Save the compressed output files by using the export() method
 compressor.export(compress_weight, weight_root)
 compressor.export(compress_index, index_root)
 compressor.export(compress_info, info_root, dtype=np.int64)
@@ -711,14 +711,14 @@ The following is a code sample for the sparse quantization scenario:
 import mindspore as ms
 model, tokenizer = load_model_and_tokenizer()    # Load MindSpore components based on the actual application scenario.
 
-# Prepare calibration data and modify the data as needed.
+# Prepare calibration data and modify the data as needed
 calib_list = ["Where is the capital of China?",
               "Please write a poem:",
               "How can I learn Python?",
               "Please help me write a report on the optimization of foundation model inference:",
               "List the most worth-seeing tourist attractions in China."]
 
-# Define the function for obtaining calibration data.
+# Define the function for obtaining calibration data
 def get_calib_dataset(tokenizer, calib_list):
     calib_dataset = []
     for calib_data in calib_list:
@@ -729,13 +729,13 @@ dataset_calib = get_calib_dataset(tokenizer, calib_list)  # Obtain calibration d
 
 # Sparse quantization configuration (modify it as needed)
 from msmodelslim.mindspore.llm_ptq import Calibrator, QuantConfig    # Import sparse quantization configuration interfaces.
-# Specify sparse quantization parameters and return a configuration instance by using QuantConfig.
+# Specify sparse quantization parameters and return a configuration instance by using QuantConfig
 quant_config = QuantConfig(
     disable_names=[],      # Set fallback layers as needed.
     fraction=0.03,         # Set the fraction parameter as needed.
 )
 
-# Define calibration by using Calibrator with the loaded original model, sparse quantization configuration, and calibration data.
+# Define calibration by using Calibrator with the loaded original model, sparse quantization configuration, and calibration data
 calibrator = Calibrator(
     cfg=quant_config,
     model=model,
@@ -812,21 +812,21 @@ def make_dir(path):
         os.makedirs(path, mode=0o750, exist_ok=True)
     return path
 
-# Prepare the target weight file and compression configuration (modify it as needed).
+# Prepare the target weight file and compression configuration (modify it as needed)
 weight_path = "./quant_weight.npy"       # Path to the weight file to be compressed.
 save_path = "./compress"                          # Path to save the compressed weight files.
 index_root = make_dir(os.path.join(save_path, 'index'))
 weight_root = make_dir(os.path.join(save_path, 'weight'))
 info_root = make_dir(os.path.join(save_path, 'info'))
 
-# Use CompressConfig to configure parameters and return the configuration instance.
+# Use CompressConfig to configure parameters and return the configuration instance
 compress_config = CompressConfig(do_pseudo_sparse=False, sparse_ratio=1, is_debug=True, record_detail_root=save_path, multiprocess_num=8)
 
-#Use Compressor by passing the compression configuration and target weight file.
+#Use Compressor by passing the compression configuration and target weight file
 compressor = Compressor(compress_config, weight_path)
 compress_weight, compress_index, compress_info = compressor.run()
 
-#Save the compressed output files by using the export() method.
+#Save the compressed output files by using the export() method
 compressor.export(compress_weight, weight_root)
 compressor.export(compress_index, index_root)
 compressor.export(compress_info, info_root, dtype=np.int64)
@@ -1112,7 +1112,7 @@ Note:
 
 ### 5.5 Processing and Saving Layer Weights: NumPy > Nz > Compression > Saving
 
-The tool calls the C-compiled compression processor to interact using files and complete the weight compression process. After startup, the tool processes the weights of each layer through a sequence of converting to NumPy, transforming to Nz, compressing, and saving.
+The tool calls the C-compiled compression processor to interact using files and complete the weight compression process.
 
 ### 5.6 Exporting the Compression Results
 
@@ -1142,10 +1142,10 @@ Install msModelSlim. For details, see [msModelSlim Installation Guide](../../ins
 2. Edit the model training script named `pytorch_resnet50_apex.py`, and then import the low-rank decomposition library file:
 
     ```python
-    from msmodelslim.pytorch import low_rank_decompose
-    # Import the library file for the corresponding framework as needed.
-    from ascend_utils.common.utils import count_parameters
-    from ascend_utils.common.security import SafeWriteUmask
+from msmodelslim.pytorch import low_rank_decompose
+# Import the library file for the corresponding framework as needed
+from ascend_utils.common.utils import count_parameters
+from ascend_utils.common.security import SafeWriteUmask
     ```
 
 - Note
@@ -1154,48 +1154,48 @@ Install msModelSlim. For details, see [msModelSlim Installation Guide](../../ins
 3\. (Optional) Adjust the log output level. After the training task is started, set the log output level to the corresponding level so that the corresponding log information is displayed during training. [Log Level Description](../../api_reference/python_api_v0/common_apis.md#parameters)
 
     ```python
-    from msmodelslim import set_logger_level
-    set_logger_level("info")        # Set this parameter as needed.
+from msmodelslim import set_logger_level
+set_logger_level("info")        # Set this parameter as needed.
     ```
 
 4\. (Optional) After the model is created, use the `count_parameters` interface to configure the content to be displayed on the screen. After the tuning task is started, the screen will display the parameter volume information of the original model. For details, refer to the `count_parameters` configuration.
 
     ```python
-    print("Original model parameters:", count_parameters(model))
+print("Original model parameters:", count_parameters(model))
     ```
 
 5\. After the model is created, use the `Decompose` class interface to configure the low-rank decomposition mode. For details, refer to the `Decompose` configuration.
 
     ```python
-    decomposer = low_rank_decompose.Decompose(model).from_ratio(0.5)
+decomposer = low_rank_decompose.Decompose(model).from_ratio(0.5)
     ```
 
 6\. Use the `decompose_network` method of the `Decompose` class to perform low-rank decomposition and return the decomposed model. For details, refer to the `decompose_network` configuration.
 
     ```python
-    model = decomposer.decompose_network()    # Replace the original model with the decomposed model.
+model = decomposer.decompose_network()    # Replace the original model with the decomposed model.
     ```
 
 7\. (Optional) Configure the content to be displayed on the screen. After the tuning task is started, the screen will display the parameter volume information of the decomposed model.
 
     ```python
-    print("Decomposed model parameters:", count_parameters(model))
+print("Decomposed model parameters:", count_parameters(model))
     ```
 
 8\. During multi-device training, you must first save the model weights during single-device training. (Skip this step during single-device training and start the tuning task directly.)
 
     ```python
-    state_dict_file = "/home/xxx/decompose_state_dict.ckpt"   # Set the save path and name of the model weight file as needed.
-    with SafeWriteUmask():
-        torch.save(model.state_dict(),state_dict_file)
+state_dict_file = "/home/xxx/decompose_state_dict.ckpt"   # Set the save path and name of the model weight file as needed.
+with SafeWriteUmask():
+    torch.save(model.state_dict(),state_dict_file)
     ```
 
 9\. During multi-device training, configure `do_decompose_weight=False` in the multi-device environment to convert only the model structure to the low-rank decomposition architecture without decomposing the model weights. Then, load the weights saved during single-device training. (Skip this step during single-device training and start the tuning task directly.)
 
     ```python
-    from ascend_utils.common.security.pytorch import safe_torch_load
-    model = decomposer.decompose_network(do_decompose_weight=False)
-    model.load_state_dict(state_dict = safe_torch_load(state_dict_file, map_location="cpu"))
+from ascend_utils.common.security.pytorch import safe_torch_load
+model = decomposer.decompose_network(do_decompose_weight=False)
+model.load_state_dict(state_dict = safe_torch_load(state_dict_file, map_location="cpu"))
     ```
 
 10\. Start the training task. Run different execution scripts based on whether you are using a single-device or multi-device setup, and specify `data_path` as the dataset directory.
@@ -1203,13 +1203,13 @@ Install msModelSlim. For details, see [msModelSlim Installation Guide](../../ins
 - For single-device training, run the following command to start the training task:
 
     ```bash
-    bash ./test/train_full_1p.sh --data_path=./datasets/imagenet  # Set the dataset path as needed.
+bash ./test/train_full_1p.sh --data_path=./datasets/imagenet  # Set the dataset path as needed.
     ```
 
 - For multi-device training, run the following command to start the training task, which generates the model weight file in the directory specified in step 8. The following example uses an 8-device training setup. Replace the startup script as needed.
 
     ```bash
-    bash ./test/train_full_8p.sh --data_path=./datasets/imagenet   # Set the dataset path as needed.
+bash ./test/train_full_8p.sh --data_path=./datasets/imagenet   # Set the dataset path as needed.
     ```
 
 11\. View the results.

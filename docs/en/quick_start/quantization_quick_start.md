@@ -105,7 +105,7 @@ After about 10 seconds, the terminal displays the container startup success log 
 
 Startup success log:
 
-```text
+```output
 Container 'xxxxxx' started successfully.
 ```
 
@@ -155,7 +155,7 @@ If `[PASS]` is output, it indicates that the NPU driver, PyTorch, and msModelSli
 >
 > **Efficient Operation Tips**
 >
-> The model files are large (approximately 50 GB), and even at full gigabit bandwidth, downloading takes about 10 minutes. It is recommended that after executing the download command, you first read the subsequent sections to learn the quantization principles and deployment process, so that you can perform the subsequent operations more efficiently once the download is complete.
+> The model files are large (approximately 50 GB), and even at full gigabit bandwidth, downloading takes about 10 minutes. It is advisable that after executing the download command, you first read the subsequent sections to learn the quantization principles and deployment process, so that you can perform the subsequent operations more efficiently once the download is complete.
 
 Run the following command to download the original Qwen3.6-27B weights from ModelScope:
 
@@ -202,9 +202,9 @@ Run the following command to use the one-click quantization feature. The system 
 msmodelslim quant --model_path ~/qwen36_27b_base --save_path ~/qwen36_27b_w8a8 --device npu --model_type Qwen3.6-27B --quant_type w8a8 --trust_remote_code true
 ```
 
-Quantization takes approximately 4 minutes. The following output indicates completion:
+Quantization takes approximately 3 minutes. The following output indicates completion:
 
-```text
+```output
 msmodelslim.app.naive_quantization - INFO - ===========SUCCESS===========
 ```
 
@@ -224,7 +224,7 @@ ls -al ~/qwen36_27b_w8a8
 
 The output directory structure is similar to the following, where files marked "[Quantization]" are the quantization output files, and files marked "[Original]" are the inference configuration files copied from the original model (only the main files are listed, not a complete list):
 
-```text
+```output
 ~/qwen36_27b_w8a8/
 ├── Qwen3.6-27B_best_practice.yaml                  # [Quantization] Quantization configuration protocol (full record of quantization settings, reproducible)
 ├── quant_model_description.json                    # [Quantization] Quantized weight descriptor (tensor-wise quantization types and metadata; required for inference engine loading)
@@ -322,7 +322,7 @@ Startup takes approximately 4 to 5 minutes and produces a large amount of logs. 
 
 When logs similar to the following appear, the service has started successfully:
 
-```text
+```output
 (APIServer pid=6036) INFO:     Started server process [6036]
 (APIServer pid=6036) INFO:     Waiting for application startup.
 (APIServer pid=6036) INFO:     Application startup complete.

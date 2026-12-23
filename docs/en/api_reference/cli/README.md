@@ -51,7 +51,7 @@ msmodelslim --version
 msmodelslim -h
 ```
 
-`-V`/`--version` outputs `msmodelslim <version> (<git hash>)` and the build information; `-h`/`--help` outputs the subcommand list. Neither depends on the model or the weight paths.
+`-V`/`--version` outputs `msmodelslim <version> (<git hash>)` and the build information; `-h`/`--help` outputs the subcommand list.
 
 ### 5.2 View the Help for a Subcommand
 

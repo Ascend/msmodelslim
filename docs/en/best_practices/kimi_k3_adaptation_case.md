@@ -84,7 +84,7 @@
 
 ### Step 2: Quantization Scheme Design
 
-**Objective**: design a W4A8 quantization scheme based on the model structure and the characteristics of the original factory weights.
+**Objective**: design a W4A8 quantization scheme based on the model structure and the characteristics of the native weights.
 
 **Inputs**: the model structure characteristics confirmed in Step 1.
 
@@ -96,7 +96,7 @@
 
 2. Locally adjust the quantization strategy.
 
-   The shared experts (`shared_experts.{up,down,gate}_proj`) are natively BF16. Experience shows that applying W8A8 dynamic quantization to the shared experts keeps the accuracy under control, so W8A8 dynamic quantization is added for the shared experts to improve the performance after quantization.
+   The shared experts (`shared_experts.{up,down,gate}_proj`) are natively BF16. Experience shows that applying W4A8 dynamic quantization to the shared experts keeps the accuracy under control, so W4A8 dynamic quantization is added for the shared experts to improve the performance after quantization.
 
    `routed_expert_up_proj` / `routed_expert_down_proj` are also natively BF16, but because the shapes of the weights of these two layers are large, W8A8 dynamic quantization is also added for these two layers to gain memory savings.
 
@@ -159,7 +159,7 @@
 3. After the service starts, use curl to verify that the quantized model answers normally.
 
    ```bash
-   # Replace <NODE0_LOCAL_IP> and <SERVICE_PORT> with the device IP and the service port respectively
+   # Replace <NODE0_LOCAL_IP> and <SERVICE_PORT> with the device IP address and the service port respectively
    curl http://<NODE0_LOCAL_IP>:<SERVICE_PORT>/v1/chat/completions \
     -H "Content-Type: application/json" \
     -d '{
@@ -188,7 +188,7 @@
 
    > [!NOTE]
    >
-   > Evaluation data may fluctuate. If a single evaluation result does not meet the target, it is recommended to use the average of multiple evaluation results as the basis. If the results of multiple evaluations still do not meet the target, refer to the [Quantization Accuracy Tuning Guide](../user_guide/process_quantization_precision_tuning.md) for accuracy tuning.
+   > Evaluation data may fluctuate. If a single evaluation result does not meet the target, you are advised to use the average of multiple evaluation results as the basis. If the results of multiple evaluations still do not meet the target, refer to the [Quantization Accuracy Tuning Guide](../user_guide/process_quantization_precision_tuning.md) for accuracy tuning.
 
 **Output**:
 

@@ -9,7 +9,7 @@ This directory is the field-level reference for msModelSlim quantization task co
 3. **Look up processors / save formats**: `spec.process[]` and `spec.save[]` are dispatched by `type`. For fields, see the processor and save format tables in [Configuration Reference Navigation](../README.md), or open the corresponding page directly under `../processor/` or `../format/`.
 4. **Look up the best-practice wrapper**: if the one-click quantization / tuning template carries `metadata`, see [practice_config](practice_config.md); its inner `task` still corresponds to a task configuration of some `apiversion`.
 
-> This page is hand-written navigation; the other pages in this directory are generated from source Pydantic annotations by `skills/docs-management/scripts/gen_config_api_docs.py` (or `gen_quant_config_docs.py`). To change a field description, edit the source annotations such as `Field(description=)` and regenerate; do not edit pages that carry a `generated-by` marker directly.
+> This page is hand-written navigation; the other pages in this directory are generated from source Pydantic annotations by `tools.config_docgen`. To change a field description, edit the source annotations such as `Field(description=)` and regenerate; do not edit pages that carry a `generated-by` marker directly.
 
 ## 2. Task Configuration (Selected by `apiversion`)
 

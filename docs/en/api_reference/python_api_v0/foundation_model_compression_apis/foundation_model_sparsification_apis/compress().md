@@ -22,7 +22,7 @@ prune_compressor.compress(dataset)
 import torch
 from msmodelslim.pytorch.sparse.sparse_tools import SparseConfig, Compressor
 sparse_config = SparseConfig(method='magnitude', sparse_ratio=0.5)
-# model is a PyTorch nn.Module model. A simple neural network model is used as an example.
+# model is a PyTorch nn.Module model. A simple neural network model is used as an example
 class TwoLayerNet(torch.nn.Module):
     def __init__(self, D_in, H, D_out):
         super(TwoLayerNet, self).__init__()

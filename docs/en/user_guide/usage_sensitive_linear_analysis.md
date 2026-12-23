@@ -79,9 +79,9 @@ Set `${METRICS}` to one of the values in the following table:
 
 | Optional Metric | Applicable Description | Algorithm Description | Recommendation |
 | --- | --- | --- | --- |
-| `kurtosis` | Focuses on activation spikes and tails, assisting fallback or mixed precision | [Kurtosis](../knowledge_base/quantization_algorithms/kurtosis/term_kurtosis.md) | Default first choice: use this metric first when the activation pattern is uncertain |
-| `quantile` | Many activation outliers; aims to reduce the dominance of outliers | [Quantile](../knowledge_base/quantization_algorithms/quantile/term_quantile.md) | Switch to it, or compare it with `kurtosis`, when there are many activation outliers |
-| `std` | Focuses on the ratio of dynamic range to dispersion, for coarse linear layer screening | [Std](../knowledge_base/quantization_algorithms/std/term_std.md) | Switch to it, or compare it with `kurtosis`, when coarse screening by dynamic range is needed |
+| `kurtosis` | Focuses on activation spikes and tails, assisting fallback or mixed precision | [Kurtosis](../knowledge_base/quantization_algorithm/kurtosis/term_kurtosis.md) | Default first choice: use this metric first when the activation pattern is uncertain |
+| `quantile` | Many activation outliers; aims to reduce the dominance of outliers | [Quantile](../knowledge_base/quantization_algorithm/quantile/term_quantile.md) | Switch to it, or compare it with `kurtosis`, when there are many activation outliers |
+| `std` | Focuses on the ratio of dynamic range to dispersion, for coarse linear layer screening | [Std](../knowledge_base/quantization_algorithm/std/term_std.md) | Switch to it, or compare it with `kurtosis`, when coarse screening by dynamic range is needed |
 
 **Output**: the selected `${METRICS}`.
 
@@ -109,7 +109,7 @@ Set `${METRICS}` to one of the values in the following table:
 
 - **Not yet integrated models**: complete adapter development and registration first, and then proceed to Step 4. For general adaptation requirements, see the [LLM Model Integration Quantization Workflow Guide](../knowledge_base/ptq/llm/integration_guide_large_language_model_quantization.md).
 - **Models already integrated in the support matrix**: general adaptation can be skipped; just confirm the `--model_type` name in use.
-- **Additional algorithm-side interfaces**: if the selected metric requires additional analysis interfaces, complete them as described in the algorithm documentation (see [Quantization Algorithm Overview - Sensitive Layer Analysis Algorithms](../knowledge_base/quantization_algorithms/README.md#3-sensitive-layer-analysis-algorithms) for the entry point).
+- **Additional algorithm-side interfaces**: if the selected metric requires additional analysis interfaces, complete them as described in the algorithm documentation (see [Quantization Algorithm Overview - Sensitive Layer Analysis Algorithms](../knowledge_base/quantization_algorithm/README.md#3-sensitive-layer-analysis-algorithms) for the entry point).
 
 After completing or modifying the adapter, run `bash install.sh` again in the repository root so that the registration takes effect.
 
@@ -198,7 +198,7 @@ Replace the variables with actual values as described in the [Command-Line Previ
 | Term | Brief Description | Link |
 | --- | --- | --- |
 | Model adaptation | Integration and registration of a new model | [LLM Model Integration Quantization Workflow Guide](../knowledge_base/ptq/llm/integration_guide_large_language_model_quantization.md) |
-| Sensitive layer analysis algorithm | Various sensitivity metrics used by `msmodelslim analyze` (such as Kurtosis) | [Quantization Algorithm Overview - Sensitive Layer Analysis Algorithms](../knowledge_base/quantization_algorithms/README.md#3-sensitive-layer-analysis-algorithms) |
+| Sensitive layer analysis algorithm | Various sensitivity metrics used by `msmodelslim analyze` (such as Kurtosis) | [Quantization Algorithm Overview - Sensitive Layer Analysis Algorithms](../knowledge_base/quantization_algorithm/README.md#3-sensitive-layer-analysis-algorithms) |
 
 ## 9. Interface Documentation List
 

@@ -78,8 +78,8 @@ Set `${METRICS}` to one of the values in the following table:
 
 | Optional Metric | Applicable Description | Algorithm Description | Recommendation |
 | --- | --- | --- | --- |
-| `mse_layer_wise` | Evaluates layer sensitivity by the MSE of submodule outputs within a Decoder block, which is more memory-friendly | [Layer-Wise MSE](../knowledge_base/quantization_algorithms/mse_layer_wise/term_mse_layer_wise.md) | Default first choice |
-| `mse_model_wise` | Evaluates layer sensitivity by the MSE of the model's final output, which uses more memory | [Model-wise MSE](../knowledge_base/quantization_algorithms/mse_model_wise/term_mse_model_wise.md) | Switch to it when the final-output perspective is needed |
+| `mse_layer_wise` | Evaluates layer sensitivity by the MSE of submodule outputs within a Decoder block, which is more memory-friendly | [Layer-Wise MSE](../knowledge_base/quantization_algorithm/mse_layer_wise/term_mse_layer_wise.md) | Default first choice |
+| `mse_model_wise` | Evaluates layer sensitivity by the MSE of the model's final output, which uses more memory | [Model-wise MSE](../knowledge_base/quantization_algorithm/mse_model_wise/term_mse_model_wise.md) | Switch to it when the final-output perspective is needed |
 
 **Output**: the selected `${METRICS}`.
 
@@ -107,7 +107,7 @@ Set `${METRICS}` to one of the values in the following table:
 
 - **Not yet integrated models**: complete adapter development and registration first, and then proceed to Step 4. For general adaptation requirements, see the [LLM Model Integration Quantization Workflow Guide](../knowledge_base/ptq/llm/integration_guide_large_language_model_quantization.md).
 - **Models already integrated in the support matrix**: general adaptation can be skipped; just confirm the `--model_type` name in use.
-- **Additional algorithm-side interfaces**: if the selected metric requires additional analysis interfaces, complete them as described in the algorithm documentation (see [Quantization Algorithm Overview - Sensitive Layer Analysis Algorithms](../knowledge_base/quantization_algorithms/README.md#3-sensitive-layer-analysis-algorithms) for the entry point).
+- **Additional algorithm-side interfaces**: if the selected metric requires additional analysis interfaces, complete them as described in the algorithm documentation (see [Quantization Algorithm Overview - Sensitive Layer Analysis Algorithms](../knowledge_base/quantization_algorithm/README.md#3-sensitive-layer-analysis-algorithms) for the entry point).
 
 After completing or modifying the adapter, run `bash install.sh` again in the repository root so that the registration takes effect.
 
@@ -140,7 +140,7 @@ Replace the variables with actual values as described in the [Command-Line Previ
 
 **Action**:
 
-1. Read the sensitive layer ranking list: a **higher** Score indicates that the layer is more sensitive to quantization, so fallback or bit-width increase should be prioritized. The `layer` output is ranked by Decoder block granularity, and the fallback layer names in the YAML contain wildcards by default (such as `model.layers.2.*`), indicating that all submodules in that block fall back (are excluded from quantization). See the example below:
+1. Read the sensitive layer ranking list: a **higher** Score indicates that the layer is more sensitive to quantization, so fallback or bit-width increase should be prioritized. The `layer` output is ranked by Decoder block granularity, and the fallback layer names in the YAML contain wildcards by default (such as `model.layers.2.*`), indicating that all submodules in that block fall back. See the example below:
 
    ```text
    === Layer Analysis Results (mse_layer_wise method) ===
@@ -193,7 +193,7 @@ Replace the variables with actual values as described in the [Command-Line Previ
 | Term | Brief Description | Link |
 | --- | --- | --- |
 | Model adaptation | Integration and registration of a new model | [LLM Model Integration Quantization Workflow Guide](../knowledge_base/ptq/llm/integration_guide_large_language_model_quantization.md) |
-| Sensitive layer analysis algorithm | Various sensitivity metrics used by `msmodelslim analyze` (such as layer-wise MSE) | [Quantization Algorithm Overview - Sensitive Layer Analysis Algorithms](../knowledge_base/quantization_algorithms/README.md#3-sensitive-layer-analysis-algorithms) |
+| Sensitive layer analysis algorithm | Various sensitivity metrics used by `msmodelslim analyze` (such as layer-wise MSE) | [Quantization Algorithm Overview - Sensitive Layer Analysis Algorithms](../knowledge_base/quantization_algorithm/README.md#3-sensitive-layer-analysis-algorithms) |
 
 ## 9. Interface Documentation List
 

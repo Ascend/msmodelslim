@@ -17,13 +17,13 @@ tokenizer = AutoTokenizer.from_pretrained(pretrained_model_name_or_path='./chatg
 model = AutoModel.from_pretrained(
     pretrained_model_name_or_path='./chatglm2', local_files_only=True
 ).npu()  # To perform multi-rank quantization on the NPU, refer to the prerequisites for configuration and set device_map='auto'. When creating a model, remove .npu(). To perform quantization on the CPU, set torch_dtype=torch.float32 and remove .npu().
-# Prepare calibration data and modify the data as needed.
+# Prepare calibration data and modify the data as needed
 calib_list = ["Where is the capital of China?",
               "Please write a poem:",
               "How can I learn Python?",
               "Please help me write a report on the optimization of foundation model inference:",
               "List the most worth-seeing tourist attractions in China."]
-# Define the function for obtaining calibration data.
+# Define the function for obtaining calibration data
 def get_calib_dataset(tokenizer, calib_list):
     calib_dataset = []
     for calib_data in calib_list:
@@ -36,7 +36,7 @@ dataset_calib = get_calib_dataset(tokenizer, calib_list)  # Obtain calibration d
 
 # Quantization configuration (modify it as needed)
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools import Calibrator, QuantConfig    # Import quantization configuration interfaces.
-# Specify quantization parameters and return a quantization configuration instance by using QuantConfig.
+# Specify quantization parameters and return a quantization configuration instance by using QuantConfig
 quant_config = QuantConfig(
     a_bit=8,
     w_bit=8,
@@ -48,7 +48,7 @@ quant_config = QuantConfig(
     mm_tensor=False,
     use_kvcache_quant=True
   )
-# Define calibration by using the Calibrator interface with the loaded original model, quantization configuration, and calibration data.
+# Define calibration by using the Calibrator interface with the loaded original model, quantization configuration, and calibration data
 calibrator = Calibrator(model, quant_config, calib_data=dataset_calib, disable_level='L0')
 calibrator.run()     # Use run() to perform quantization.
 calibrator.save('./quant_weight', save_type=[ 'numpy', 'safe_tensor'])     # Save model quantization parameters by using save(). Modify the path and format as needed.
@@ -70,13 +70,13 @@ tokenizer = AutoTokenizer.from_pretrained(pretrained_model_name_or_path='./chatg
 model = AutoModel.from_pretrained(
     pretrained_model_name_or_path='./chatglm2', local_files_only=True
   ).npu()   # To perform multi-rank quantization on the NPU, refer to the prerequisites for configuration and set device_map='auto'. When creating a model, remove .npu(). To perform quantization on the CPU, set torch_dtype=torch.float32 and remove .npu().
-# Prepare calibration data and modify the data as needed.
+# Prepare calibration data and modify the data as needed
 calib_list = ["Where is the capital of China?",
               "Please write a poem:",
               "How can I learn Python?",
               "Please help me write a report on the optimization of foundation model inference:",
               "List the most worth-seeing tourist attractions in China."]
-# Define the function for obtaining calibration data.
+# Define the function for obtaining calibration data
 def get_calib_dataset(tokenizer, calib_list):
     calib_dataset = []
     for calib_data in calib_list:
@@ -89,7 +89,7 @@ dataset_calib = get_calib_dataset(tokenizer, calib_list)  # Obtain calibration d
 
 # Quantization configuration (modify it as needed)
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools import Calibrator, QuantConfig    # Import quantization configuration interfaces.
-# Specify quantization parameters and return a quantization configuration instance by using QuantConfig.
+# Specify quantization parameters and return a quantization configuration instance by using QuantConfig
 quant_config = QuantConfig(
     a_bit=8,
     w_bit=8,
@@ -102,7 +102,7 @@ quant_config = QuantConfig(
     is_lowbit=True,
     use_sigma=False,
   )
-# Define calibration by using the Calibrator interface with the loaded original model, quantization configuration, and calibration data.
+# Define calibration by using the Calibrator interface with the loaded original model, quantization configuration, and calibration data
 calibrator = Calibrator(model, quant_config, calib_data=dataset_calib, disable_level='L0')
 calibrator.run()     # Use run() to perform quantization.
 calibrator.save('./quant_weight', save_type=[ 'numpy', 'safe_tensor'])     # Save model quantization parameters by using save(). Modify the path and format as needed.
@@ -126,14 +126,14 @@ tokenizer = AutoTokenizer.from_pretrained(pretrained_model_name_or_path='./chatg
 model = AutoModel.from_pretrained(
     pretrained_model_name_or_path='./chatglm2', local_files_only=True
   ).npu()
-# To perform multi-rank quantization on the NPU, refer to the prerequisites for configuration and set device_map='auto'. When creating a model, remove .npu(). To perform quantization on the CPU, set torch_dtype=torch.float32 and remove .npu().
-# Prepare calibration data and modify the data as needed.
+# To perform multi-rank quantization on the NPU, refer to the prerequisites for configuration and set device_map='auto'. When creating a model, remove .npu(). To perform quantization on the CPU, set torch_dtype=torch.float32 and remove .npu()
+# Prepare calibration data and modify the data as needed
 calib_list = ["Where is the capital of China?",
               "Please write a poem:",
               "How can I learn Python?",
               "Please help me write a report on the optimization of foundation model inference:",
               "List the most worth-seeing tourist attractions in China."]
-# Define the function for obtaining calibration data.
+# Define the function for obtaining calibration data
 def get_calib_dataset(tokenizer, calib_list):
     calib_dataset = []
     for calib_data in calib_list:
@@ -146,7 +146,7 @@ dataset_calib = get_calib_dataset(tokenizer, calib_list)  # Obtain calibration d
 
 # Quantization configuration (modify it as needed)
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools import Calibrator, QuantConfig    # Import quantization configuration interfaces.
-# Specify quantization parameters and return a quantization configuration instance by using QuantConfig.
+# Specify quantization parameters and return a quantization configuration instance by using QuantConfig
 quant_config = QuantConfig(
     a_bit=8,
     w_bit=8,
@@ -158,7 +158,7 @@ quant_config = QuantConfig(
     mm_tensor=False,
     is_dynamic=True
   )
-# Define calibration by using the Calibrator interface with the loaded original model, quantization configuration, and calibration data.
+# Define calibration by using the Calibrator interface with the loaded original model, quantization configuration, and calibration data
 calibrator = Calibrator(model, quant_config, calib_data=dataset_calib, disable_level='L0')
 calibrator.run()     # Use run() to perform quantization.
 calibrator.save('./quant_weight', save_type=[ 'numpy', 'safe_tensor'])     # Save model quantization parameters by using save(). Modify the path and format as needed.
@@ -181,13 +181,13 @@ model = AutoModel.from_pretrained(
     pretrained_model_name_or_path='./chatglm2', local_files_only=True
     ).npu() # To perform multi-rank quantization on the NPU, refer to the prerequisites for configuration and set device_map='auto'. When creating a model, remove .npu(). To perform quantization on the CPU, set torch_dtype=torch.float32 and remove .npu().
 
-# Prepare calibration data and modify the data as needed. In W8A16 data-free mode, skip this step.
+# Prepare calibration data and modify the data as needed. In W8A16 data-free mode, skip this step
 calib_list = ["Where is the capital of China?",
               "Please write a poem:",
               "How can I learn Python?",
               "Please help me write a report on the optimization of foundation model inference:",
               "List the most worth-seeing tourist attractions in China."]
-# Define the function for obtaining calibration data.
+# Define the function for obtaining calibration data
 def get_calib_dataset(tokenizer, calib_list):
     calib_dataset = []
     for calib_data in calib_list:
@@ -200,7 +200,7 @@ dataset_calib = get_calib_dataset(tokenizer, calib_list)  # Obtain calibration d
 
 # Quantization configuration (modify it as needed)
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools import Calibrator, QuantConfig    # Import quantization configuration interfaces.
-# Specify quantization parameters and return a quantization configuration instance by using QuantConfig.
+# Specify quantization parameters and return a quantization configuration instance by using QuantConfig
 quant_config = QuantConfig(
     w_bit=8,
     a_bit=16,
@@ -211,7 +211,7 @@ quant_config = QuantConfig(
     mm_tensor=False,
     w_method='MinMax'
   )
-# Define calibration by using the Calibrator interface with the loaded original model, quantization configuration, and calibration data.
+# Define calibration by using the Calibrator interface with the loaded original model, quantization configuration, and calibration data
 calibrator = Calibrator(model, quant_config, calib_data=dataset_calib, disable_level='L0')  # Specify calib_data=[] in the data-free scenario.
 calibrator.run()     # Use run() to perform quantization.
 calibrator.save('./quant_weight', save_type=[ 'numpy', 'safe_tensor'])     # Save model quantization parameters by using save(). Modify the path and format as needed.
@@ -233,13 +233,13 @@ tokenizer = AutoTokenizer.from_pretrained(pretrained_model_name_or_path='./chatg
 model = AutoModel.from_pretrained(
     pretrained_model_name_or_path='./chatglm2', local_files_only=True
     ).npu() # To perform multi-rank quantization on the NPU, refer to the prerequisites for configuration and set device_map='auto'. When creating a model, remove .npu(). To perform quantization on the CPU, set torch_dtype=torch.float32 and remove .npu().
-# Prepare calibration data and modify the data as needed. In W8A16 data-free mode, skip this step.
+# Prepare calibration data and modify the data as needed. In W8A16 data-free mode, skip this step
 calib_list = ["Where is the capital of China?",
               "Please write a poem:",
               "How can I learn Python?",
               "Please help me write a report on the optimization of foundation model inference:",
               "List the most worth-seeing tourist attractions in China."]
-# Define the function for obtaining calibration data.
+# Define the function for obtaining calibration data
 def get_calib_dataset(tokenizer, calib_list):
     calib_dataset = []
     for calib_data in calib_list:
@@ -252,7 +252,7 @@ dataset_calib = get_calib_dataset(tokenizer, calib_list)  # Obtain calibration d
 
 # Quantization configuration (modify it as needed)
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools import Calibrator, QuantConfig    # Import quantization configuration interfaces.
-# Specify quantization parameters and return a quantization configuration instance by using QuantConfig.
+# Specify quantization parameters and return a quantization configuration instance by using QuantConfig
 quant_config = QuantConfig(
     w_bit=8,
     a_bit=16,
@@ -263,7 +263,7 @@ quant_config = QuantConfig(
     mm_tensor=False,
     w_method='HQQ'
   )
-# Define calibration by using the Calibrator interface with the loaded original model, quantization configuration, and calibration data.
+# Define calibration by using the Calibrator interface with the loaded original model, quantization configuration, and calibration data
 calibrator = Calibrator(model, quant_config, calib_data=dataset_calib, disable_level='L0')  # Specify calib_data=[] in the data-free scenario.
 calibrator.run()     # Use run() to perform quantization.
 calibrator.save('./quant_weight', save_type=[ 'numpy', 'safe_tensor'])     # Save model quantization parameters by using save(). Modify the path and format as needed.
@@ -288,13 +288,13 @@ tokenizer = AutoTokenizer.from_pretrained(pretrained_model_name_or_path='./chatg
 model = AutoModel.from_pretrained(
     pretrained_model_name_or_path='./chatglm2', local_files_only=True
     ).npu()    # To perform multi-rank quantization on the NPU, refer to the prerequisites for configuration and set device_map='auto'. When creating a model, remove .npu(). To perform quantization on the CPU, set torch_dtype=torch.float32 and remove .npu().
-# Prepare calibration data and modify the data as needed.
+# Prepare calibration data and modify the data as needed
 calib_list = ["Where is the capital of China?",
               "Please write a poem:",
               "How can I learn Python?",
               "Please help me write a report on the optimization of foundation model inference:",
               "List the most worth-seeing tourist attractions in China."]
-# Define the function for obtaining calibration data.
+# Define the function for obtaining calibration data
 def get_calib_dataset(tokenizer, calib_list):
     calib_dataset = []
     for calib_data in calib_list:
@@ -307,7 +307,7 @@ dataset_calib = get_calib_dataset(tokenizer, calib_list)  # Obtain calibration d
 
 # Quantization configuration (modify it as needed)
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools import Calibrator, QuantConfig    # Import quantization configuration interfaces.
-# Specify quantization parameters and return a quantization configuration instance by using QuantConfig.
+# Specify quantization parameters and return a quantization configuration instance by using QuantConfig
 quant_config = QuantConfig(
     w_bit=8,
     a_bit=16,
@@ -318,7 +318,7 @@ quant_config = QuantConfig(
     mm_tensor=False,
     w_method='GPTQ'
   )
-# Define calibration by using the Calibrator interface with the loaded original model, quantization configuration, and calibration data.
+# Define calibration by using the Calibrator interface with the loaded original model, quantization configuration, and calibration data
 calibrator = Calibrator(model, quant_config, calib_data=dataset_calib, disable_level='L0')
 calibrator.run()     # Use run() to perform quantization.
 calibrator.save('./quant_weight', save_type=[ 'numpy', 'safe_tensor'])   # Save model quantization parameters by using save(). Modify the path and format as needed.
@@ -343,13 +343,13 @@ model = AutoModel.from_pretrained(
     pretrained_model_name_or_path='./chatglm2', local_files_only=True
     ).npu() # To perform multi-rank quantization on the NPU, refer to the prerequisites for configuration and set device_map='auto'. When creating a model, remove .npu(). To perform quantization on the CPU, set torch_dtype=torch.float32 and remove .npu().
 
-# Prepare calibration data and modify the data as needed.
+# Prepare calibration data and modify the data as needed
 calib_list = ["Where is the capital of China?",
               "Please write a poem:",
               "How can I learn Python?",
               "Please help me write a report on the optimization of foundation model inference:",
               "List the most worth-seeing tourist attractions in China."]
-# Define the function for obtaining calibration data.
+# Define the function for obtaining calibration data
 def get_calib_dataset(tokenizer, calib_list):
     calib_dataset = []
     for calib_data in calib_list:
@@ -360,7 +360,7 @@ def get_calib_dataset(tokenizer, calib_list):
 
 dataset_calib = get_calib_dataset(tokenizer, calib_list)  # Obtain calibration data.
 
-# Perform outlier suppression.
+# Perform outlier suppression
 from msmodelslim.pytorch.llm_ptq.anti_outlier import AntiOutlier, AntiOutlierConfig
 w_sym = False
 anti_config = AntiOutlierConfig(
@@ -376,7 +376,7 @@ anti_outlier.process()
 
 # Quantization configuration (modify it as needed)
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools import Calibrator, QuantConfig    # Import quantization configuration interfaces.
-# Specify quantization parameters and return a quantization configuration instance by using QuantConfig.
+# Specify quantization parameters and return a quantization configuration instance by using QuantConfig
 quant_config = QuantConfig(
     w_bit=8,
     a_bit=16,
@@ -387,7 +387,7 @@ quant_config = QuantConfig(
     mm_tensor=False,
     w_method='MinMax'
   )
-# Define calibration by using the Calibrator interface with the loaded original model, quantization configuration, and calibration data.
+# Define calibration by using the Calibrator interface with the loaded original model, quantization configuration, and calibration data
 calibrator = Calibrator(model, quant_config, calib_data=dataset_calib, disable_level='L0')
 calibrator.run()     # Use run() to perform quantization.
 calibrator.save('./quant_weight', save_type=[ 'numpy', 'safe_tensor'])   # Save model quantization parameters by using save(). Modify the path and format as needed.
@@ -409,13 +409,13 @@ tokenizer = AutoTokenizer.from_pretrained(pretrained_model_name_or_path='./chatg
 model = AutoModel.from_pretrained(
     pretrained_model_name_or_path='./chatglm2', local_files_only=True
 ).npu()  # To perform multi-rank quantization on the NPU, refer to the prerequisites for configuration and set device_map='auto'. When creating a model, remove .npu(). To perform quantization on the CPU, set torch_dtype=torch.float32 and remove .npu().
-# Prepare calibration data and modify the data as needed.
+# Prepare calibration data and modify the data as needed
 calib_list = ["Where is the capital of China?",
               "Please write a poem:",
               "How can I learn Python?",
               "Please help me write a report on the optimization of foundation model inference:",
               "List the most worth-seeing tourist attractions in China."]
-# Define the function for obtaining calibration data.
+# Define the function for obtaining calibration data
 def get_calib_dataset(tokenizer, calib_list):
     calib_dataset = []
     for calib_data in calib_list:
@@ -428,7 +428,7 @@ dataset_calib = get_calib_dataset(tokenizer, calib_list)  # Obtain calibration d
 
 # Quantization configuration (modify it as needed)
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools import Calibrator, QuantConfig    # Import quantization configuration interfaces.
-# Specify quantization parameters and return a quantization configuration instance by using QuantConfig.
+# Specify quantization parameters and return a quantization configuration instance by using QuantConfig
 quant_config = QuantConfig(
     a_bit=16,
     w_bit=8,
@@ -440,7 +440,7 @@ quant_config = QuantConfig(
     mm_tensor=False,
     use_kvcache_quant=True
   ).kv_quant(kv_sym=True)
-# Define calibration by using the Calibrator interface with the loaded original model, quantization configuration, and calibration data.
+# Define calibration by using the Calibrator interface with the loaded original model, quantization configuration, and calibration data
 calibrator = Calibrator(model, quant_config, calib_data=dataset_calib, disable_level='L0')
 calibrator.run()     # Use run() to perform quantization.
 calibrator.save('./quant_weight', save_type=[ 'numpy', 'safe_tensor'])     # Save model quantization parameters by using save(). Modify the path and format as needed.
@@ -465,13 +465,13 @@ model = AutoModel.from_pretrained(
     pretrained_model_name_or_path='./chatglm2', local_files_only=True
 ).npu()  # To perform multi-rank quantization on the NPU, refer to the prerequisites for configuration and set device_map='auto'. When creating a model, remove .npu(). To perform quantization on the CPU, set torch_dtype=torch.float32 and remove .npu().
 
-# Prepare calibration data and modify the data as needed. In W8A16 data-free mode for HQQ and MinMax, skip this step.
+# Prepare calibration data and modify the data as needed. In W8A16 data-free mode for HQQ and MinMax, skip this step
 calib_list = ["Where is the capital of China?",
               "Please write a poem:",
               "How can I learn Python?",
               "Please help me write a report on the optimization of foundation model inference:",
               "List the most worth-seeing tourist attractions in China."]
-# Define the function for obtaining calibration data.
+# Define the function for obtaining calibration data
 def get_calib_dataset(tokenizer, calib_list):
     calib_dataset = []
     for calib_data in calib_list:
@@ -483,8 +483,8 @@ def get_calib_dataset(tokenizer, calib_list):
 dataset_calib = get_calib_dataset(tokenizer, calib_list)  # Obtain calibration data.
 
 """
-# This step is required in the AWQ quantization scenario.
-# Perform outlier suppression.
+# This step is required in the AWQ quantization scenario
+# Perform outlier suppression
 from msmodelslim.pytorch.llm_ptq.anti_outlier import AntiOutlier, AntiOutlierConfig
 anti_config = AntiOutlierConfig(
     w_bit=8,
@@ -496,12 +496,12 @@ anti_config = AntiOutlierConfig(
 )
 anti_outlier = AntiOutlier(model, calib_data=dataset_calib, cfg=anti_config)
 anti_outlier.process()
-# End of optional configurations.
+# End of optional configurations
 """
 
 # Quantization configuration (modify it as needed)
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools import Calibrator, QuantConfig    # Import quantization configuration interfaces.
-# Specify quantization parameters and return a quantization configuration instance by using QuantConfig.
+# Specify quantization parameters and return a quantization configuration instance by using QuantConfig
 quant_config = QuantConfig(
     w_bit=8,
     a_bit=16,
@@ -515,7 +515,7 @@ quant_config = QuantConfig(
     open_outlier=False,
     group_size=64
 )
-# Define calibration by using the Calibrator interface with the loaded original model, quantization configuration, and calibration data.
+# Define calibration by using the Calibrator interface with the loaded original model, quantization configuration, and calibration data
 calibrator = Calibrator(model, quant_config, disable_level='L0')
 calibrator.run()     # Use run() to perform quantization.
 calibrator.save('./quant_weight', save_type=[ 'numpy', 'safe_tensor'])     # Save model quantization parameters by using save(). Modify the path and format as needed.
@@ -540,13 +540,13 @@ model = AutoModel.from_pretrained(
     torch_dtype=torch.float16,
     local_files_only=True
   ).npu() # To perform multi-rank quantization on the NPU, refer to the prerequisites for configuration, set device_map='auto', and set torch_dtype to the default data type of the model. To perform quantization on the NPU, move the model to the NPU for single-rank calibration (model = model.npu()). This is not required for multi-rank calibration.
-# Prepare calibration data and modify the data as needed.
+# Prepare calibration data and modify the data as needed
 calib_list = ["Where is the capital of China?",
               "Please write a poem:",
               "How can I learn Python?",
               "Please help me write a report on the optimization of foundation model inference:",
               "List the most worth-seeing tourist attractions in China."]
-# Define the function for obtaining calibration data.
+# Define the function for obtaining calibration data
 def get_calib_dataset(tokenizer, calib_list):
     calib_dataset = []
     for calib_data in calib_list:
@@ -558,7 +558,7 @@ dataset_calib = get_calib_dataset(tokenizer, calib_list)  # Obtain calibration d
 
 # Sparse quantization configuration (modify it as needed)
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools import Calibrator, QuantConfig    # Import sparse quantization configuration interfaces.
-# Specify sparse quantization parameters and return a configuration instance by using QuantConfig.
+# Specify sparse quantization parameters and return a configuration instance by using QuantConfig
 quant_config = QuantConfig(
     w_bit=4,
     disable_names=['transformer.encoder.layers.0.self_attention.query_key_value','transformer.encoder.layers.0.self_attention.dense', 'transformer.encoder.layers.0.mlp.dense_h_to_4h'],
@@ -571,7 +571,7 @@ quant_config = QuantConfig(
     is_lowbit=True,
     use_sigma=True
  )
-# Define calibration by using Calibrator with the loaded original model, sparse quantization configuration, and calibration data.
+# Define calibration by using Calibrator with the loaded original model, sparse quantization configuration, and calibration data
 calibrator = Calibrator(model, quant_config, calib_data=dataset_calib, disable_level='L0')
 calibrator.run()     # Use run() to perform quantization.
 calibrator.save('./quant_weight')      # Save model quantization parameters by using save(). Modify the path as needed.
@@ -598,7 +598,7 @@ model = AutoModel.from_pretrained(
 
 # Quantization configuration (modify it as needed)
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools import Calibrator, QuantConfig    # Import quantization configuration interfaces.
-# Specify quantization parameters and return a quantization configuration instance by using QuantConfig.
+# Specify quantization parameters and return a quantization configuration instance by using QuantConfig
 quant_config = QuantConfig(
     a_bit=8,
     w_bit=4,
@@ -611,7 +611,7 @@ quant_config = QuantConfig(
     group_size=32,
     open_outlier=False,
   )
-# Define calibration by using the Calibrator interface with the loaded original model, quantization configuration, and calibration data.
+# Define calibration by using the Calibrator interface with the loaded original model, quantization configuration, and calibration data
 calibrator = Calibrator(model, quant_config, disable_level='L0')
 calibrator.run()     # Use run() to perform quantization.
 calibrator.save('./quant_weight', save_type=['safe_tensor'])   # Save model quantization parameters by using save(). Modify the path and format as needed.
@@ -638,7 +638,7 @@ model = AutoModel.from_pretrained(
 
 # Quantization configuration (modify it as needed)
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools import Calibrator, QuantConfig    # Import quantization configuration interfaces.
-# Specify quantization parameters and return a quantization configuration instance by using QuantConfig.
+# Specify quantization parameters and return a quantization configuration instance by using QuantConfig
 quant_config = QuantConfig(
     a_bit=4,
     w_bit=4,
@@ -647,7 +647,7 @@ quant_config = QuantConfig(
     w_sym=True,
     is_dynamic=True,
   )
-# Define calibration by using the Calibrator interface with the loaded original model, quantization configuration, and calibration data.
+# Define calibration by using the Calibrator interface with the loaded original model, quantization configuration, and calibration data
 calibrator = Calibrator(model, quant_config, disable_level='L0')
 calibrator.run()     # Use run() to perform quantization.
 calibrator.save('./quant_weight', save_type=['safe_tensor'])   # Save model quantization parameters by using save(). Modify the path and format as needed.
@@ -666,21 +666,21 @@ from transformers import AutoTokenizer, AutoModel
 
 # for local path
 tokenizer = AutoTokenizer.from_pretrained(pretrained_model_name_or_path='./chatglm2', local_files_only=True)
-# To perform multi-rank quantization on the NPU, refer to the prerequisites for configuration and set device_map='auto'. When creating a model, remove .npu(). To perform quantization on the CPU, set torch_dtype=torch.float32 and remove .npu().
+# To perform multi-rank quantization on the NPU, refer to the prerequisites for configuration and set device_map='auto'. When creating a model, remove .npu(). To perform quantization on the CPU, set torch_dtype=torch.float32 and remove .npu()
 model = AutoModel.from_pretrained(pretrained_model_name_or_path='./chatglm2', local_files_only=True).npu()
 
-# NF4 quantization is commonly used in training scenarios such as QLoRA. Operations on activations, such as AntiOutlier outlier suppression, are not recommended in this scenario.
+# NF4 quantization is commonly used in training scenarios such as QLoRA. Operations on activations, such as AntiOutlier outlier suppression, are not recommended in this scenario
 
 # Quantization configuration (modify it as needed)
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools import Calibrator, QuantConfig    # Import quantization configuration interfaces.
-# Specify quantization parameters and return a quantization configuration instance by using QuantConfig.
+# Specify quantization parameters and return a quantization configuration instance by using QuantConfig
 quant_config = QuantConfig(
     w_bit=4,
     a_bit=16,
     dev_id=model.device.index,
     dev_type='npu', # To perform quantization on the CPU, set dev_type='cpu' and remove the dev_id=model.device.index configuration.
   ).weight_quant(w_method='NF', block_size=64)
-# Define calibration by using the Calibrator interface with the loaded original model, quantization configuration, and calibration data.
+# Define calibration by using the Calibrator interface with the loaded original model, quantization configuration, and calibration data
 calibrator = Calibrator(model, quant_config, calib_data=[], disable_level='L0')  # Specify calib_data=[] in the data-free scenario.
 calibrator.run()     # Use run() to perform quantization.
 calibrator.save('./quant_weight', save_type=['safe_tensor'])      # Save model quantization parameters by using save(). Modify the path and format as needed.
@@ -703,13 +703,13 @@ tokenizer = AutoTokenizer.from_pretrained(pretrained_model_name_or_path='./chatg
 model = AutoModel.from_pretrained(
     pretrained_model_name_or_path='./chatglm2', local_files_only=True
  ).npu()    # To perform multi-rank quantization on the NPU, refer to the prerequisites for configuration and set device_map='auto'. When creating a model, remove .npu(). To perform quantization on the CPU, set torch_dtype=torch.float32 and remove .npu().
-# Prepare calibration data and modify the data as needed.
+# Prepare calibration data and modify the data as needed
 calib_list = ["Where is the capital of China?",
               "Please write a poem:",
               "How can I learn Python?",
               "Please help me write a report on the optimization of foundation model inference:",
               "List the most worth-seeing tourist attractions in China."]
-# Define the function for obtaining calibration data.
+# Define the function for obtaining calibration data
 def get_calib_dataset(tokenizer, calib_list):
     calib_dataset = []
     for calib_data in calib_list:
@@ -720,7 +720,7 @@ def get_calib_dataset(tokenizer, calib_list):
 dataset_calib = get_calib_dataset(tokenizer, calib_list)  # Obtain calibration data.
 # Quantization configuration (modify it as needed)
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools import Calibrator, QuantConfig    # Import quantization configuration interfaces.
-# Specify quantization parameters and return a quantization configuration instance by using QuantConfig.
+# Specify quantization parameters and return a quantization configuration instance by using QuantConfig
 quant_config = QuantConfig(
     a_bit=8,
     w_bit=8,
@@ -731,7 +731,7 @@ quant_config = QuantConfig(
     pr=0.5,
     mm_tensor=False
   ).simulate_tp(tp_size=4, enable_communication_quant=True, enable_per_device_quant=True)
-# Define calibration by using the Calibrator interface with the loaded original model, quantization configuration, and calibration data.
+# Define calibration by using the Calibrator interface with the loaded original model, quantization configuration, and calibration data
 calibrator = Calibrator(model, quant_config, calib_data=dataset_calib, disable_level='L0')
 calibrator.run()     # Use run() to perform quantization.
 calibrator.save('./quant_weight', save_type=['numpy', 'safe_tensor'])      # Save model quantization parameters by using save(). Modify the path as needed.

@@ -1,17 +1,17 @@
-# AscendV1 Quantization Format Terminology Entry
+# AscendV1 Quantization Format Support Matrix
 
 > **Entry Category**: [Quantization Format](../README.md)<br>
 > **English Name**: AscendV1 Quantization Format<br>
 > **Application Domain**: Ascend NPU inference, large language model quantization and compression, multimodal understanding model quantization and compression<br>
-> **msModelSlim Implementation**: [`msmodelslim/format/ascendV1_format/`](../../../../../msmodelslim/format/ascendV1_format/)
+> **msModelSlim Implementation**: [`msmodelslim/core/quantization_format/ascendV1_format/`](../../../../../msmodelslim/core/quantization_format/ascendV1_format/)
 
 ---
 
 ## 1. Overview
 
-AscendV1 is the [Quantization Format Terminology Entry](../README.md) of msModelSlim for Ascend NPU inference. Inference frameworks (vLLM Ascend, SGLang, MindIE) identify the quantization type of each tensor through `quant_model_description.json` and load the corresponding parameters from `quant_model_weights*.safetensors`. It solves the problem of unified write-to-disk and loading of quantized weights on the Ascend side. Its core characteristics are covering multiple quantization mode enumerations and aligning with the vLLM Ascend, SGLang, and MindIE loading paths.
+AscendV1 is the [Quantization Format Support Matrix](../README.md) of msModelSlim for Ascend NPU inference. Inference frameworks (vLLM Ascend, SGLang, MindIE) identify the quantization type of each tensor through `quant_model_description.json` and load the corresponding parameters from `quant_model_weights*.safetensors`. It solves the problem of unified write-to-disk and loading of quantized weights on the Ascend side. Its core characteristics are covering multiple quantization mode enumerations and aligning with the vLLM Ascend, SGLang, and MindIE loading paths.
 
-For configuration, execution, and deployment steps see the [AscendV1 Usage Guide](ascendv1_usage.md). For the principles and formulas of each quantization mode see [Quantization Modes](../../quantization_mode/README.md) and the entry links in the support tables below.
+For configuration, execution, and deployment steps see the [AscendV1 Usage Guide](ascendv1_usage.md). For the principles and formulas of each quantization mode see [Quantization Modes](../../quantization_schema/README.md) and the entry links in the support tables below.
 
 ---
 
@@ -37,7 +37,7 @@ Therefore, users can understand AscendV1 as: **the Ascend standard export packag
 
 ### 3.1 Directory and File Description
 
-After running one-click quantization with the AscendV1 write-to-disk format specified (the saver `type` is `ascendv1_saver`), the following files are generated under the specified `save_path` directory:
+After running one-click quantization with the AscendV1 write-to-disk format specified (the saver `type` is `ascendv1_saver`), the following files are generated in the specified `save_path` directory:
 
 ```bash
 ├── config.json                            # Original model configuration file
@@ -117,7 +117,7 @@ The further back in the list, the higher the priority (lower bit widths take pre
 10. `W4A4_DYNAMIC`
 11. `W4A4_MXFP4`
 12. `W4A4_MXFP4_DUALSCALE`
-13. `W4A4_MXFP4_SVD` (a suffix marker appended after the underlying quantization type when SVDQuant residuals are exported; not a separate deliverable subsection)
+13. `W4A4_MXFP4_SVD` (a suffix marker appended after the underlying quantization type when SVDQuant residual export is enabled, not a separate deliverable subsection)
 
 ### 3.3 <span id="optional-quarot">Optional Export: QuaRot-Related Files</span>
 
@@ -195,25 +195,25 @@ All format enumerations in the table **can be written to disk by AscendV1**; the
 
 ## 5. <span id="mode-support">Quantization Mode Support</span>
 
-> **Deliverable notes**: In the table, "Deliverable: quantization description JSON" corresponds to `quant_model_description.json`; "Deliverable: quantization weight file" corresponds to `quant_model_weights*.safetensors`. For the mode principles see the [Quantization Modes](../../quantization_mode/README.md) entry; this table does not elaborate the dequantization formulas or NPU operators. The deliverables of this entry are described in two columns: the description JSON key values and the safetensors tensor fields.
+> **Deliverable notes**: In the table, "Deliverable: quantization description JSON" corresponds to `quant_model_description.json`; "Deliverable: quantization weight file" corresponds to `quant_model_weights*.safetensors`. For the mode principles see the [Quantization Modes](../../quantization_schema/README.md) entry; this table does not elaborate the dequantization formulas or NPU operators. The deliverables of this entry are described in two columns: the description JSON key values and the safetensors tensor fields.
 
 | Format Enumeration | Whether AscendV1 Supports Write-to-Disk | Quantization Mode Entry | Deliverable: Quantization Description JSON | Deliverable: Quantization Weight Files |
 | --- | --- | --- | --- | --- |
-| `FLOAT` | Supported | [Quantization Mode Overview](../../quantization_mode/README.md#modes) | [FLOAT Description Keys](#desc-float) | [FLOAT Weight Tensors](#st-float) |
-| `W16A16S` | Supported | [Floating-Point Sparse Quantization](../../quantization_mode/linear_layer_quantization/term_float_sparse.md) | [W16A16S Description Keys](#desc-w16a16s) | [W16A16S Weight Tensors](#st-w16a16s) |
-| `W8A8` | Supported | [W8A8 Static Quantization](../../quantization_mode/linear_layer_quantization/term_w8a8_static.md) | [W8A8 Description Keys](#desc-w8a8) | [W8A8 Weight Tensors](#st-w8a8) |
-| `W8A8_DYNAMIC` | Supported | [W8A8 Dynamic Quantization](../../quantization_mode/linear_layer_quantization/term_w8a8_dynamic.md) | [W8A8_DYNAMIC Description Keys](#desc-w8a8-dynamic) | [W8A8_DYNAMIC Weight Tensors](#st-w8a8-dynamic) |
-| `W8A8_MIX` | Supported | [W8A8 PD-Mix](../../quantization_mode/linear_layer_quantization/term_w8a8_pdmix.md) | [W8A8_MIX Description Keys](#desc-w8a8-mix) | [W8A8_MIX Weight Tensors](#st-w8a8-mix) |
-| `W8A16` | Supported | [W8A16 Static Quantization](../../quantization_mode/linear_layer_quantization/term_w8a16_static.md) | [W8A16 Description Keys](#desc-w8a16) | [W8A16 Weight Tensors](#st-w8a16) |
-| `W4A4_DYNAMIC` | Supported | [W4A4 Dynamic Quantization](../../quantization_mode/linear_layer_quantization/term_w4a4_dynamic.md) | [W4A4_DYNAMIC Description Keys](#desc-w4a4-dynamic) | [W4A4_DYNAMIC Weight Tensors](#st-w4a4-dynamic) |
-| `W4A8_DYNAMIC` | Supported | [W4A8 Dynamic Quantization](../../quantization_mode/linear_layer_quantization/term_w4a8_dynamic.md) | [W4A8_DYNAMIC Description Keys](#desc-w4a8-dynamic) | [W4A8_DYNAMIC Weight Tensors](#st-w4a8-dynamic) |
-| `WFP8AFP8_DYNAMIC` | Supported | [W8A8 FP8 Dynamic Quantization](../../quantization_mode/linear_layer_quantization/term_w8a8_fp8_dynamic.md) | [WFP8AFP8_DYNAMIC Description Keys](#desc-wfp8afp8-dynamic) | [WFP8AFP8_DYNAMIC Weight Tensors](#st-wfp8afp8-dynamic) |
-| `W8A8_MXFP8` | Supported | [W8A8 MX Dynamic Quantization](../../quantization_mode/linear_layer_quantization/term_w8a8_mx_dynamic.md) | [W8A8_MXFP8 Description Keys](#desc-mxfp) | [W8A8_MXFP8 Weight Tensors](#st-mxfp) |
-| `W4A8_MXFP` | Supported | [W4A8 MX Dynamic Quantization](../../quantization_mode/linear_layer_quantization/term_w4a8_mx_dynamic.md) | [W4A8_MXFP Description Keys](#desc-mxfp) | [W4A8_MXFP Weight Tensors](#st-mxfp) |
-| `W4A4_MXFP4` | Supported | [W4A4 MX Dynamic Quantization](../../quantization_mode/linear_layer_quantization/term_w4a4_mx_dynamic.md) | [W4A4_MXFP4 Description Keys](#desc-mxfp) | [W4A4_MXFP4 Weight Tensors](#st-mxfp) |
-| `W4A4_MXFP4_DUALSCALE` | Supported | [W4A4 MX Dual Scale](../../quantization_mode/linear_layer_quantization/term_w4a4_mx_dualscale.md) | [W4A4_MXFP4_DUALSCALE Description Keys](#desc-mxfp-dualscale) | [W4A4_MXFP4_DUALSCALE Weight Tensors](#st-mxfp-dualscale) |
-| `C8` | Supported | [KVCache-PerChannel](../../quantization_mode/kv_cache_quantization/term_kv_cache_perchannel.md) | [C8 Description Keys](#desc-c8) | [C8 Weight Tensors](#st-c8) |
-| `FAQuant` | Supported | [FA Quantization](../../quantization_mode/fa_quantization/README.md) | [FAQuant Description Keys](#desc-faquant) | [FAQuant Weight Tensors](#st-faquant) |
+| `FLOAT` | Supported | [Quantization Mode Overview](../../quantization_schema/README.md#modes) | [FLOAT Description Keys](#desc-float) | [FLOAT Weight Tensors](#st-float) |
+| `W16A16S` | Supported | [Floating-Point Sparse Quantization](../../quantization_schema/linear_layer_quantization/term_float_sparse.md) | [W16A16S Description Keys](#desc-w16a16s) | [W16A16S Weight Tensors](#st-w16a16s) |
+| `W8A8` | Supported | [W8A8 Static Quantization](../../quantization_schema/linear_layer_quantization/term_w8a8_static.md) | [W8A8 Description Keys](#desc-w8a8) | [W8A8 Weight Tensors](#st-w8a8) |
+| `W8A8_DYNAMIC` | Supported | [W8A8 Dynamic Quantization](../../quantization_schema/linear_layer_quantization/term_w8a8_dynamic.md) | [W8A8_DYNAMIC Description Keys](#desc-w8a8-dynamic) | [W8A8_DYNAMIC Weight Tensors](#st-w8a8-dynamic) |
+| `W8A8_MIX` | Supported | [W8A8 PD-Mix](../../quantization_schema/linear_layer_quantization/term_w8a8_pdmix.md) | [W8A8_MIX Description Keys](#desc-w8a8-mix) | [W8A8_MIX Weight Tensors](#st-w8a8-mix) |
+| `W8A16` | Supported | [W8A16 Static Quantization](../../quantization_schema/linear_layer_quantization/term_w8a16_static.md) | [W8A16 Description Keys](#desc-w8a16) | [W8A16 Weight Tensors](#st-w8a16) |
+| `W4A4_DYNAMIC` | Supported | [W4A4 Dynamic Quantization](../../quantization_schema/linear_layer_quantization/term_w4a4_dynamic.md) | [W4A4_DYNAMIC Description Keys](#desc-w4a4-dynamic) | [W4A4_DYNAMIC Weight Tensors](#st-w4a4-dynamic) |
+| `W4A8_DYNAMIC` | Supported | [W4A8 Dynamic Quantization](../../quantization_schema/linear_layer_quantization/term_w4a8_dynamic.md) | [W4A8_DYNAMIC Description Keys](#desc-w4a8-dynamic) | [W4A8_DYNAMIC Weight Tensors](#st-w4a8-dynamic) |
+| `WFP8AFP8_DYNAMIC` | Supported | [W8A8 FP8 Dynamic Quantization](../../quantization_schema/linear_layer_quantization/term_w8a8_fp8_dynamic.md) | [WFP8AFP8_DYNAMIC Description Keys](#desc-wfp8afp8-dynamic) | [WFP8AFP8_DYNAMIC Weight Tensors](#st-wfp8afp8-dynamic) |
+| `W8A8_MXFP8` | Supported | [W8A8 MX Dynamic Quantization](../../quantization_schema/linear_layer_quantization/term_w8a8_mx_dynamic.md) | [W8A8_MXFP8 Description Keys](#desc-mxfp) | [W8A8_MXFP8 Weight Tensors](#st-mxfp) |
+| `W4A8_MXFP` | Supported | [W4A8 MX Dynamic Quantization](../../quantization_schema/linear_layer_quantization/term_w4a8_mx_dynamic.md) | [W4A8_MXFP Description Keys](#desc-mxfp) | [W4A8_MXFP Weight Tensors](#st-mxfp) |
+| `W4A4_MXFP4` | Supported | [W4A4 MX Dynamic Quantization](../../quantization_schema/linear_layer_quantization/term_w4a4_mx_dynamic.md) | [W4A4_MXFP4 Description Keys](#desc-mxfp) | [W4A4_MXFP4 Weight Tensors](#st-mxfp) |
+| `W4A4_MXFP4_DUALSCALE` | Supported | [W4A4 MX Dual Scale](../../quantization_schema/linear_layer_quantization/term_w4a4_mx_dualscale.md) | [W4A4_MXFP4_DUALSCALE Description Keys](#desc-mxfp-dualscale) | [W4A4_MXFP4_DUALSCALE Weight Tensors](#st-mxfp-dualscale) |
+| `C8` | Supported | [KVCache-PerChannel](../../quantization_schema/kv_cache_quantization/term_kv_cache_perchannel.md) | [C8 Description Keys](#desc-c8) | [C8 Weight Tensors](#st-c8) |
+| `FAQuant` | Supported | [FA Quantization](../../quantization_schema/fa_quantization/README.md) | [FAQuant Description Keys](#desc-faquant) | [FAQuant Weight Tensors](#st-faquant) |
 
 ---
 
@@ -482,7 +482,7 @@ The specific `{prefix}` depends on the naming of the attention KV-related module
 
 ### 6.13 FAQuant
 
-> **Naming conventions**: The `{prefix}` in this section refers to the full name of the **attention module** (such as `model.layers.0.self_attn`), which differs from the Linear `{prefix}` above (such as `...self_attn.q_proj`). The Q/K/V branches of FA quantization are written to disk as the `fa_q` / `fa_k` / `fa_v` sub-keys rather than a single `{prefix}.scale` / `{prefix}.offset`. For the holistic modes of each FA variant see [FA Quantization](../../quantization_mode/fa_quantization/README.md).
+> **Naming conventions**: The `{prefix}` in this section refers to the full name of the **attention module** (such as `model.layers.0.self_attn`), which differs from the Linear `{prefix}` above (such as `...self_attn.q_proj`). The Q/K/V branches of FA quantization are written to disk as the `fa_q` / `fa_k` / `fa_v` sub-keys rather than a single `{prefix}.scale` / `{prefix}.offset`. For the holistic modes of each FA variant see [FA Quantization](../../quantization_schema/fa_quantization/README.md).
 
 **<span id="desc-faquant">quant_model_description.json</span>**
 
@@ -495,9 +495,9 @@ The specific `{prefix}` depends on the naming of the attention KV-related module
 | `{prefix}.fa_v.scale` | `"FAQuant"` | V activation quantization scale (written when this branch uses static quantization) |
 | `{prefix}.fa_v.offset` | `"FAQuant"` | V activation quantization zero-point (written when this branch uses static quantization) |
 | `{prefix}.quant_type` | string | The FA quantization type string of this attention layer; for the values see the rules below, for example `INT8`, `FP8_DYNAMIC`, `Q_INT8_DYNAMIC_KV_INT8`, and `QK_MXFP8_DYNAMIC_V_MXFP8_PER_CHANNEL` |
-| `fa_quant_type` | string | Global FA quantization type (written when FA quantization is enabled, such as `"FAQuant"`) |
+| `fa_quant_type` | string | Global FA quantization type (written when FA quantization is enabled, for example, `"FAQuant"`) |
 
-**`{prefix}.quant_type` Value Rules**:
+**`{prefix}.quant_type` value rules**:
 
 | Rule | Description | Example |
 | --- | --- | --- |
@@ -511,15 +511,15 @@ The correspondence between validated schemes and `{prefix}.quant_type`:
 
 | `{prefix}.quant_type` | Corresponding Quantization Mode |
 | --- | --- |
-| `INT8` | [FA INT8 PerHead Quantization](../../quantization_mode/fa_quantization/term_fa_int8_perhead.md) |
-| `INT8_DYNAMIC` | [FA INT8 Dynamic Quantization](../../quantization_mode/fa_quantization/term_fa_int8_dynamic.md) |
-| `FP8_DYNAMIC` | [FA FP8 Dynamic Quantization](../../quantization_mode/fa_quantization/term_fa_fp8_dynamic.md) |
-| `MXFP4_DYNAMIC` | [FA MXFP4 Dynamic Quantization](../../quantization_mode/fa_quantization/term_fa_mxfp4_dynamic.md) |
-| `Q_INT8_DYNAMIC_KV_INT8` | [FA Q-INT8 Dynamic K/V-INT8 Static Quantization](../../quantization_mode/fa_quantization/term_fa_q_int8_dynamic_kv_int8.md) |
-| `Q_FP8_DYNAMIC_KV_FP8` | [FA Q-FP8 Dynamic K/V-FP8 Static Quantization](../../quantization_mode/fa_quantization/term_fa_q_fp8_dynamic_kv_fp8.md) |
-| `QK_MXFP8_DYNAMIC_V_MXFP8_PER_CHANNEL` | [FA QK-MXFP8 Dynamic / V-MXFP8 PerChannel Static Quantization](../../quantization_mode/fa_quantization/term_fa_qk_mxfp8_dynamic_v_mxfp8_perchannel.md) |
+| `INT8` | [FA INT8 PerHead Quantization](../../quantization_schema/fa_quantization/term_fa_int8_perhead.md) |
+| `INT8_DYNAMIC` | [FA INT8 Dynamic Quantization](../../quantization_schema/fa_quantization/term_fa_int8_dynamic.md) |
+| `FP8_DYNAMIC` | [FA FP8 Dynamic Quantization](../../quantization_schema/fa_quantization/term_fa_fp8_dynamic.md) |
+| `MXFP4_DYNAMIC` | [FA MXFP4 Dynamic Quantization](../../quantization_schema/fa_quantization/term_fa_mxfp4_dynamic.md) |
+| `Q_INT8_DYNAMIC_KV_INT8` | [FA Q-INT8 Dynamic K/V-INT8 Static Quantization](../../quantization_schema/fa_quantization/term_fa_q_int8_dynamic_kv_int8.md) |
+| `Q_FP8_DYNAMIC_KV_FP8` | [FA Q-FP8 Dynamic K/V-FP8 Static Quantization](../../quantization_schema/fa_quantization/term_fa_q_fp8_dynamic_kv_fp8.md) |
+| `QK_MXFP8_DYNAMIC_V_MXFP8_PER_CHANNEL` | [FA QK-MXFP8 Dynamic / V-MXFP8 PerChannel Static Quantization](../../quantization_schema/fa_quantization/term_fa_qk_mxfp8_dynamic_v_mxfp8_perchannel.md) |
 
-Static branches write `scale` / `offset` to disk: per-head static writes a float32 scale plus a zero-valued zero-point - int8 zero for INT8 schemes and float32 zero for FP8 schemes. per-channel static (MXFP8) encodes the E8M0 shared exponent as uint8 (exp + 127) and writes it as the scale, together with a uint8 zero-valued zero-point. The activations of dynamic branches (per-token / per-block) do not write `scale` / `offset` to disk; only the `{prefix}.quant_type` above is written. For the algorithm configuration see [FA3 Quant](../../quantization_algorithms/fa3_quant/term_fa3_quant.md).
+Static branches write `scale` / `offset` to disk: per-head static writes a float32 scale plus a zero-valued zero-point - int8 zero for INT8 schemes and float32 zero for FP8 schemes. per-channel static (MXFP8) encodes the E8M0 shared exponent as uint8 (exp + 127) and writes it as the scale, together with a uint8 zero-valued zero-point. The activations of dynamic branches (per-token / per-block) do not write `scale` / `offset` to disk; only the `{prefix}.quant_type` above is written. For the algorithm configuration see [FA3 Quant](../../quantization_algorithm/fa3_quant/term_fa3_quant.md).
 
 **<span id="st-faquant">`quant_model_weights*.safetensors`</span>**
 
@@ -558,7 +558,7 @@ Static branches write `scale` / `offset` to disk: per-head static writes a float
 
 ## 9. Related Terms
 
-- [Quantization Format Terminology Entry](../README.md): the parent concept; the directory this entry belongs to.
-- [compressed-tensors Quantization Format Terminology Entry](../compressed_tensors/term_compressed_tensors.md): other; a peer write-to-disk protocol that also belongs to quantization formats.
-- [MindIE SD Quantization Format Terminology Entry](../mindie_sd/term_mindie_sd.md): other; a peer write-to-disk protocol that also belongs to quantization formats.
-- [Quantization Modes](../../quantization_mode/README.md): a companion term; the deliverable enumerations of this format correspond to the quantization modes.
+- [Quantization Format Support Matrix](../README.md): the parent concept; the directory this entry belongs to.
+- [compressed-tensors Quantization Format Support Matrix](../compressed_tensors/term_compressed_tensors.md): other; a peer write-to-disk protocol that also belongs to quantization formats.
+- [MindIE SD Quantization Format Support Matrix](../mindie_sd/term_mindie_sd.md): other; a peer write-to-disk protocol that also belongs to quantization formats.
+- [Quantization Modes](../../quantization_schema/README.md): a companion term; the deliverable enumerations of this format correspond to the quantization modes.

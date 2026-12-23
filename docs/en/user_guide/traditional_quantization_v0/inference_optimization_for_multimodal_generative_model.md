@@ -1,4 +1,4 @@
-# Inference Optimization for Multimodal Generative Models
+﻿# Inference Optimization for Multimodal Generative Models
 
 ## 1. Overview
 
@@ -14,7 +14,7 @@ This tool provides an inference optimization solution for large-scale multimodal
 ## 4. Software Dependencies
 
 - Install msModelSlim. For details, see the [msModelSlim Installation Guide](../../install_guide/install_guide.md).
-- Refer to the README file in the open-source model repository [OpenSoraPlanV1.2](https://github.com/PKU-YuanGroup/Open-Sora-Plan/releases/tag/v1.2.0) to save the model weights to your local directory, and complete the installation of the Python environment dependencies required by the model.
+- Refer to the README file in the open-source model repository [OpenSoraPlanV1.2](https://github.com/PKU-YuanGroup/Open-Sora-Plan/releases/tag/v1.2.0) to download the model weights, and complete the installation of the Python environment dependencies required by the model.
 
 ## 5. Environment Setup
 
@@ -103,7 +103,7 @@ For detailed API usage instructions, see [DitCacheSearchConfig](../../api_refere
 
 Ensure that the environment configuration and the model download are complete:
 
-- Complete the environment setup and save the model weights to your local directory by referring to [Preparations](#2-preparations).
+- Complete the environment setup and model weight download by referring to [Preparations](#2-preparations).
 
 ### 11.2 Defining the Pipeline Execution Function
 
@@ -139,7 +139,7 @@ def run_pipeline_and_save_videos(pipeline):
 **⚠️ Important**: When using DitCache, you must call `DitCacheAdaptor.set_timestep_idx()` at the beginning of each timestep in the forward pass of the pipeline. This is typically implemented inside the denoising loop of the model:
 
 ```python
-# Set the timestep in the denoising loop.
+# Set the timestep in the denoising loop
 for step_id, t in enumerate(timesteps):
     DitCacheAdaptor.set_timestep_idx(step_id) # Call this method at the beginning of each timestep.
     model_output = pipeline(...)
@@ -150,20 +150,20 @@ for step_id, t in enumerate(timesteps):
 ```python
 from msmodelslim.pytorch.multi_modal.dit_cache import DitCacheSearchConfig, DitCacheAdaptor
 
-# Set the cache search configuration.
+# Set the cache search configuration
 config = DitCacheSearchConfig(
     cache_ratio=1.3,  # Cache acceleration ratio. Recommended value: 1.3.
     num_sampling_steps=100  # Number of sampling steps.
 )
 
-# Create a cache adapter.
+# Create a cache adapter
 cache_adaptor = DitCacheAdaptor(pipeline, config)
 ```
 
 ### 11.4 Executing the Cache Configuration Search
 
 ```python
-# Perform the search and obtain the optimal configuration.
+# Perform the search and obtain the optimal configuration
 searched_config = cache_adaptor.search(
     run_pipeline_and_save_videos=run_pipeline_and_save_videos,
     prompts_num=1  # Number of generated videos.
@@ -208,18 +208,18 @@ flowchart LR
 import json
 from msmodelslim.pytorch.multi_modal.dit_cache import DitCacheAdaptor, DitCacheSearchConfig
 
-# 1. Load the cache configuration.
+# 1. Load the cache configuration
 with open("./dit_cache_config.json", 'r') as f:
     cache_config = json.load(f)
 
-# 2. Initialize the cache adapter and update the configuration.
+# 2. Initialize the cache adapter and update the configuration
 adaptor = DitCacheAdaptor(
     pipeline=pipeline,
     config=DitCacheSearchConfig(num_sampling_steps=100)  # Keep it consistent with the number of inference steps.
 )
 adaptor.update_cache_config(**cache_config)
 
-# 3. Perform inference.
+# 3. Perform inference
 output = pipeline(
     prompt="a dog running on the beach",
     num_frames=93,
@@ -233,11 +233,11 @@ output = pipeline(
 Explicitly call `DitCacheAdaptor.set_timestep_idx()` in the pipeline.
 
 ```python
-# Note: In the forward propagation code of the pipeline, call set_timestep_idx at the beginning of each timestep.
-# Example: In the diffusion loop of the pipeline.
+# Note: In the forward propagation code of the pipeline, call set_timestep_idx at the beginning of each timestep
+# Example: In the diffusion loop of the pipeline
 for step_id, t in enumerate(timesteps):
     DitCacheAdaptor.set_timestep_idx(step_id) # Set the timestep at the beginning of each timestep.
-    # ... Compute the current timestep.
+    # ... Compute the current timestep
 
 ```
 

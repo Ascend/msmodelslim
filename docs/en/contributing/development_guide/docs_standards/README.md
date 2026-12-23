@@ -14,7 +14,7 @@ This standard defines the requirements for writing, reviewing, and maintaining m
 
 ### 1.2 Scope
 
-This standard applies to the documentation under the `docs/` directory and covers the whole process of documentation from planning and writing to review and maintenance; the Chinese documentation is the mandatory scope, and other language versions are for reference.
+This standard applies to the documentation in the `docs/` directory and covers the whole process of documentation from planning and writing to review and maintenance; the Chinese documentation is the mandatory scope, and other language versions are for reference.
 
 - **Mandatory scope**: the `docs/zh/` Chinese documentation tree is the mandatory scope and the direct basis for documentation checking and review.
 - **Reference scope**: the `docs/en/` English tree and other language versions are implemented for reference only and are not included in the mandatory check scope.
@@ -38,7 +38,7 @@ This standard is intended for all roles involved in msModelSlim documentation wo
 
 ### 2.1 Documentation Tiers
 
-The `docs/en` documentation is divided into six tiers, each defined as follows:
+The `docs/zh` documentation is divided into six tiers, each defined as follows:
 
 | Tier | Directory | Role |
 | --- | --- | --- |
@@ -85,7 +85,7 @@ Determine the document type according to the nature and purpose of the content t
 In addition to the Chinese documentation `docs/zh/`, `docs/` also contains the English documentation `docs/en/`, the site home page `docs/index.md`, and the static asset directories `docs/assets/` and `docs/stylesheets/`. This standard takes `docs/zh/` as the mandatory scope (see [Section 1.2](#12-scope)). The documentation directories are arranged in the tier order of [Section 2.1](#21-documentation-tiers) as follows:
 
 ```text
-docs/en/
+docs/zh/
 ├── install_guide/      # Installation guide
 ├── quick_start/        # Quick start guide
 ├── user_guide/         # User guide: describes business workflows and tool features
@@ -114,6 +114,7 @@ Documentation writing requirements are divided into general requirements and typ
 
 - **General requirements**: apply to all documents (including those outside the template system). They cover writing conventions unrelated to the document type, such as heading structure, punctuation, terminology, links, figures, tables, and formulas, and are uniformly given in the general items of the [Common Checklist](00_common_checklist.md). The general requirements are identical for all document types, so no template is provided and they are carried directly by the checklist items.
 - **Type-specific requirements**: apply to the 5 document types within the template system. They cover the section structure and the required and optional sections, as given in the corresponding template. Their specific criteria are given in the checklist for the corresponding type; for the mapping between templates and checklists, see [Section 2.2](#22-document-types).
+- **Generated configuration documents**: quantization configuration documents are generated automatically by a project-level generator from Pydantic field annotations, configuration class docstrings, validator docstrings, and JSON Schema constraints. The source annotations are the single source of truth, and the generated draft must not be edited by hand; the annotation conventions, example sources, maintenance workflow, and consistency checks are given in the [Configuration Document Generation Tool](../../../../../tools/config_docgen/README.md).
 
 ### 4.2 Check Requirements
 
@@ -191,8 +192,8 @@ The item numbering and type codes of the checklists follow the conventions below
 | 2026-08-05 | v1.0 | First release. |
 | 2026-08-07 | v1.1 | The entry document type was renamed to "terminology entry", and the template and checklist files were renamed to term_glossary; book-title marks in the body text and broken examples were corrected. |
 | 2026-08-12 | v1.2 | Added links to book-title-marked title citations (*Workflow Guide Template*, *Terminology Entry Template*, *Common Checklist*) to align with CE-05 and CE-12. |
-| 2026-08-12 | v1.3 | Unified the anchor text of book-title-marked citations to the `[Title](link)` form, and converged the CE-05 example to a single canonical form. |
+| 2026-08-12 | v1.3 | Unified the anchor text of book-title-marked citations to the `《[Title](link)》` form, and converged the CE-05 example to a single canonical form. |
 | 2026-08-19 | v1.4 | The quantization configuration document template and checklist were adjusted along with the generator structure: the parameter list is blocked by configuration class, nested blocks output a class overview, the separate "referenced configurations / referenced by" sections were removed, and anchors were unified to HTML. |
 | 2026-09-12 | v2.0 | Breaking revision: (1) restructured the standard so that writing requirements and check requirements are separated, with the general writing requirements moved to the [Common Checklist](00_common_checklist.md) and the check mechanism moved to Section 4.2; (2) unified the checklist system, changing the numbering to `<Type Code><Level Code>-serial number` and registering type codes, aligning type naming with the type table and renaming files accordingly, and reclassifying `ERROR` and `WARN` by "objective criteria + impact on readers' comprehension", which substantially reduced the number of items and eliminated duplication with the common checklist; (3) moved the checklist authoring conventions (numbering rules, type code registry, optional section references, exception handling) up to Section 7.1 and prohibited type-level or document-level exceptions within a checklist; (4) eliminated dual sources: optional sections are defined solely by the template `[OPTIONAL]` marker and are no longer listed in checklists, and the "Complete Configuration Reference" is established as optional but recommended. |
-| 2026-09-12 | v2.1 | Corrected wording and punctuation in the body text so that the standard itself satisfies the check requirements it publishes: (1) unified quoted parentheses to Chinese quotation marks (`""`) instead of corner brackets, aligning with CE-09; (2) removed extra spaces between numbers and quantifiers, aligning with CE-06. Only wording is affected; no item criterion is changed. |
+| 2026-09-12 | v2.1 | Corrected wording and punctuation in the body text so that the standard itself satisfies the check requirements it publishes: (1) unified quoted parentheses to Chinese quotation marks (`“”`) instead of corner brackets, aligning with CE-09; (2) removed extra spaces between numbers and quantifiers, aligning with CE-06. Only wording is affected; no item criterion is changed. |
 | 2026-09-14 | v2.2 | Completed the heading numbering requirements: (1) added `CE-13` heading numbering to the common checklist, clarifying that the level-1 heading carries no number while level-2 and headings below carry visible numbers aligned with their levels, which removes the problem that "renumbering" in `CE-10` previously had no explicit basis; (2) reduced duplication, keeping only the heading separator in `TW-04` and renaming the anchor style in `FW-07` to keep only the anchor form; (3) restored the heading numbering of the common checklist itself for consistency with the other checklists. |

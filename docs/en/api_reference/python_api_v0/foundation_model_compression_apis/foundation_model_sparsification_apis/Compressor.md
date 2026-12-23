@@ -22,5 +22,5 @@ Compressor(model, cfg)
 ```python
 from msmodelslim.pytorch.sparse.sparse_tools import SparseConfig, Compressor
 sparse_config = SparseConfig(method='magnitude', sparse_ratio=0.5)
-prune_compressor = Compressor(model, sparse_config)   # model is a PyTorch nn.Module model. 
+prune_compressor = Compressor(model, sparse_config)   # model is a PyTorch nn.Module model.
 ```

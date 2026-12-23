@@ -108,7 +108,7 @@ That guide explains the `MultimodalPipelineInterface` specification in detail, t
    ```
 
 2. **Format Selection and Documentation Links**:
-   - [mindie_format_saver Configuration Description](../../../api_reference/config/format/mindie_format_saver.md): the **core deployment format for DiT models**. Aimed at the Ascend MindIE SD inference engine, it exports a MindIE-compliant quantized description file and weights. For multi-expert models (such as Wan2.2) it automatically creates an independent subdirectory per expert under the save directory, such as `high_noise_model/` and `low_noise_model/`.
+   - [mindie_format_saver Configuration Description](../../../api_reference/config/format/mindie_format_saver.md): the **core deployment format for DiT models**. Aimed at the Ascend MindIE SD inference engine, it exports a MindIE-compliant quantized description file and weights. For multi-expert models (such as Wan2.2) it automatically creates an independent subdirectory per expert in the save directory, such as `high_noise_model/` and `low_noise_model/`.
 
 3. **Selection Guide**:
    - Multimodal generation models are currently deployed for inference on the Ascend platform uniformly with `mindie_format_saver`.
@@ -128,12 +128,12 @@ That guide explains the `MultimodalPipelineInterface` specification in detail, t
    | --- | --- | --- | --- |
    | MX format quantization (linear_quant) | The `mxfp8` (E4M3/E5M2) or `mxfp4` data type with `scope: per_block` (usually a scale shared per 32 elements), preserving the high dynamic range of floating point | Weight and activation quantization optimized for Ascend NPU hardware | [linear_quant Configuration Description](../../../api_reference/config/processor/linear_quant.md) |
    | INT8 dynamic quantization (linear_quant) | `dtype: int8`, with activations `per_token` computing the scale online per token (dynamic) and weights `per_channel`; no floating-point dump calibration data needed | Quick validation and lightweight deployment (such as Wan2.1) | [linear_quant Configuration Description](../../../api_reference/config/processor/linear_quant.md) |
-   | MinMax / MSE | Activation quantization uses `minmax` extreme-value statistics; weight quantization prefers `mse_round`, which searches for the rounding that minimizes the mean squared error | Improves weight fidelity at low bit widths | [MinMax](../../quantization_algorithms/minmax/usage_minmax.md) |
-   | Online orthogonal rotation (QuaRot / online_quarot) | Introduces an orthogonal transform matrix into the attention projection layers to spread the activation outlier channels | Image quality improvement for extremely sensitive layers or low-bit quantization | [QuaRot](../../quantization_algorithms/quarot/usage_quarot.md) |
+   | MinMax / MSE | Activation quantization uses `minmax` extreme-value statistics; weight quantization prefers `mse_round`, which searches for the rounding that minimizes the mean squared error | Improves weight fidelity at low bit widths | [MinMax](../../quantization_algorithm/minmax/usage_minmax.md) |
+   | Online orthogonal rotation (QuaRot / online_quarot) | Introduces an orthogonal transform matrix into the attention projection layers to spread the activation outlier channels | Image quality improvement for extremely sensitive layers or low-bit quantization | [QuaRot](../../quantization_algorithm/quarot/usage_quarot.md) |
    | FA3 attention quantization (fa3_quant) | Introduces `fp8_e4m3` or `mxfp4` low-bit execution for the self-attention QK^T and PV computations | Further compresses the attention computation cost together with low-bit schemes such as W4A4 | [fa3_quant Configuration Description](../../../api_reference/config/processor/fa3_quant.md) |
    | Per-expert configuration (per_expert) | Lets you specify a more conservative quantization strategy for sensitive experts | When the error tolerance differs greatly among experts in a multi-expert DiT | — |
 
-   > For more quantization algorithm descriptions see the [Quantization Algorithm Overview](../../quantization_algorithms/README.md).
+   > For more quantization algorithm descriptions see the [Quantization Algorithm Overview](../../quantization_algorithm/README.md).
 
 2. **Algorithm Selection and Tuning**:
    - **W8A8 INT8 dynamic quantization (lightweight starting point)**: activations `per_token`, weights `per_channel`, and `dtype` `int8` for both. The scale is computed online per token, and `enable_dump: false` can be set to skip the floating-point inference dump; it suits quick validation and resource-constrained scenarios (see `lab_practice/wan2_1/wan2_1_w8a8_dynamic.yaml`, which excludes sensitive layers such as `*ffn.2*`).
@@ -162,7 +162,7 @@ That guide explains the `MultimodalPipelineInterface` specification in detail, t
 
 2. **Configuration Guide**:
    - **Set `runner: layer_wise` as a fixed configuration**.
-   - Before running, make sure a single NPU has enough memory to hold the largest single network layer's parameters plus the temporary forward activations.
+   - Before running, ensure that a single NPU has enough memory to hold the largest single network layer's parameters plus the temporary forward activations.
 
 **Output**: The `runner` scheduling strategy confirmed in the YAML.
 
@@ -271,7 +271,7 @@ msmodelslim quant \
   --device_id 0
 ```
 
-**Output**: Complete MindIE SD format quantized weights and description files are generated under the specified `--save_path` directory (multi-expert models are stored automatically in per-expert directories).
+**Output**: Complete MindIE SD format quantized weights and description files are generated in the specified `--save_path` directory (multi-expert models are stored automatically in per-expert directories).
 
 ## 5. Terminology
 

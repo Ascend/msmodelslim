@@ -32,9 +32,9 @@ from msmodelslim.pytorch.llm_ptq.llm_ptq_tools import Calibrator
 from msmodelslim.pytorch.llm_ptq.anti_outlier import AntiOutlier, AntiOutlierConfig
 anti_config = AntiOutlierConfig(anti_method="m2")
 anti_outlier = AntiOutlier(model, calib_data=dataset_calib, cfg=anti_config)
-anti_outlier.process() 
-calibrator = Calibrator(model, quant_config, calib_data=dataset_calib, disable_level='L0') 
-calibrator.run(int_infer=False) 
+anti_outlier.process()
+calibrator = Calibrator(model, quant_config, calib_data=dataset_calib, disable_level='L0')
+calibrator.run(int_infer=False)
 calibrator.save(quant_weight_save_path)
 ```
 
@@ -43,7 +43,7 @@ When anti_method=m6:
 ```python
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools import Calibrator
 from msmodelslim.pytorch.llm_ptq.anti_outlier import AntiOutlier, AntiOutlierConfig
-# Specify that layer o does not perform outlier suppression.
+# Specify that layer o does not perform outlier suppression
 keys = ['.o_proj']
 disable_names = []
 for name, mod in model.named_modules():
@@ -51,14 +51,14 @@ for name, mod in model.named_modules():
         for key in keys:
             if key in name:
                 disable_names.append(name)
-# If both alpha and beta are set to specific values, configure directly using the specified values.
+# If both alpha and beta are set to specific values, configure directly using the specified values
 anti_config = AntiOutlierConfig(anti_method='m6',
                                 disable_anti_names=disable_names,
                                 flex_config={'alpha': 0.75,
                                              'beta': 0.1})
 anti_outlier = AntiOutlier(model, calib_data=dataset_calib, cfg=anti_config)
-anti_outlier.process() 
-calibrator = Calibrator(model, quant_config, calib_data=dataset_calib, disable_level='L0') 
-calibrator.run(int_infer=False) 
+anti_outlier.process()
+calibrator = Calibrator(model, quant_config, calib_data=dataset_calib, disable_level='L0')
+calibrator.run(int_infer=False)
 calibrator.save(quant_weight_save_path)
 ```

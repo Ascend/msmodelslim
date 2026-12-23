@@ -14,7 +14,7 @@
 | TE-04 | Form of related term items | Check only when the "Related Terms" section exists: each item is a Markdown hyperlink whose anchor text matches the target entry name and which indicates the relationship type. | Change them to hyperlinks, unify the anchor text, and add the relationship type |
 | TE-05 | Overview not empty | `## 1. Overview` has been filled in and is not empty. | Add the overview |
 | TE-06 | Registration of pending entries | Check only when the "Related Terms" section exists: entries that are linked but not yet created have been registered in the TODO list at the top of the entry file. | Register the pending entry at the top of the entry file |
-| TE-07 | Entry uniqueness | The same term has only one entry file under the same domain directory, that is, the files are named differently and the English names are not duplicated. | Merge or rename the entry files |
+| TE-07 | Entry uniqueness | The same term has only one entry file in the same domain directory, that is, the files are named differently and the English names are not duplicated. | Merge or rename the entry files |
 
 ### 1.2 WARN (Recommended)
 

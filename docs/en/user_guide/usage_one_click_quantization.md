@@ -64,7 +64,7 @@ msmodelslim quant \
 
 ### Pre-Execution Checklist
 
-Before downloading and quantizing, check each item in the following checklist; if any item fails, resolve it before continuing with the subsequent steps. It is recommended to run this pre-check once more before one-click quantization.
+Before downloading and quantizing, check each item in the following checklist; if any item fails, resolve it before continuing with the subsequent steps. You are advised to run this pre-check once more before one-click quantization.
 
 | No. | Check Item | Recommended Command | Pass Criteria |
 | --- | --- | --- | --- |
@@ -83,7 +83,7 @@ Before downloading and quantizing, check each item in the following checklist; i
 
 > **Optional: learn about quantization algorithms and format selection**
 >
-> By default there is no need to care about algorithm and format details; the tool automatically matches the best practice configuration. To understand the differences between algorithms such as outlier suppression and linear quantization, see the [Quantization Algorithm Overview](../knowledge_base/quantization_algorithms/README.md); to select an export format (AscendV1, compressed-tensors, and so on), see the [Quantization Format Terminology Entry](../knowledge_base/quantization_format/README.md).
+> By default there is no need to care about algorithm and format details; the tool automatically matches the best practice configuration. To understand the differences between algorithms such as outlier suppression and linear quantization, see the [Quantization Algorithm Overview](../knowledge_base/quantization_algorithm/README.md); to select an export format (AscendV1, compressed-tensors, and so on), see the [Quantization Format Support Matrix](../knowledge_base/quantization_format/README.md).
 
 **Output**: the confirmed `${MODEL_TYPE}` and `${QUANT_TYPE}` (that is, the values of the `--model_type` and `--quant_type` parameters).
 
@@ -141,8 +141,8 @@ The scenario tag (`--tags`) tells the tool "in which environment the quantized m
 
 Add the `--save_path` parameter to the command:
 
-- **Fill in**: `${SAVE_PATH}` is a custom output path; it is recommended to create a separate directory, for example `~/qwen36_27b_w8a8`.
-- **Note**: make sure there is sufficient disk space.
+- **Fill in**: `${SAVE_PATH}` is a custom output path; you are advised to create a separate directory, for example `~/qwen36_27b_w8a8`.
+- **Note**: ensure that there is sufficient disk space.
 
 **Output**: the quantization command with the input and output paths specified.
 
@@ -209,7 +209,7 @@ Replace the variables with actual values as described in the [Command-Line Previ
 
    For the meaning of the output files, see the [AscendV1 Usage Guide](../knowledge_base/quantization_format/ascendv1/ascendv1_usage.md).
 
-   > **Note**: the deliverable files differ between export formats. For example, the compressed-tensors format has no `quant_model_description.json`, and its quantization metadata is written into the `quantization_config` field of `config.json`; for the file structure of each format, see the [Quantization Format Terminology Entry](../knowledge_base/quantization_format/README.md).
+   > **Note**: the deliverable files differ between export formats. For example, the compressed-tensors format has no `quant_model_description.json`, and its quantization metadata is written into the `quantization_config` field of `config.json`; for the file structure of each format, see the [Quantization Format Support Matrix](../knowledge_base/quantization_format/README.md).
 2. **Save the configuration record**: retain the `*_best_practice.yaml` generated under `${SAVE_PATH}` as the reproduction basis and audit record of this quantization.
 
 **Output**: the `${SAVE_PATH}` quantized weight directory that passes verification and the quantization configuration record.
@@ -240,8 +240,8 @@ Once the quantized weight directory passes the verification in Step 7 (the descr
 | Term | Brief Description | Link |
 | --- | --- | --- |
 | Foundation Model Support Matrix | The officially verified "model x quantization mode" support list, including dependency library requirements | [Foundation Model Support Matrix](../knowledge_base/model/README.md) |
-| Quantization mode | The naming convention `W{weight bits}A{activation bits}[C{KV Cache bits}][S]`, for example W8A8 means both the weights and the activations are quantized to 8 bit | [Quantization Modes](../knowledge_base/quantization_mode/README.md) |
-| Quantization format | The export format of quantized weights, such as AscendV1 and compressed-tensors | [Quantization Format Terminology Entry](../knowledge_base/quantization_format/README.md) |
+| Quantization mode | The naming convention `W{weight bits}A{activation bits}[C{KV Cache bits}][S]`, for example W8A8 means both the weights and the activations are quantized to 8 bit | [Quantization Modes](../knowledge_base/quantization_schema/README.md) |
+| Quantization format | The export format of quantized weights, such as AscendV1 and compressed-tensors | [Quantization Format Support Matrix](../knowledge_base/quantization_format/README.md) |
 
 ## 10. Interface Documentation List
 

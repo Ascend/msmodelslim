@@ -19,8 +19,8 @@ This workflow applies to further parallelizing compute-intensive algorithm tasks
 
 | Type | Name | Source or Location | Format or Constraint | Acceptance Method |
 | --- | --- | --- | --- | --- |
-| Input | Quantization algorithm that already supports DP | `msmodelslim/processor/` | `support_distributed()` returns `True` and the multi-device result is semantically equivalent to the single-device result | The multi-device quantization artifact matches the single-device one |
-| Deliverable | Processor code integrated with DTS | `msmodelslim/processor/` | The algorithm can be split into atomic subtasks | Multi-device execution succeeds and the result is semantically equivalent to the result without integration |
+| Input | Quantization algorithm that already supports DP | `msmodelslim/core/quantization_algorithm/` | `support_distributed()` returns `True` and the multi-device result is semantically equivalent to the single-device result | The multi-device quantization artifact matches the single-device one |
+| Deliverable | Processor code integrated with DTS | `msmodelslim/core/quantization_algorithm/` | The algorithm can be split into atomic subtasks | Multi-device execution succeeds and the result is semantically equivalent to the result without integration |
 
 ## 4. Process Overview
 
@@ -59,8 +59,8 @@ flowchart LR
 
 1. Encapsulate the task logic as a Processor instance method, keeping the signature simple (for example `def _worker_fn(self, idx) -> None`).
 2. **Business parameters may only be passed through `args` / `kwargs` as serializable values**, and must not be the second positional parameter of `submit`. Common patterns:
-   - Pass an **integer index**, and look up a task table with identical content on the current rank at execution time. Taking [FlexAWQSSZProcessor](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/processor/anti_outlier/flex_smooth/processor.py) as an example, `submit(fn=self._worker_fn, args=(idx,), ...)` with `adapter_config = self.sorted_configs[idx - 1]` inside `_worker_fn`;
-   - Pass a **module name**. Taking [LinearQuant](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/processor/quant/linear.py) as an example, `submit(fn=self._dts_calibrate_forward, args=(name,), ...)`, where `_dts_calibrate_forward` performs `self.model.get_submodule(module_name)` and then runs the local logic.
+   - Pass an **integer index**, and look up a task table with identical content on the current rank at execution time. Taking [FlexAWQSSZProcessor](../../../../../msmodelslim/core/quantization_algorithm/anti_outlier/flex_smooth/processor.py) as an example, `submit(fn=self._worker_fn, args=(idx,), ...)` with `adapter_config = self.sorted_configs[idx - 1]` inside `_worker_fn`;
+   - Pass a **module name**. Taking [LinearQuant](../../../../../msmodelslim/core/quantization_algorithm/quant/linear.py) as an example, `submit(fn=self._dts_calibrate_forward, args=(name,), ...)`, where `_dts_calibrate_forward` performs `self.model.get_submodule(module_name)` and then runs the local logic.
 
 **Output**: a submittable subtask function.
 
@@ -131,7 +131,7 @@ flowchart LR
    - **Semantic consistency check**: `run()` first compares each rank's task count and task semantic hash with `all_gather_object` (`task_semantic_hash` is a sha256 computed by reducing over fn / sync_fn / args / kwargs / dependencies / parallel); on a mismatch it raises `RuntimeError` directly and points out the index of the first inconsistent task, avoiding hidden errors caused by ranks submitting different tasks;
    - **Task distribution**: tasks are preferentially taken from the shared task queue (`DPLayerWiseRunner` creates and injects each rank's cross-process queue before `mp.spawn`; rank 0 puts in task indexes and a `None` terminator, and each rank blocks on `get` with a 300s timeout); without a shared queue it degrades to static round-robin (`idx % world_size == rank`);
    - **Execution protection**: `_collective_op_guard` is mounted while a shared task executes, and any illegal collective communication raises an error directly (a subtask function must not contain collective communication, otherwise it causes a process deadlock);
-   - **Performance log**: after `run()` finishes it prints `【DTS】 Summary: ...` (task count, number executed by this rank, exec/sync time, speedup, and queue mode); when `exec_over_sync <= 1` it outputs the hint `DTS not suitable for parallel`.
+   - **Performance log**: after `run()` finishes it prints `【DTS】 Summary: ...` (task count, number executed by this rank, exec/sync time, speedup, and queue mode); when `exec_over_sync <= 1` it outputs the hint `DTS not suitable for parallel`. This log is output by each rank's subprocess and does not inherit the CLI's `--log_level`; in multi-card scenarios, `export MSMODELSLIM_LOG_LEVEL=DEBUG` is required to see it.
 
 **Output**: the `TaskExecutionRecord` list (usable for auditing the execution assignment and the time consumed).
 
@@ -153,9 +153,9 @@ flowchart LR
 
 | Case | Brief Description | Link |
 | --- | --- | --- |
-| FlexAWQSSZ integration | Turning per-subgraph smoothing into tasks: `submit(args=(idx,))` looks up the task table, `parallel=not (is_non_fusion or has_non_shared_module)` (step 4 of this guide contains the complete determination code) | [FlexAWQSSZProcessor](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/processor/anti_outlier/flex_smooth/processor.py) |
-| LinearQuant integration | Turning per-module calibration into tasks: `submit(fn=_dts_calibrate_forward, args=(name,), dependencies=[name + ".weight_quantizer"], parallel=True)` | [processor/quant/linear.py](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/processor/quant/linear.py) |
-| FlexSmoothQuant integration | In the same family as FlexAWQSSZ, task-based smoothing based on subgraph priority | [processor/anti_outlier/flex_smooth/processor.py](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/processor/anti_outlier/flex_smooth/processor.py) |
+| FlexAWQSSZ integration | Turning per-subgraph smoothing into tasks: `submit(args=(idx,))` looks up the task table, `parallel=not (is_non_fusion or has_non_shared_module)` (step 4 of this guide contains the complete determination code) | [FlexAWQSSZProcessor](../../../../../msmodelslim/core/quantization_algorithm/anti_outlier/flex_smooth/processor.py) |
+| LinearQuant integration | Turning per-module calibration into tasks: `submit(fn=_dts_calibrate_forward, args=(name,), dependencies=[name + ".weight_quantizer"], parallel=True)` | [core/quantization_algorithm/quant/linear.py](../../../../../msmodelslim/core/quantization_algorithm/quant/linear.py) |
+| FlexSmoothQuant integration | In the same family as FlexAWQSSZ, task-based smoothing based on subgraph priority | [core/quantization_algorithm/anti_outlier/flex_smooth/processor.py](../../../../../msmodelslim/core/quantization_algorithm/anti_outlier/flex_smooth/processor.py) |
 
 ## 9. Terminology
 
@@ -169,6 +169,6 @@ flowchart LR
 
 | API or Capability | Brief Description | Link |
 | --- | --- | --- |
-| `DistributedTaskScheduler` | The core DTS class | [scheduler.py](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/utils/distributed/task_scheduler/scheduler.py) |
-| `WaveDTSBackend` | The default wave-based backend: dependency prefix / `parallel` semantic conflicts are split into waves automatically, distribution via a shared queue or static round-robin, collective interception, and performance logging | [backend/wave.py](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/utils/distributed/task_scheduler/backend/wave.py) |
-| `DTSMixin` / `default_module_state_sync` | Module-level synchronization: `distributed_sync` for custom synchronization; default parameter / buffer broadcasting | [sync.py](https://gitcode.com/Ascend/msmodelslim/blob/master/msmodelslim/utils/distributed/task_scheduler/sync.py) |
+| `DistributedTaskScheduler` | The core DTS class | [scheduler.py](../../../../../msmodelslim/utils/distributed/task_scheduler/scheduler.py) |
+| `WaveDTSBackend` | The default wave-based backend: dependency prefix / `parallel` semantic conflicts are split into waves automatically, distribution via a shared queue or static round-robin, collective interception, and performance logging | [backend/wave.py](../../../../../msmodelslim/utils/distributed/task_scheduler/backend/wave.py) |
+| `DTSMixin` / `default_module_state_sync` | Module-level synchronization: `distributed_sync` for custom synchronization; default parameter / buffer broadcasting | [sync.py](../../../../../msmodelslim/utils/distributed/task_scheduler/sync.py) |

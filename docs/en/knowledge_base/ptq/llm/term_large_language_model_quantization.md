@@ -28,7 +28,7 @@ Mainstream large language models have the following main architecture and runtim
 In response to the architectural and runtime bottlenecks of LLMs, their quantization schemes have the following key characteristics:
 
 - **Weight quantization addresses the memory-access bottleneck**: in small-batch scenarios, Weight-only quantization significantly reduces the amount of weight traffic per forward step, greatly lowering memory usage and increasing generation speed.
-- **Prominent outliers (Outliers) in specific channels**: among the activations of deep networks, a very small number of channels have magnitudes far higher than the others (up to hundreds of times). Direct quantization causes severe accuracy degradation, so distribution reshaping is usually required using [SmoothQuant](../../quantization_algorithms/smooth_quant/term_smooth_quant.md) (weight-activation smooth scaling) or [QuaRot](../../quantization_algorithms/quarot/term_quarot.md) (orthogonal rotation to remove outliers).
+- **Prominent outliers (Outliers) in specific channels**: among the activations of deep networks, a very small number of channels have magnitudes far higher than the others (up to hundreds of times). Direct quantization causes severe accuracy degradation, so distribution reshaping is usually required using [SmoothQuant](../../quantization_algorithm/smooth_quant/term_smooth_quant.md) (weight-activation smooth scaling) or [QuaRot](../../quantization_algorithm/quarot/term_quarot.md) (orthogonal rotation to remove outliers).
 - **Lightweight calibration and data-free adaptation**: the calibration process requires no massive corpus; usually only tens to hundreds of generally representative text sequences are needed to derive stable quantization Scale parameters.
 - **KV cache quantization coordination**: beyond the regular Linear layers (QKV, Dense, MLP), compressing the KV cache to INT8/FP8 format can improve the throughput of long-text inference.
 
@@ -47,8 +47,8 @@ In response to the architectural and runtime bottlenecks of LLMs, their quantiza
 - [PTQ](../term_ptq.md): the parent concept; large language model quantization is a concrete application of post-training quantization.
 - [VLM Quantization](../vlm/term_vision_transformer_quantization.md): a sibling concept; quantization of multimodal understanding models (its text side reuses the principles of LLM quantization).
 - [DiT Quantization](../dit/term_diffusion_transformer_quantization.md): a comparison algorithm; quantization of diffusion generation models (a non-autoregressive denoising paradigm).
-- [SmoothQuant](../../quantization_algorithms/smooth_quant/term_smooth_quant.md): a companion algorithm; the classic smoothing algorithm for LLM activation outliers.
-- [QuaRot](../../quantization_algorithms/quarot/term_quarot.md): a companion algorithm that removes activation outliers through an orthogonal rotation matrix.
+- [SmoothQuant](../../quantization_algorithm/smooth_quant/term_smooth_quant.md): a companion algorithm; the classic smoothing algorithm for LLM activation outliers.
+- [QuaRot](../../quantization_algorithm/quarot/term_quarot.md): a companion algorithm that removes activation outliers through an orthogonal rotation matrix.
 - [Weight Conversion](../convert/term_weight_conversion.md): a companion term for offline reconstruction and format conversion of quantized weights.
 
 ---

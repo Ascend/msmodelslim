@@ -29,7 +29,7 @@ This guide describes the business path shared by the three model categories: dow
 - Runtime dependencies have been prepared according to the model release page and the corresponding integration guide: different models often require specific versions of `transformers` and similar libraries; multimodal generation additionally requires the original inference repository and the dependencies needed for bridging. For specific versions, refer to the model card and the integration guide; they are not enumerated here.
 - msModelSlim has been **installed from source** (adapting a new model requires modifying code and registering an entry point; see the [msModelSlim Installation Guide](../install_guide/install_guide.md) for details).
 - The quantization device has been confirmed: both Ascend NPU and CPU are supported; NPU is recommended for regular quantization, while CPU is suitable only for small-scale debugging.
-- The target inference framework has been determined, and an export format supported by msModelSlim has been selected (see the [Quantization Format Terminology Entry](../knowledge_base/quantization_format/README.md), such as AscendV1 or MindIE SD).
+- The target inference framework has been determined, and an export format supported by msModelSlim has been selected (see the [Quantization Format Support Matrix](../knowledge_base/quantization_format/README.md), such as AscendV1 or MindIE SD).
 
 **Follow-up operations**:
 
@@ -74,7 +74,7 @@ msmodelslim quant \
 
 ### Pre-Execution Checklist
 
-Before downloading and quantizing, check each item in the following checklist one by one; if any item is not passed, resolve it first before continuing with the subsequent steps. It is recommended to run this pre-check once more before one-click quantization.
+Before downloading and quantizing, check each item in the following checklist one by one; if any item is not passed, resolve it first before continuing with the subsequent steps. You are advised to run this pre-check once more before one-click quantization.
 
 | No. | Check Item | Recommended Command | Pass Criteria |
 | --- | --- | --- | --- |
@@ -110,7 +110,7 @@ Usage restrictions of `--model_type transformers`:
 
 - This model adapter only has basic quantization capabilities and implements no algorithm.
 - If `--quant_type` is used, currently only `w8a16` and `w8a8(MXFP8)` are supported; if `--config` is used, only the large language model quantization configuration is supported (`apiversion: modelslim_v1`).
-- It is recommended only for one-click quantization; if it is used for other features such as sensitive layer analysis or auto tuning, users must ensure on their own that the relevant interface behavior meets expectations.
+- You are advised to use it only for one-click quantization. If it is used for other features such as sensitive layer analysis or auto tuning, users must ensure on their own that the relevant interface behavior meets expectations.
 - Only `runner: model_wise` is supported, so the memory requirement must be sufficient to hold the complete model.
 
 When integrating a model yourself, perform the following operations:
@@ -227,7 +227,7 @@ Parameter description:
 
 **Action**:
 
-1. Check the artifact structure and key files according to the selected export format. The deliverable conventions of each format are listed in the table below; for format selection and comparison, see the [Quantization Format Terminology Entry](../knowledge_base/quantization_format/README.md).
+1. Check the artifact structure and key files according to the selected export format. The deliverable conventions of each format are listed in the table below; for format selection and comparison, see the [Quantization Format Support Matrix](../knowledge_base/quantization_format/README.md).
 
    | Export Format | Description |
    | --- | --- |
@@ -262,7 +262,7 @@ This table covers only the common blockers within the steps of this guide; for a
 | `--model_type` not hit | Confirm that the adapter is registered in `config.ini`, and re-run `bash install.sh` to make `${MODEL_TYPE}` take effect |
 | Configuration parsing failure or missing protocol fields | Return to Step 3, complete or correct the YAML according to the corresponding configuration protocol, and then re-run Step 4 |
 | Errors in interfaces, subgraphs, calibration dumps, or expert orchestration during quantization | Return to Step 2, and complete the implementation according to the integration guide for the model category and a similar adapter of the same series |
-| Incomplete artifacts or a description file that does not meet expectations | Check the saver type and the export format, and compare them with the [Quantization Format Terminology Entry](../knowledge_base/quantization_format/README.md) and the corresponding format terminology entry; after confirming the description file, re-run Step 4 and then perform Step 5 |
+| Incomplete artifacts or a description file that does not meet expectations | Check the saver type and the export format, and compare them with the [Quantization Format Support Matrix](../knowledge_base/quantization_format/README.md) and the corresponding format terminology entry; after confirming the description file, re-run Step 4 and then perform Step 5 |
 | Insufficient memory during quantization | Switch to multi-device quantization, reduce the calibration scale, or switch to a device with more memory, and then re-run |
 
 ## 8. Case List
@@ -280,9 +280,9 @@ This table covers only the common blockers within the steps of this guide; for a
 | Model adaptation (LLM) | Implement and register an adapter for a specific model so that the CLI can hit its loading and quantization capabilities through `--model_type` | [LLM Model Integration Quantization Workflow Guide](../knowledge_base/ptq/llm/integration_guide_large_language_model_quantization.md) |
 | Model adaptation (multimodal understanding) | Implement and register an adapter for a specific model so that the CLI can hit its loading and quantization capabilities through `--model_type` | [VLM Model Integration Quantization Workflow Guide](../knowledge_base/ptq/vlm/integration_guide_vision_transformer_quantization.md) |
 | Model adaptation (multimodal generation) | Implement and register an adapter for a specific model so that the CLI can hit its loading and quantization capabilities through `--model_type` | [DiT Model Integration Quantization Workflow Guide](../knowledge_base/ptq/dit/integration_guide_diffusion_transformer_quantization.md) |
-| Quantization algorithm | Descriptions of algorithms such as outlier suppression, linear quantization, and sensitive layer analysis | [Quantization Algorithm Overview](../knowledge_base/quantization_algorithms/README.md) |
+| Quantization algorithm | Descriptions of algorithms such as outlier suppression, linear quantization, and sensitive layer analysis | [Quantization Algorithm Overview](../knowledge_base/quantization_algorithm/README.md) |
 | Quantization mode | Naming and conventions of bit-combination strategies such as w8a8 and w4a8 | [Quantization Mode Naming Convention](../knowledge_base/model/README.md#quantization-mode-naming-convention) |
-| Quantization format | Export formats of quantized weights and their correspondence with inference frameworks | [Quantization Format Terminology Entry](../knowledge_base/quantization_format/README.md) |
+| Quantization format | Export formats of quantized weights and their correspondence with inference frameworks | [Quantization Format Support Matrix](../knowledge_base/quantization_format/README.md) |
 
 ## 10. Interface Documentation List
 

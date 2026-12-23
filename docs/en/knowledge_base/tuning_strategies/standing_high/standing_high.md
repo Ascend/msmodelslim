@@ -2,7 +2,7 @@
 
 ## Overview
 
-Standing High is an auto tuning algorithm based on quantization fallback layer selection and outlier suppression strategies. By gradually reducing the quantization fallback level (`disable_level`) and testing different outlier suppression strategies, the algorithm identifies the optimal quantization configuration that maximizes the number of quantized layers while meeting accuracy requirements. Quantization fallback refers to the process where specific layers bypass quantization and are reverted to floating-point precision.
+Standing High is an auto tuning algorithm based on quantization fallback layer selection and outlier suppression strategies. By gradually reducing the quantization fallback level (disable level) and testing different outlier suppression strategies, the algorithm identifies the optimal quantization configuration that maximizes the number of quantized layers while meeting accuracy requirements. Quantization fallback refers to the process where specific layers bypass quantization and are reverted to floating-point precision.
 
 ## Principles and Features
 
@@ -135,7 +135,7 @@ strategy:
 **Configuration Examples**
 
 ```yaml
-# No outlier suppression strategy is used.
+# No outlier suppression strategy is used
 anti_outlier_strategies: [ ]
 ```
 

@@ -1,8 +1,8 @@
----
-title: FAQ - Installation and Dependencies
-description: Causes and solutions for installation and dependency problems; does not cover runtime, hardware, accuracy, or deployment problems.
-keywords: [installation, pip, dependencies, pydantic, accelerate, version conflict, huggingface_hub]
----
+<!--Metadata
+title: "FAQ - Installation and Dependencies"
+description: "Causes and solutions for installation and dependency problems; does not cover runtime, hardware, accuracy, or deployment problems."
+keywords: "installation, pip, dependencies, pydantic, accelerate, version conflict, huggingface_hub"
+-->
 
 # Installation and Dependencies FAQ
 

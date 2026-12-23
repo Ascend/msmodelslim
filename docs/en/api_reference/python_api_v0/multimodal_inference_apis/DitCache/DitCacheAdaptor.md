@@ -7,11 +7,8 @@ A DiT (Diffusion Transformer) cache adapter class for optimizing the inference p
 Key Features:
 
 - Automatically searches for the optimal cache configuration.
-
 - Supports incremental computation and result reuse.
-
 - Built-in quality evaluation mechanism.
-
 - Saves and reuses search configurations.
 
 ## 2. API Reference
@@ -20,7 +17,7 @@ Key Features:
 
 ```python
 class DitCacheAdaptor:
-    def __init__(self, 
+    def __init__(self,
                  pipeline,
                  config: Optional[DitCacheSearchConfig] = None,
                  dit_block_path: str = "transformer.transformer_blocks")
@@ -37,13 +34,9 @@ class DitCacheAdaptor:
 ### 2.3 Exception Handling
 
 - `ValueError`: Raised when the input parameters are invalid, including:
-
   - config is not of type DitCacheSearchConfig
-
   - The `dit_block_path` format is invalid or empty.
-
   - Unable to access the transformer blocks at the specified path.
-
   - The transformer blocks are not of type `nn.ModuleList` or are empty.
 
 ### 2.4 Methods
@@ -63,7 +56,7 @@ Sets the current timestep index. **Must** be called at the beginning of each tim
 
 ##### Exceptions
 
-- `ValueError`: If this method is not called before the forward pass of the DiT block, an exception occurs. 
+- `ValueError`: If this method is not called before the forward pass of the DiT block, an exception occurs.
 
 #### 2.4.2 search
 
@@ -119,10 +112,10 @@ def update_cache_config(self,
 ```python
 from msmodelslim.pytorch.multi_modal.dit_cache import DitCacheAdaptor, DitCacheSearchConfig
 
-# Create an adapter to add caching functionality to the DiT model.
+# Create an adapter to add caching functionality to the DiT model
 adaptor = DitCacheAdaptor(pipeline)
 
-# Set the cache configuration.
+# Set the cache configuration
 cache_config = dict(
     cache_block_start=2,
     cache_num_blocks=4,
@@ -131,7 +124,7 @@ cache_config = dict(
 )
 adaptor.update_cache_config(**cache_config)
 
-# Use the pipeline to run inference and generate the videos.
+# Use the pipeline to run inference and generate the videos
 ...
 ```
 
@@ -140,10 +133,10 @@ adaptor.update_cache_config(**cache_config)
 ### 3.1 Sample
 
 ```python
-# 1. Import necessary classes.
+# 1. Import necessary classes
 from msmodelslim.pytorch.multi_modal.dit_cache import DitCacheAdaptor, DitCacheSearchConfig
 
-# 2. Define the function to run pipeline.
+# 2. Define the function to run pipeline
 def run_pipeline_and_save_videos(pipeline):
     """Run pipeline and return the generated video list."""
     positive_prompt = "(masterpiece), (best quality), (ultra-detailed), {}"
@@ -159,14 +152,14 @@ def run_pipeline_and_save_videos(pipeline):
     
     return videos
 
-# 3. Configure and initialize cache adapter.
+# 3. Configure and initialize cache adapter
 config = DitCacheSearchConfig(
     cache_ratio=1.3,  # Cache speedup ratio
     num_sampling_steps=100  # Number of sampling steps
 )
 cache_adaptor = DitCacheAdaptor(pipeline, config)
 
-# 4. Execute cache configuration search.
+# 4. Execute cache configuration search
 searched_config = cache_adaptor.search(
     run_pipeline_and_save_videos=run_pipeline_and_save_videos,
     prompts_num=1
@@ -176,17 +169,13 @@ searched_config = cache_adaptor.search(
 ### 3.2 Usage Flow
 
 1. Initialize a DitCacheAdaptor instance.
-
 2. In the diffusion loop, call set_timestep_idx() at the beginning of each timestep.
-
 3. Call the search() method to search for cache configurations.
-
 4. Perform inference using the returned cache configuration.
 
 ### 3.3 Precautions
 
 1. **Timestep must be set**
-
     Call `DitCacheAdaptor.set_timestep_idx(step_id)` at the beginning of each timestep. This is typically performed within the model's denoising loop, as shown in the following example:
 
     ```python
@@ -197,7 +186,7 @@ searched_config = cache_adaptor.search(
 
 2. **Search Configuration**
 
-    It is recommended that you set cache_ratio to 1.3, which represents the desired speedup ratio. The search process, which includes calibration video generation and configuration evaluation, may take a considerable amount of time. It is recommended to run the search process on a device with better performance.
+    you are advised to set cache_ratio to 1.3, which represents the desired speedup ratio. The search process, which includes calibration video generation and configuration evaluation, may take a considerable amount of time. You are advised to run the search process on a device with better performance.
 
 3. **Configuration Saving and Reuse**
 
@@ -220,7 +209,6 @@ Ensure that the same model parameter configuration is used during both searching
 DiT cache optimization is based on the following core ideas:
 
 - During the diffusion process, the output changes of transformer blocks at adjacent timesteps are gradual.
-
 - The computation results of certain blocks can be obtained incrementally without full recomputation.
 
 #### 4.1.2 Mathematical Model
@@ -232,9 +220,7 @@ $$ h_{t,i} = \mathcal{F}_i(h_{t,i-1}), \quad i \in [1,N] $$
 where:
 
 - $\mathcal{F}_i$ represents the transformation function of the $i$-th transformer block.
-
 - $N$ is the total number of transformer blocks.
-
 - $t \in [0,T]$ is the diffusion timestep, and $T$ is the total number of timesteps.
 
 ### 4.2 Incremental Computation
@@ -301,7 +287,7 @@ def _add_cache_to_dit_block(self, dit_blocks: nn.ModuleList):
     2. Handle based on the block position:
        - Base block (index = cache_block_start): compute and cache input
        - Intermediate blocks: return placeholder DitCacheDummy
-       - Reuse block (index = cache_block_start + cache_num_blocks - 1): 
+       - Reuse block (index = cache_block_start + cache_num_blocks - 1):
          reconstruct output using cached delta
        - Other blocks: use original forward
     """
@@ -312,7 +298,7 @@ def _add_cache_to_dit_block(self, dit_blocks: nn.ModuleList):
 ##### Basic Block Processing
 
 ```python
-# Process the base block.
+# Process the base block
 if _block_idx == blk_start:
     self.cache[START_HIDDEN_KEY] = hidden_states
     
@@ -325,7 +311,7 @@ if _block_idx == blk_start:
 ##### Reuse Block Processing
 
 ```python
-# Process the reuse block.
+# Process the reuse block
 elif _block_idx == blk_end:
     last_block_hidden = self.cache.pop(START_HIDDEN_KEY)
     
@@ -343,17 +329,12 @@ elif _block_idx == blk_end:
 Key control parameters of the caching mechanism:
 
 - `cache_step_start`: The timestep at which caching begins.
-
 - `cache_step_interval`: Cache update interval.
-
 - `cache_block_start`: Starting cache block position.
-
 - `cache_num_blocks`: Number of cache blocks.
 
 #### 4.4.4 Implementation Notes
 
 1. `set_timestep_idx()` must be called at the beginning of each timestep.
-
 2. Ensure that the cache parameters are set reasonably to avoid affecting generation quality.
-
 3. Pay attention to memory usage and clear unnecessary caches promptly.

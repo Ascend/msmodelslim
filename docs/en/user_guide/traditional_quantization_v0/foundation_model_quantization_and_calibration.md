@@ -124,7 +124,7 @@ from transformers import AutoTokenizer, AutoModelForCausalLM, AutoConfig
 from msmodelslim.pytorch.llm_ptq.mix_calibration.calib_select import CalibrationData
 from msmodelslim.pytorch.llm_ptq.mix_calibration.dataset_processor_base import DatasetProcessorBase # Required only for custom dataset processing.
 
-# Inherit from DatasetProcessorBase and override abstract methods.
+# Inherit from DatasetProcessorBase and override abstract methods
 class CustomizedProcessor(DatasetProcessorBase):
     def __init__(self, dataset_path, tokenizer=None, model=None):
         super().__init__(dataset_path, tokenizer, model)
@@ -173,9 +173,9 @@ model = AutoModelForCausalLM.from_pretrained(pretrained_model_name_or_path=MODEL
                                              device_map='auto',
                                              local_files_only=True)
 
-# Basic supported calibration datasets: boolq, ceval_5_shot, gsm8k, and mmlu. The key "customized_dataset_name" maps to user-defined datasets.
-# Specifying a dataset name in sample_size that is missing from mix_config.json and not defined as a custom dataset triggers a "Dataset {dataset_name} has no handler" error.
-# If sample_size is empty, an empty result is returned.
+# Basic supported calibration datasets: boolq, ceval_5_shot, gsm8k, and mmlu. The key "customized_dataset_name" maps to user-defined datasets
+# Specifying a dataset name in sample_size that is missing from mix_config.json and not defined as a custom dataset triggers a "Dataset {dataset_name} has no handler" error
+# If sample_size is empty, an empty result is returned
 sample_size = {"boolq": 4, "ceval_5_shot": 3, "gsm8k": 3, "mmlu": 2, "customized_dataset_name": 3}
 
 # User-defined dataset
@@ -489,19 +489,19 @@ The following table describes the parameters.
 
     ```bash
 
-    ├── config.json
-    ├── modeling_qwen2_fa3.py
-    ├── generation_config.json
-    ├── merges.txt
-    ├── model-00001-of-00004.safetensors
-    ├── model-00002-of-00004.safetensors
-    ├── model-00003-of-00004.safetensors
-    ├── model-00004-of-00004.safetensors
-    ├── model.safetensors.index.json
-    ├── README.md
-    ├── tokenizer_config.json
-    ├── tokenizer.json
-    ├── vocab.json
+├── config.json
+├── modeling_qwen2_fa3.py
+├── generation_config.json
+├── merges.txt
+├── model-00001-of-00004.safetensors
+├── model-00002-of-00004.safetensors
+├── model-00003-of-00004.safetensors
+├── model-00004-of-00004.safetensors
+├── model.safetensors.index.json
+├── README.md
+├── tokenizer_config.json
+├── tokenizer.json
+├── vocab.json
 
     ```
 

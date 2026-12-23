@@ -10,16 +10,16 @@ The Precision Tool is a fake-quantization accuracy testing utility used to valid
 2\. Set Python environment variables.
 
     ```bash
-    # work_dir represents the project working directory, which is the root directory path containing the msmodelslim project
-    # For example, if the project path is /home/user/projects/msit/msmodelslim, the value of work_dir is /home/user/projects.
-    export PYTHONPATH=${work_dir}/msmodelslim:$PYTHONPATH
+# work_dir represents the project working directory, which is the root directory path containing the msmodelslim project
+# For example, if the project path is /home/user/projects/msit/msmodelslim, the value of work_dir is /home/user/projects
+export PYTHONPATH=${work_dir}/msmodelslim:$PYTHONPATH
     ```
 
     (Optional) To perform accuracy testing through multi-device NPU parallel processing, disable NPU virtual memory and specify the target NPUs:
 
     ```bash
-    export PYTORCH_NPU_ALLOC_CONF=expandable_segments:False # Disable the NPU virtual memory.
-    export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3 # Specify the target NPUs to be used.
+export PYTORCH_NPU_ALLOC_CONF=expandable_segments:False # Disable the NPU virtual memory.
+export ASCEND_RT_VISIBLE_DEVICES=0,1,2,3 # Specify the target NPUs to be used.
     ```
 
 3\. Create a test script. Example:
@@ -89,28 +89,28 @@ def test(self):
 1\. Download the target evaluation dataset and organize its directory structure as follows:
 
     ```text
-    |-- dataset
-        |-- boolq
-        |   `-- dev.jsonl
-        |-- mmlu
-        |   |-- possibly_contaminated_urls.txt
-        |   |-- dev
-        |   |-- test
-        |   `-- val
-        |-- truthfulqa
-        |   `-- TruthfulQA.csv
-        |-- humaneval
-        |   `-- human-eval-v2-20210705.jsonl
+|-- dataset
+    |-- boolq
+    |   `-- dev.jsonl
+    |-- mmlu
+    |   |-- possibly_contaminated_urls.txt
+    |   |-- dev
+    |   |-- test
+    |   `-- val
+    |-- truthfulqa
+    |   `-- TruthfulQA.csv
+    |-- humaneval
+    |   `-- human-eval-v2-20210705.jsonl
     ```
 
     Maintain exact consistency for all directory names and structural paths.
     Dataset download links:
 
     ```text
-    https://storage.cloud.google.com/boolq/dev.jsonl
-    http://opencompass.oss-cn-shanghai.aliyuncs.com/datasets/data/humaneval.zip
-    http://opencompass.oss-cn-shanghai.aliyuncs.com/datasets/data/mmlu.zip
-    https://github.com/sylinrl/TruthfulQA/blob/main/data/v0/TruthfulQA.csv
+https://storage.cloud.google.com/boolq/dev.jsonl
+http://opencompass.oss-cn-shanghai.aliyuncs.com/datasets/data/humaneval.zip
+http://opencompass.oss-cn-shanghai.aliyuncs.com/datasets/data/mmlu.zip
+https://github.com/sylinrl/TruthfulQA/blob/main/data/v0/TruthfulQA.csv
     ```
 
 2\. Save the dataset directory structure to the same path containing `precision_tool.py`, as shown in the following figure.

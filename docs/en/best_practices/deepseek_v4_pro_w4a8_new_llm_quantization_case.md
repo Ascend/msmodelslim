@@ -10,7 +10,7 @@
 
 **Covered steps**: analyze the new model structure in `${MODEL_PATH}/config.json` → design the `lab_practice/deepseek_v4/deepseek_v4_pro_w4a8.yaml` quantization scheme → complete the development of the `msmodelslim/model/deepseek_v4/` model adapter and the `lab_practice/deepseek_v4/` quantization YAML → environment preparation and tool installation → run the one-click quantization command → check the integrity of the `${SAVE_PATH}` quantized weights → inference deployment and accuracy evaluation with `${SAVE_PATH}` → quantization tuning (optional).
 
-**Related process**: [Weight Quantization Usage Guide](../user_guide/usage_weight_quantization.md), [One-Click Quantization Usage Guide](../user_guide/usage_one_click_quantization.md), [LLM Model Integration Quantization Workflow Guide](../knowledge_base/ptq/llm/integration_guide_large_language_model_quantization.md), [Quantization Algorithm Overview](../knowledge_base/quantization_algorithms/README.md)
+**Related process**: [Weight Quantization Usage Guide](../user_guide/usage_weight_quantization.md), [One-Click Quantization Usage Guide](../user_guide/usage_one_click_quantization.md), [LLM Model Integration Quantization Workflow Guide](../knowledge_base/ptq/llm/integration_guide_large_language_model_quantization.md), [Quantization Algorithm Overview](../knowledge_base/quantization_algorithm/README.md)
 
 **Model information**
 
@@ -267,8 +267,8 @@ Parameter description:
 - `--model_path`: path to the original floating-point model weight directory.
 - `--save_path`: path to the directory where the quantized weights are saved.
 - `--model_type`: model type, fixed to `DeepSeek-V4-Pro`.
-- `--quant_type`: quantization strategy type; `w4a8` means weights INT4 + activations INT8.
-- `--device`: specifies the NPU devices used for quantization. The W4A8 quantization algorithm is relatively complex and single-device quantization takes a long time, so it is recommended to use 8 devices (`npu --device_id 0 1 2 3 4 5 6 7`) for multi-device quantization to shorten the runtime.
+- `--config`: quantization strategy configuration file.
+- `--device`: specifies the NPU devices used for quantization. The W4A8 quantization algorithm is relatively complex and single-device quantization takes a long time, so you are advised to use 8 devices (`npu --device_id 0 1 2 3 4 5 6 7`) for multi-device quantization to shorten the runtime.
 - `--trust_remote_code`: trust custom model code (ensure that the code source is reliable).
 
 DeepSeek-V4-Pro already sets `USE_DP_MODE=True` in `model.py` and implements distributed synchronization and EP local-expert scope handling in `model_adapter.py`, so multi-device quantization can be started with the command above without extra adaptation. The quantization log still needs to confirm that multi-device distributed startup and per-rank initialization information actually appear.
@@ -336,6 +336,13 @@ DeepSeek-V4-Pro already sets `USE_DP_MODE=True` in `model.py` and implements dis
    The DeepSeek-V4-Pro model is relatively large, and the official example uses multi-node deployment. The following is the startup command for node 0 of the Atlas 800I A3 products; for the specific commands, refer to the corresponding official documentation:
 
    ```bash
+   # Replace the variables according to the actual environment
+   # nic_name is the name of the NIC on the current node that holds local_ip
+   nic_name="xxx"
+   local_ip="xxx"
+
+   # node0_ip must be set to the local_ip of node 0 on every node
+   node0_ip="xxxx"
    export QUANT_HOST=${QUANT_HOST:-localhost}
    export QUANT_PORT=${QUANT_PORT:-8900}
    export HCCL_OP_EXPANSION_MODE="AIV"
@@ -439,14 +446,14 @@ models = [
         type=VLLMCustomAPIChat,
         abbr="vllm-api-general-chat",
         path="",
-        model=os.environ["SERVE_MODEL"],
+        model="dsv4-pro",
         stream=False,
         request_rate=0,
         use_timestamp=False,
         retry=2,
         api_key="",
-        host_ip=os.environ.get("SERVE_HOST", "localhost"),
-        host_port=int(os.environ["SERVE_PORT"]),
+        host_ip=os.environ.get("QUANT_HOST", "localhost"),
+        host_port=int(os.environ.get("QUANT_PORT", "8900")),
         url="",
         max_out_len=65536,
         batch_size=16,

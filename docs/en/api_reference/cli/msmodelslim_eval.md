@@ -72,4 +72,4 @@ Normal operation raises no exception, and `token_ids` and `generated_text` can b
 
 ## 7. Security Notes
 
-- `--prompt_file` is read locally; make sure the directory access permissions and security meet expectations.
+- `--prompt_file` is read locally; ensure that the directory access permissions and security meet expectations.

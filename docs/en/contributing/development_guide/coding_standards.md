@@ -1,6 +1,5 @@
 # Coding Standards
 
-
 All submitted code must pass the local pre-commit checks. This document describes how to use pre-commit and the rules of each check.
 
 ## (Required) Quick Start
@@ -88,7 +87,6 @@ When a check tool falsely reports a word as a spelling error, you can add it to 
 >Allowlist changes must be submitted with the PR, and the reason must be explained in the PR description.
 
 - typos allowlist: edit `pre-commit/typos.toml`
-
 - codespell allowlist: in `.pre-commit-config.yaml`, locate `-L` of the codespell hook and append the falsely reported word
 
 ---

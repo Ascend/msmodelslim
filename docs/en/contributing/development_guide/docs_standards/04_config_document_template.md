@@ -55,6 +55,6 @@
 
 ## 5. [OPTIONAL] Notes
 
-> **Note**: keep this section only when there are practice issues that cannot be determined directly by the YAML parser, configuration model, validator, or loading logic, but that affect performance, accuracy, video memory, devices, data representativeness, security, or runtime stability. Rules such as field validity, mutual exclusion and dependencies, and default/override/fallback are written into the "Configuration Constraints" of each configuration block.
+> **Note**: keep this section only when there are practice issues that cannot be determined directly by the YAML parser, configuration model, validator, or loading logic, but that affect performance, accuracy, device memory, devices, data representativeness, security, or runtime stability. Rules such as field validity, mutual exclusion and dependencies, and default/override/fallback are written into the "Configuration Constraints" of each configuration block.
 
 - {{ config_notice }}

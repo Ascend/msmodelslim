@@ -49,12 +49,12 @@ Currently supported conversions:
 
 | Source Format | Target | Description | Lossy/Lossless |
 |-------|---------|------|-----------|
-| `FP8_BLOCK` | `FLOAT` | FP8 block weights are dequantized to BF16 | Lossless |
-| `INT4_PACKED` | `FLOAT` | INT4 packed (grouped) weights are dequantized to BF16 | Lossless |
+| `FP8_BLOCK` | `FLOAT` | Dequantize FP8 block weights to BF16 | Lossless |
+| `INT4_PACKED` | `FLOAT` | Dequantize INT4 packed (grouped) weights to BF16 | Lossless |
 | `MXFP4_PACKED` | `FLOAT` | Dequantize MXFP4 packed (E2M1 + E8M0) weights to BF16 | Lossless |
 | `FLOAT` | `W8A8_MXFP8` | Offline MXFP8 quantization of BF16/FP16 weights | Lossy |
 | `FLOAT` | `W4A4_MXFP4` | Offline MXFP4 quantization of BF16/FP16 weights | Lossy |
-| `FP8_BLOCK` | `W8A8_MXFP8` | Direct conversion when the format is E4M3 + E8M0 and the number of columns of the FP8 block is a multiple of 32; otherwise dequantize first, then quantize | The direct conversion is lossless; the three-stage path is lossy |
+| `FP8_BLOCK` | `W8A8_MXFP8` | Direct conversion when the format is E4M3 + E8M0 and the number of columns of the FP8 block is a multiple of 32; otherwise dequantize first and then quantize | Direct conversion is lossless; the three-stage path is lossy |
 
 The tool identifies the source format automatically from the weights in the checkpoint.
 
@@ -122,8 +122,8 @@ spec:
         - "model.layers.*.mlp.down_proj"
       target: W8A8_MXFP8
       # auto: when the format is E4M3 + E8M0 and the number of columns of the FP8 block is a multiple of 32, take the lossless direct conversion FP8_BLOCK -> W8A8_MXFP8;
-      # other FP8 formats (such as F32 scale) take FP8_BLOCK -> FLOAT -> W8A8_MXFP8.
-      # When the explicit three-stage path below is written, the three stages are kept even if the layer can be converted directly.
+      # other FP8 formats (such as F32 scale) take FP8_BLOCK -> FLOAT -> W8A8_MXFP8
+      # When the explicit three-stage path below is written, the three stages are kept even if the layer can be converted directly
       route: [FP8_BLOCK, FLOAT, W8A8_MXFP8]
   save:
     - type: ascend_v1
@@ -183,7 +183,7 @@ msmodelslim quant \
 | `save.type` | The save format: `ascend_v1` (Ascend, corresponding to MXFP8 / MXFP4) and `huggingface` / `hf` / `compressed_tensors` (HF ecosystem, corresponding to BF16 floating point). | `ascend_v1` (when the target IR is `W8A8_MXFP8` or `W4A4_MXFP4`); `huggingface` (when the target IR is `FLOAT`). | The format must strictly match the target IR; a mismatch will prevent the target framework from loading the weights. |
 | `save.part_file_size` | The size of each weight shard file, in GB; `0` means no sharding. | Defaults to `4` (4 GB shards). | Small models can use `0` for no sharding; large models should keep `4` to make huge checkpoints easier to manage. |
 | `parallel.cpu_workers` | The number of parallel workers for CPU conversion: `1` for a single process, `>1` for multi-process parallelism (bypassing the GIL); defaults to `8`. NPU conversion always uses one child process per card and runs serially within a group (processes = cards), so this field does not apply there. | The default `8` suits most scenarios; increase it appropriately for very large models or MoE. | It takes effect only with `--device cpu`. The larger `cpu_workers` is, the higher the CPU parallelism, but it is limited by memory bandwidth and disk I/O; NPU multi-card parallelism is controlled by `--device_id` and needs no setting. |
-| `preprocess` | Weight-graph preprocessing; performs structural transforms on checkpoint keys before the virtual module tree is built. It supports `rename` (renaming keys) and `convert` (split fused weights via chunk / merge weights). | Generally not needed. The tool identifies the source format by these suffixes; when the checkpoint does not match, use `rename` to change the keys to the agreed names: `.weight` for `FLOAT`; `.weight` and `.weight_scale_inv` for `FP8_BLOCK`; `.weight_packed` and `.weight_scale` for `MXFP4_PACKED`; `.weight_packed`, `.weight_scale`, `.weight_shape`, and `.bias` for `INT4_PACKED`. Common renaming examples: `.scale` → `.weight_scale_inv` for FP8, and `.weight` / `.scale` → `.weight_packed` / `.weight_scale` for MXFP4. Splitting the fused `gate_up_proj` of MoE still uses `convert`. | `rename` changes only the keys, not the values. Write `type: rename` and give `from` / `to` for each entry in `patterns`: `from` is a regular expression for the complete key and can use `(?P<prefix>...)` to capture a prefix, and `to` uses `\g<prefix>` to build the new key. An error is reported if the target key already exists, so the patterns should cover only the layers to be renamed. Configure `convert` only when a fused weight must be split into separate projections; see the MoE examples under the `convert/` directory. |
+| `preprocess` | Weight-graph preprocessing; performs structural transforms on checkpoint keys before the virtual module tree is built. It supports `rename` (renaming keys) and `convert` (split fused weights via chunk / merge weights). | Generally not needed. The tool identifies the source format by these suffixes; when the checkpoint does not match, use `rename` to change the keys to the agreed names: `.weight` for `FLOAT`; `.weight` and `.weight_scale_inv` for `FP8_BLOCK`; `.weight_packed` and `.weight_scale` for `MXFP4_PACKED`; `.weight_packed`, `.weight_scale`, `.weight_shape`, and `.bias` for `INT4_PACKED`. Common renaming examples: `.scale` → `.weight_scale_inv` for FP8, and `.weight` / `.scale` → `.weight_packed` / `.weight_scale` for MXFP4. Splitting the fused `gate_up_proj` of MoE still uses `convert`. | `rename` changes only the keys, not the values. Write `type: rename` and give `from` / `to` for each entry in `patterns`: `from` is a regular expression for the complete key and can use `(?P<prefix>...)` to capture a prefix, and `to` uses `\g<prefix>` to build the new key. An error is reported if the target key already exists, so the patterns should cover only the layers to be renamed. Configure `convert` only when a fused weight must be split into separate projections; see the MoE examples in the `convert/` directory. |
 | `defaults.src_format` | The source weight format; `auto` infers it from the model adapter / weight directory. | Defaults to `auto`. | Generally no change is needed. The tool infers it automatically from the weight dtype in the checkpoint. |
 | `defaults.dst_format` | The target save format; synonymous with `save.type`, and used as a fallback when `save` is empty. The code default is `ascendv1` (without an underscore), which corresponds to `ascend_v1` in `save.type`. | Defaults to `ascendv1`. | Generally no change is needed; control it directly through `save.type`. |
 | `defaults.dst_ir` | The target IR type; when unset it is determined by the target format. | Defaults to `null`. | Generally no change is needed; control it directly through `linears.target`. |

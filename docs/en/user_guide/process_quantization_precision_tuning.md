@@ -39,7 +39,7 @@ Install msModelSlim. For details, see [msModelSlim Installation Guide](../instal
 
 ### Step 1: Confirming That the Accuracy Issue Is Real
 
-Before tuning, first rule out environmental interference and make sure the issue is real:
+Before tuning, first rule out environmental interference and ensure that the issue is real:
 
 | Verification Item   | Operation                       |
 |--------|-----------------------------|
@@ -53,7 +53,7 @@ Before tuning, first rule out environmental interference and make sure the issue
 
 **Solution**: Use an outlier suppression algorithm to move part of the activation quantization difficulty to the weights.
 
-[Comparison of Outlier Suppression Algorithms](../knowledge_base/quantization_algorithms/README.md#1-outlier-suppression-algorithms)
+[Comparison of Outlier Suppression Algorithms](../knowledge_base/quantization_algorithm/README.md#1-outlier-suppression-algorithms)
 
 #### Summary and Suggestions
 
@@ -66,7 +66,7 @@ Before tuning, first rule out environmental interference and make sure the issue
 
 Choose an appropriate algorithm based on the quantized object (weights or activations) and the bit width. This step includes both weight quantization and activation quantization.
 
-[Comparison of Quantization Algorithms](../knowledge_base/quantization_algorithms/README.md#2-quantization-algorithms)
+[Comparison of Quantization Algorithms](../knowledge_base/quantization_algorithm/README.md#2-quantization-algorithms)
 
 #### Weight Quantization
 

@@ -21,8 +21,8 @@ RACompressor.get_alibi_windows(save_path)
 ```python
 from msmodelslim.pytorch.ra_compression import RACompressConfig, RACompressor
 config = RACompressConfig(theta=0.00001, alpha=100)
-model = AutoModelForCausalLM.from_pretrained(pretrained_model_name_or_path="baichuan2-13b/float_path/", 
+model = AutoModelForCausalLM.from_pretrained(pretrained_model_name_or_path="baichuan2-13b/float_path/",
                                              local_files_only=True).float().cpu()    # Configure according to the actual path of the model.
-ra = RACompressor(model, config) 
+ra = RACompressor(model, config)
 ra.get_alibi_windows('./alibi_windows.pt')
 ```

@@ -28,5 +28,5 @@ from msmodelslim.pytorch.weight_compression import CompressConfig, Compressor
 compress_config = CompressConfig(do_pseudo_sparse=False, sparse_ratio=1, is_debug=True, compress_disable_layers=None, record_detail_root='./record_root')
 weight_save_path = './quant_weight.npy'  # Modify the path of the weight file to be compressed according to your actual situation.
 compressor = Compressor(compress_config, weight_path=weight_save_path)
-compress_result_weight, compress_result_index, compress_result_info = compressor.run() 
+compress_result_weight, compress_result_index, compress_result_info = compressor.run()
 ```

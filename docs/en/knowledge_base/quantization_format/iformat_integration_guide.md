@@ -22,10 +22,10 @@ Not applicable to: users who only consume existing formats (read the [Quantizati
 | Type | Name | Source or Storage Location | Format or Constraints | Acceptance Method |
 | --- | --- | --- | --- | --- |
 | Input | Target format specification | Upstream project or internal RFC | Tensor key names, dtype, and metadata fields can be verified | Cross-check against the inference-side loading documentation |
-| Input | List of QIR module types | `msmodelslim/ir` | FakeQuant types for which handlers must be implemented | List the module class names |
-| Deliverable | IFormat implementation and Config | `msmodelslim/format/<name>/` | The Config is added to `QuantFormatConfigUnion` | Unit tests pass |
+| Input | List of QIR module types | `msmodelslim/core/quantization_schema` | FakeQuant types for which handlers must be implemented | List the module class names |
+| Deliverable | IFormat implementation and Config | `msmodelslim/core/quantization_format/<name>/` | The Config is added to `QuantFormatConfigUnion` | Unit tests pass |
 | Deliverable | `type` that can be enabled in YAML | One-click quantization `spec.save` | Consistent with the Config `Literal` | Configuration deserialization succeeds |
-| Deliverable | Unit tests | `test/cases/format/` | Cover tensor keys and metadata | CI / local assertions pass |
+| Deliverable | Unit tests | `test/cases/core/quantization_format/` | Cover tensor keys and metadata | CI / local assertions pass |
 
 ## 4. Process Overview
 
@@ -43,7 +43,7 @@ flowchart LR
 
 **Objective**: Understand the responsibility boundaries of `IFormat` / `ExportContext` / `QuantFormatBase`, and use them to complete the protocol alignment and base class selection required for adapting a new format.
 
-**Operations**: Read [`msmodelslim/format/interface.py`](../../../../msmodelslim/format/interface.py) and [`msmodelslim/format/base.py`](../../../../msmodelslim/format/base.py).
+**Operations**: Read [`msmodelslim/core/quantization_format/interface.py`](../../../../msmodelslim/core/quantization_format/interface.py) and [`msmodelslim/core/quantization_format/base.py`](../../../../msmodelslim/core/quantization_format/base.py).
 
 | Method | Whether It Must Be Implemented | Responsibility |
 | --- | --- | --- |
@@ -73,14 +73,14 @@ def on_float_module(self, prefix: str, module: nn.Module) -> None:
 
 ```python
 from typing import Literal
-from msmodelslim.format.base import QuantFormatConfig
+from msmodelslim.core.quantization_format.base import QuantFormatConfig
 
 class MyQuantFormatConfig(QuantFormatConfig):
     type: Literal["my_format"] = "my_format"
     part_file_size: int = 4
 ```
 
-Reference: [`CompressedTensorsQuantFormatConfig`](../../../../msmodelslim/format/compressed_tensors_format/compressed_tensors.py)
+Reference: [`CompressedTensorsQuantFormatConfig`](../../../../msmodelslim/core/quantization_format/compressed_tensors_format/compressed_tensors.py)
 
 **Output**: The Config class source file.
 
@@ -94,8 +94,8 @@ from typing import Dict, Type
 import torch
 from torch import nn
 
-import msmodelslim.ir as qir
-from msmodelslim.format.base import QuantFormatBase, ModuleHandler
+import msmodelslim.core.quantization_schema as qir
+from msmodelslim.core.quantization_format.base import QuantFormatBase, ModuleHandler
 
 
 class MyQuantFormat(QuantFormatBase):
@@ -132,14 +132,14 @@ class MyQuantFormat(QuantFormatBase):
             self.safetensors_writer.write(name, param.detach())
 ```
 
-Reference: [`CompressedTensorsQuantFormat`](../../../../msmodelslim/format/compressed_tensors_format/compressed_tensors.py)
+Reference: [`CompressedTensorsQuantFormat`](../../../../msmodelslim/core/quantization_format/compressed_tensors_format/compressed_tensors.py)
 
 **Key Points for Writing Handlers**:
 
 - Each QIR quantized module type must correspond to one handler.
 - `WrapperIR`: for non-atomic wrappers, process the wrapped module first and then the wrapper; for atomic wrappers, process only the wrapper.
 - Unregistered module types default to `on_float_module()`.
-- It is recommended to scan the QIR in `finalize_export()` and derive the metadata by reverse inference (such as the `quantization_config` of compressed-tensors).
+- You are advised to scan the QIR in `finalize_export()` and derive the metadata by reverse inference (such as the `quantization_config` of compressed-tensors).
 
 **Output**: The Format implementation class.
 
@@ -147,10 +147,10 @@ Reference: [`CompressedTensorsQuantFormat`](../../../../msmodelslim/format/compr
 
 **Objective**: Enable the YAML `spec.save[].type` to be deserialized into the new Config based on `type`.
 
-**Operations**: Import the new Config in [msmodelslim/format/registry.py](../../../../msmodelslim/format/registry.py) and add it to `QuantFormatConfigUnion`:
+**Operations**: Import the new Config in [msmodelslim/core/quantization_format/registry.py](../../../../msmodelslim/core/quantization_format/registry.py) and add it to `QuantFormatConfigUnion`:
 
 ```python
-from msmodelslim.format.my_format.my_format import MyQuantFormatConfig
+from msmodelslim.core.quantization_format.my_format.my_format import MyQuantFormatConfig
 
 QuantFormatConfigUnion = Annotated[
     Union[
@@ -180,7 +180,7 @@ After it is added, `parse_format_config` and the one-click quantization `spec.sa
          part_file_size: 4
    ```
 
-2. Refer to [`test/cases/format/compressed_tensors_format/`](../../../../test/cases/format/compressed_tensors_format): implement a mock writer, construct a minimal QIR model, invoke the three-stage lifecycle, and assert the key names / dtype / metadata.
+2. Refer to [`test/cases/core/quantization_format/compressed_tensors_format/`](../../../../test/cases/core/quantization_format/compressed_tensors_format): implement a mock writer, construct a minimal QIR model, invoke the three-stage lifecycle, and assert the key names / dtype / metadata.
 
 3. Add the entry and usage guide under `docs/en/knowledge_base/quantization_format/<format_name>/` according to the documentation standards, and register the link in the [Quantization Format](README.md) map.
 
@@ -206,5 +206,5 @@ After it is added, `parse_format_config` and the one-click quantization `spec.sa
 
 | Interface or Capability | Brief Description | Link |
 | --- | --- | --- |
-| `IFormat` | Quantization write-to-disk format protocol. Three interfaces must be implemented: `prepare_export`, `process_module_tensors`, and `finalize_export` | [Interface Definition](../../../../msmodelslim/format/interface.py) |
-| `QuantFormatFactory` / registry | `QuantFormatConfigUnion` deserialization and format factory construction | [Registration and Factory](../../../../msmodelslim/format/registry.py) |
+| `IFormat` | Quantization write-to-disk format protocol. Three interfaces must be implemented: `prepare_export`, `process_module_tensors`, and `finalize_export` | [Interface Definition](../../../../msmodelslim/core/quantization_format/interface.py) |
+| `QuantFormatFactory` / registry | `QuantFormatConfigUnion` deserialization and format factory construction | [Registration and Factory](../../../../msmodelslim/core/quantization_format/registry.py) |

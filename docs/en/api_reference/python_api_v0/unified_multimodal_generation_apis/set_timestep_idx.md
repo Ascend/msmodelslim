@@ -21,14 +21,14 @@ set_timestep_idx(t_idx: int)
 ```python
 from msmodelslim.pytorch.llm_ptq.llm_ptq_tools.timestep.manager import TimestepManager
 
-# Define a timestep sequence.
+# Define a timestep sequence
 timesteps = [0, 10, 20, 30, 40, 50]  # Example timesteps.
 
 for step_id, t in enumerate(timesteps):
-    # Set the current timestep index.
+    # Set the current timestep index
     TimestepManager.set_timestep_idx(step_id)
 
-    # Execute model inference.
+    # Execute model inference
     model_output = pipeline(
         prompt="Generate an image of a cat.",
         num_inference_steps=50,

@@ -179,5 +179,5 @@ Normal operation raises no exception; on failure, an exception is thrown. Common
 ## 9. Security Notes
 
 - `--trust_remote_code true` executes custom Python code in the model directory; enable it only when the source is confirmed trustworthy.
-- `--save_path` writes the quantization result files; make sure the directory is writable and that unexpected data will not be overwritten.
+- `--save_path` writes the quantization result files; ensure that the directory is writable and that unexpected data will not be overwritten.
 - `--debug` writes the intermediate quantization context (including tensor data) to `${SAVE_PATH}/debug_info/`; manage that directory according to your organization's security policy.

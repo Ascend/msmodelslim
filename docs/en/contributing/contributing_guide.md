@@ -18,20 +18,22 @@ If you are looking for a starting point for a new issue, check the following ite
 
 - [good-first-issue](https://gitcode.com/Ascend/msmodelslim/issues?categorysearch=%255B%257B%22field%22:%22order_by_sort%22,%22value%22:%22created_at_desc%22,%22label%22:%22%E6%9C%80%E8%BF%91%E5%88%9B%E5%BB%BA%22%257D,%257B%22field%22:%22labels%22,%22value%22:%255B%257B%22id%22:22797,%22name%22:%22good-first-issue%22%257D%255D,%22label%22:%22good-first-issue%22%257D%255D&state=all&order_by=created_at&sort=desc&scope=all&page=1)
 - [help-wanted](https://gitcode.com/Ascend/msmodelslim/issues?categorysearch=%255B%257B%22field%22:%22order_by_sort%22,%22value%22:%22created_at_desc%22,%22label%22:%22%E6%9C%80%E8%BF%91%E5%88%9B%E5%BB%BA%22%257D,%257B%22field%22:%22labels%22,%22value%22:%255B%257B%22id%22:22796,%22name%22:%22help-wanted%22%257D%255D,%22label%22:%22help-wanted%22%257D%255D&state=all&order_by=created_at&sort=desc&scope=all&page=1)
-- In addition to the two beginner-friendly issue types listed earlier, we also provide other [issue templates](https://gitcode.com/Ascend/msmodelslim/tree/master/.gitcode/ISSUE_TEMPLATE) for reference.
+- In addition to the two beginner-friendly issue types listed earlier, we also provide other [issue templates](../../../.gitcode/ISSUE_TEMPLATE) for reference.
 - You can also use [RFC](https://gitcode.com/Ascend/msmodelslim/issues?categorysearch=%255B%257B%22field%22:%22order_by_sort%22,%22value%22:%22created_at_desc%22,%22label%22:%22%E6%9C%80%E8%BF%91%E5%88%9B%E5%BB%BA%22%257D,%257B%22field%22:%22labels%22,%22value%22:%255B%257B%22id%22:25328,%22name%22:%22rfc%22%257D%255D,%22label%22:%22rfc%22%257D%255D&state=all&order_by=created_at&sort=desc&scope=all&page=1) and [Roadmap](https://gitcode.com/Ascend/msmodelslim/issues?categorysearch=%255B%257B%22field%22:%22labels%22,%22value%22:%255B%257B%22id%22:22807,%22name%22:%22roadmap%22%257D%255D,%22label%22:%22roadmap%22%257D,%257B%22field%22:%22order_by_sort%22,%22value%22:%22created_at_desc%22,%22label%22:%22%E6%8E%92%E5%BA%8F%22%257D%255D&state=all&order_by=created_at&sort=desc&scope=all&page=1) to learn about development plans and roadmaps.
 
 ## 2. PRs and Code Reviews
 
 Thank you for submitting a PR. To streamline the review process, please follow these guidelines:
 
-Follow our PR [template and guidelines](https://gitcode.com/Ascend/msmodelslim/blob/master/.gitcode/PULL_REQUEST_TEMPLATE.md).
+Follow our PR [template and guidelines](../../../.gitcode/PULL_REQUEST_TEMPLATE.md).
 
 See the developer documentation [LLM Integration Guide](../knowledge_base/ptq/llm/integration_guide_large_language_model_quantization.md).
 
 When contributing quantization / compression / analysis algorithms to the V1 framework, additionally follow the [Algorithm Contribution Guide](algorithm_contribution_guide.md) (first justify the scenario advantage through an RFC, then merge the code).
 
 See the developer documentation [Coding Standards](development_guide/coding_standards.md).
+
+When modifying quantization configuration classes, follow the [Configuration Document Generation Tool](../../../tools/config_docgen/README.md): update the source annotations first, then regenerate the configuration document and commit the generated draft.
 
 Before submitting code, you must pass the pre-commit check locally (for first-time development, run `pre-commit install`; for details, see [Coding Standards](development_guide/coding_standards.md)).
 
@@ -74,7 +76,7 @@ Only PRs of specific types will be reviewed. Add a proper prefix before your PR 
 
 ### 3.2 Commit Requirement
 
-To keep the commit history clean, make sure each PR contains only one commit.
+To keep the commit history clean, ensure that each PR contains only one commit.
 If your PR currently contains multiple commits, merge them into a single commit before submitting by using one of the following methods (including but not limited to). Although GitCode provides the Squash merge option for PR merging, preparing the PR as a single concise commit in advance is still considered a best practice and is highly appreciated by committers.
 
 #### 3.2.1 Method 1: (Recommended) Interactive Rebase

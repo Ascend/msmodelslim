@@ -118,12 +118,12 @@ That guide explains the `PipelineInterface` specification in detail, the core me
 
    | Algorithm | Brief Description | Use Cases | Link |
    | --- | --- | --- | --- |
-   | MinMax | Computes scale and zero-point directly from the tensor maximum/minimum; very low overhead | The default estimation algorithm for W8A8 dynamic and static quantization | [MinMax](../../quantization_algorithms/minmax/usage_minmax.md) |
-   | SmoothQuant | Migrates outliers in the activations to the weights through channel-wise scaling, reducing the difficulty of activation quantization | Restores the accuracy of W8A8 static quantization | [SmoothQuant](../../quantization_algorithms/smooth_quant/usage_smooth_quant.md) |
-   | QuaRot | Introduces an orthogonal Walsh-Hadamard rotation matrix to spread activation outlier channels without changing the forward output | When activation outliers are severe and smoothing algorithms do not deliver enough benefit | [QuaRot](../../quantization_algorithms/quarot/usage_quarot.md) |
-   | KVCache Quant | Applies low-bit quantization to the Key/Value cache tensors | Memory and throughput optimization for long-sequence multi-turn conversations | [KVCache Quant](../../quantization_algorithms/kvcache_quant/usage_kvcache_quant.md) |
+   | MinMax | Computes scale and zero-point directly from the tensor maximum/minimum; very low overhead | The default estimation algorithm for W8A8 dynamic and static quantization | [MinMax](../../quantization_algorithm/minmax/usage_minmax.md) |
+   | SmoothQuant | Migrates outliers in the activations to the weights through channel-wise scaling, reducing the difficulty of activation quantization | Restores the accuracy of W8A8 static quantization | [SmoothQuant](../../quantization_algorithm/smooth_quant/usage_smooth_quant.md) |
+   | QuaRot | Introduces an orthogonal Walsh-Hadamard rotation matrix to spread activation outlier channels without changing the forward output | When activation outliers are severe and smoothing algorithms do not deliver enough benefit | [QuaRot](../../quantization_algorithm/quarot/usage_quarot.md) |
+   | KVCache Quant | Applies low-bit quantization to the Key/Value cache tensors | Memory and throughput optimization for long-sequence multi-turn conversations | [KVCache Quant](../../quantization_algorithm/kvcache_quant/usage_kvcache_quant.md) |
 
-   > For the full set of supported outlier suppression algorithms, quantization optimization algorithms, and sensitive layer analysis algorithms, see the [Quantization Algorithm Overview](../../quantization_algorithms/README.md).
+   > For the full set of supported outlier suppression algorithms, quantization optimization algorithms, and sensitive layer analysis algorithms, see the [Quantization Algorithm Overview](../../quantization_algorithm/README.md).
 
 2. **Algorithm Selection and Tuning**:
    - **W8A8 dynamic quantization (recommended starting point)**: activations `scope: per_token`, weights `scope: per_channel`, `symmetric: true`, estimation method `minmax`. The scale is computed dynamically per token, so it adapts well to outliers; accuracy is close to the floating-point baseline and no smoothing algorithm needs to be added.
@@ -274,7 +274,7 @@ msmodelslim quant \
   --device_id 0
 ```
 
-**Output**: Complete quantized weight files and description files are generated under the specified `--save_path` directory.
+**Output**: Complete quantized weight files and description files are generated in the specified `--save_path` directory.
 
 ## 5. Terminology
 

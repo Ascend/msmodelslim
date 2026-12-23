@@ -6,7 +6,7 @@
 
 ## 1. Overview
 
-**FP16** and **BF16** are both 16-bit floating-point formats, each element occupying 2 bytes, and their encoding follows [IEEE 754-2019](https://ieeexplore.ieee.org/document/8766229). They are the common unquantized formats for weights and activations, and they are also the baseline for comparisons such as "halved / quartered": for example, the halved memory access of [INT8](term_int8.md) is measured against them. FP16 has a finer mantissa, but its representable range is far smaller than that of FP32 (the maximum finite value is about 65504). BF16 has the same exponent range as FP32 and a coarser mantissa. Quantization modes often treat them as the high-precision baseline that is left unquantized; for example, the activation of [W8A16 Static Quantization](../quantization_mode/linear_layer_quantization/term_w8a16_static.md) stays FP16.
+**FP16** and **BF16** are both 16-bit floating-point formats, each element occupying 2 bytes, and their encoding follows [IEEE 754-2019](https://ieeexplore.ieee.org/document/8766229). They are the common unquantized formats for weights and activations, and they are also the baseline for comparisons such as "halved / quartered": for example, the halved memory access of [INT8](term_int8.md) is measured against them. FP16 has a finer mantissa, but its representable range is far smaller than that of FP32 (the maximum finite value is about 65504). BF16 has the same exponent range as FP32 and a coarser mantissa. Quantization modes often treat them as the high-precision baseline that is left unquantized; for example, the activation of [W8A16 Static Quantization](../quantization_schema/linear_layer_quantization/term_w8a16_static.md) stays FP16.
 
 ---
 
@@ -22,7 +22,7 @@ The two have the same bit width, both 2 bytes, so the footprint and memory acces
 ### 2.2 Usage Scenarios
 
 - **Unquantized baseline**: the weights/activations before quantization default to 16-bit floating point (FP16 or BF16, both 2 bytes), and the compression ratio and bandwidth benefit of every kind of quantization are measured against it.
-- **High-precision retention layers**: activations that are especially sensitive to quantization error (such as the activation of [W8A16 Static Quantization](../quantization_mode/linear_layer_quantization/term_w8a16_static.md)) stay FP16 and do not participate in quantization.
+- **High-precision retention layers**: activations that are especially sensitive to quantization error (such as the activation of [W8A16 Static Quantization](../quantization_schema/linear_layer_quantization/term_w8a16_static.md)) stay FP16 and do not participate in quantization.
 - **Choosing between FP16 and BF16**: use BF16 when a large dynamic range is needed, and FP16 when local precision is needed. The numerical format of training and inference is usually kept consistent: training generally uses BF16 (the same dynamic range as FP32), so inference defaults to BF16 as well.
 
 ### 2.3 Comparison with Related Types
@@ -35,7 +35,7 @@ The two have the same bit width, both 2 bytes, so the footprint and memory acces
 
 ## 3. Related Workflows
 
-- [Quantization Data Type Ops Usage Guide](usage_dtype_ops.md): the 16-bit tensor before quantization serves as the input of the functions in this directory.
+- [Quantization Data Type Ops Usage Guide](usage_dtype_ops.md): the calling steps for tensor-level quantization, dequantization, and parameter computation functions.
 - [One-Click Quantization Usage Guide](../../user_guide/usage_one_click_quantization.md): the execution entry point for quantization tasks.
 - [Quantization Accuracy Tuning Guide](../../user_guide/process_quantization_precision_tuning.md): accuracy problems caused by the data type and the quantization scheme can be diagnosed and tuned through this workflow.
 
@@ -48,7 +48,7 @@ The two have the same bit width, both 2 bytes, so the footprint and memory acces
 - [INT8](term_int8.md): A companion term; the compression benefit of INT8 is measured against this format.
 - [FP8](term_fp8.md): A sibling 8-bit floating-point format.
 - [MXFP8](term_mxfp8.md): An 8-bit format with a block-level shared exponent.
-- [W8A16 Static Quantization](../quantization_mode/linear_layer_quantization/term_w8a16_static.md): A companion mode; the activation stays FP16 and is not quantized.
+- [W8A16 Static Quantization](../quantization_schema/linear_layer_quantization/term_w8a16_static.md): A companion mode; the activation stays FP16 and is not quantized.
 
 ---
 
@@ -56,4 +56,4 @@ The two have the same bit width, both 2 bytes, so the footprint and memory acces
 
 1. IEEE. "IEEE Standard for Floating-Point Arithmetic." IEEE 754-2019, 2019. <https://ieeexplore.ieee.org/document/8766229>
 2. Kalamkar D, et al. "A Study of BFLOAT16 for Deep Learning Training." arXiv preprint arXiv:1905.12322, 2019. <https://arxiv.org/abs/1905.12322>
-3. [Quantization Modes](../quantization_mode/README.md)
+3. [Quantization Modes](../quantization_schema/README.md)
