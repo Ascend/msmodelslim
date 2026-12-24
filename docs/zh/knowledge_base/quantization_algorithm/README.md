@@ -76,14 +76,15 @@ msModelSlim 支持多种先进的量化算法，涵盖了从离群值抑制到�
 
 ### 5.1 量化算法
 
-- **W8A8**：最常用 **MinMax**——统计最大最小值确定量化范围，计算开销低，适合作为默认起步方案。
+- **W8A8（INT）**：最常用 **MinMax**——统计最大最小值确定量化范围，计算开销低，适合作为默认起步方案。
+- **W8A8（MXFP）**：最常用 **MinMax**，可作为起步方案。当权重舍入误差明显时，可尝试使用 **MSE_Round**。
 - **W8A16**：可用 **HQQ**——半二次分裂迭代优化 offset，免校准（无需校准数据）即可完成权重量化，适合无校准数据或对量化耗时敏感的场景。
-- **W4A8**：权重侧用 **SSZ** 迭代搜索缩放因子与偏移，激活 A8 仍用 **MinMax**，二者配合使用。
-- **W4A4 MXFP**：优先 **Ceil_X**，用 ceil + 可配置除数收紧 shared exponent，抑制 floor 缩放带来的大值截断。
-- **W4A4（INT / MXFP）**：可选用基于训练的 **Trainable Linear Quant（TLQ）** 进一步提升精度，INT 与 MXFP 均支持；TLQ 以可插拔 OP 管线组织范围/舍入（及可选可训练平滑），但对算力要求更高，量化耗时通常成倍高于其他大多数算法，选用时需权衡资源与时延。
-- **LLM 联合低比特**：**LAOS**（Adapt Rotation + AutoRound），面向大语言模型；实践见 `lab_practice` 下对应 LLM 配方。
-- **多模态生成联合低比特**：**DAOS**（OASQ + TLQ；需要时再配 FA3 做 FA 量化以加速推理）。不要与 LAOS 混用任务协议或校准路径。
-- **长序列 / C8**：产品上将 **KVCache Quant** 与 **FA3 Quant** 都纳入 C8。前者量化写入缓存的 Key/Value，专攻缩小 KV Cache、缓解推理显存压力；后者量化 Attention 路径上的 Q/K/V 激活以加速 Attention 运算（仅支持 MLA）。二者机制不同，实践中一般只开其一，按显存或算力瓶颈选择。
+- **W4A8（INT）**：权重侧用 **SSZ** 迭代搜索缩放因子与偏移，激活 A8 仍用 **MinMax**，二者配合使用。
+- **W4A4（MXFP）、W4A8（MXFP）**：权重侧优先 **Ceil_X**，用 ceil + 可配置除数收紧 shared exponent，抑制 floor 缩放带来的大值截断。
+- **W4A4（INT / MXFP）**：可选用基于训练的 **Trainable Linear Quant（TLQ）** 进一步提升精度，INT 与 MXFP 均支持；TLQ 以可插拔 OP 管线组织范围/舍入（及可选可训练平滑），但对算力要求更高，量化耗时通常成倍高于其他大多数算法，选用时需权衡资源与时延。极低比特量化通常量化精度损伤较高，需结合回退才能达成目标。
+- **LLM 联合低比特**：**LAOS**（Adapt Rotation + AutoRound），面向大语言模型；实践见 `lab_practice` 下对应 LLM 配方。（训练型方案耗时较长，超大模型需先评估资源）
+- **多模态生成联合低比特**：**DAOS**（OASQ + TLQ；需要时再配 FA3 做 FA 量化以加速推理）。不要与 LAOS 混用任务协议或校准路径。（训练型方案耗时较长，超大模型需先评估资源）
+- **长序列 / C8**：产品上将 **KVCache Quant** 与 **FA3 Quant** 都纳入 C8。前者量化写入缓存的 Key/Value，专攻缩小 KV Cache、缓解推理显存压力；后者量化 Attention 路径上的 Q/K/V 激活以加速 Attention 运算（仅支持 MLA）。二者机制不同，实践中一般只开其一，在权重和激活量化精度达标后，可按显存或算力瓶颈叠加 **KVCache Quant** 或 **FA3 Quant** 以进一步提升性能。
 
 ### 5.2 离群值抑制算法
 
@@ -92,7 +93,22 @@ msModelSlim 支持多种先进的量化算法，涵盖了从离群值抑制到�
 - **OSCAR** 适合 Attention Q/K/V 激活通道离群明显、且模型 adapter 已实现挂点注入的场景；它使用校准数据拟合每层旋转，通常与 FA3 或线性量化组合使用。
 - **Flex AWQ SSZ** 在 4bit 低精度场景下效果较好，但搜索相对较慢，适合精度优先、可接受更长量化时间的场景。
 
-### 5.3 敏感层分析
+### 5.3 常用算法推荐
+
+按推荐优先级排序，离群值抑制算法和量化算法可自由组合：
+
+| | INT4 | MXFP4 | INT8 | MXFP8 |
+| ---| --- | --- | --- | --- |
+| 离群值抑制算法 | QuaRot + Flex AWQ SSZ, QuaRot, Adapt Rotation | QuaRot + Flex Smooth Quant, QuaRot, Flex Smooth Quant | QuaRot + Flex Smooth Quant, QuaRot, Flex Smooth Quant | QuaRot + Flex Smooth Quant, QuaRot |
+| 量化算法 | SSZ, AutoRound | Ceil_X, MinMax | MinMax | MinMax, MSE_Round |
+
+### 5.4 量化建议
+
+1. 注意力层通常做高比特量化，例如当量化目标为 W4A8 时，注意力层通常量化为 W8A8；
+2. MoE 层可做低比特量化，其中路由专家可量化为低比特，共享专家可优先量化为高比特；
+3. 视觉塔通常不做量化。
+
+### 5.5 敏感层分析
 
 当前敏感层分析支持按 `linear` / `layer` / `attn` 三种范围在校准数据上度量敏感度，并据此做对应粒度的回退、混精调参。使用指南：《[线性层](../../user_guide/usage_sensitive_linear_analysis.md)》、《[层级](../../user_guide/usage_sensitive_layer_analysis.md)》、《[Attention](../../user_guide/usage_sensitive_attn_analysis.md)》。
 
