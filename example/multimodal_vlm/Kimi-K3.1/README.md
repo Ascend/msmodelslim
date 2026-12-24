@@ -17,6 +17,8 @@ pip install -U fla-core
 ```
 
 - 校准数据需同时包含image与text。
+- 删除原始权重目录（`--model_path`指向）中`config.json`的`quantization_config`字段：
+  <img src="img_k31.jpg" alt="img_k31.jpg" width="75%" />
 
 ## Kimi-K3.1-Pro模型当前已验证的量化方法
 
