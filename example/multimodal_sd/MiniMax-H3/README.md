@@ -6,7 +6,7 @@
 
 模型由FL2VA/Ref2VA DiT、Video VAE、Audio VAE和Text Encoder等组件构成。其中DiT为33B参数的H3-Omni-Transformer，Text Encoder基于Qwen3-VL-32B。
 
-msModelSlim以`MiniMax-H3`作为统一`model_type`，将FL2VA、Ref2VA、Video VAE和Audio VAE作为独立expert逐组件量化，并在导出时映射回原生MiniMax-H3目录结构。
+msModelSlim以`MiniMax-H3`作为统一`model_type`，将FL2VA-DiT、Ref2VA-DiT、VideoVAE和AudioVAE作为独立expert逐组件量化，并在导出时映射回原生MiniMax-H3目录结构。
 
 ## 使用前准备
 
@@ -90,16 +90,43 @@ msmodelslim quant \
 
 > [!TIP]
 >
-> 量化前请确认`MODEL_PATH`下四类组件目录完整；量化过程会按FL2VA、Ref2VA、Video VAE、Audio VAE的顺序执行，并在最后一个expert完成后统一导出原生目录结构。
+> 量化前请确认`MODEL_PATH`下所有文件下载完整；量化过程会按FL2VA-DiT、Ref2VA-DiT、VideoVAE、AudioVAE的顺序执行，并在最后一个expert完成后统一导出原生目录结构。
 
 ## 量化产物
 
-量化完成后，`SAVE_PATH`下会生成MiniMax-H3原生目录结构及量化描述文件，主要包括：
+量化完成后，`SAVE_PATH`下会生成MiniMax-H3原生目录结构及量化描述文件。以下目录树仅呈现量化生成的文件，其他文件保持MiniMax-H3原生目录结构：
 
-- FL2VA的DiT量化权重；
-- Ref2VA的DiT量化权重；
-- Video VAE和Audio VAE量化权重；
-- 各组件对应的量化描述YAML。
+```text
+${SAVE_PATH}/
+├── FL2VA/
+│   ├── transformer/
+│   │   ├── quant_model_description.json        # FL2VA-DiT量化描述文件
+│   │   ├── model-*.safetensors                 # FL2VA-DiT量化权重分片
+│   │   ├── model.safetensors.index.json        # FL2VA-DiT量化权重分片索引
+│   │   └── ...                                 # 其他原生文件
+│   ├── video_vae/
+│   │   ├── quant_model_description.json        # VideoVAE量化描述文件
+│   │   ├── model-*.safetensors                 # VideoVAE量化权重分片
+│   │   ├── model.safetensors.index.json        # VideoVAE量化权重分片索引
+│   │   └── ...                                 # 其他原生文件
+│   ├── audio_vae/
+│   │   ├── quant_model_description.json        # AudioVAE量化描述文件
+│   │   ├── model-*.safetensors                 # AudioVAE量化权重分片
+│   │   ├── model.safetensors.index.json        # AudioVAE量化权重分片索引
+│   │   └── ...                                 # 其他原生文件
+│   └── ...                                     # 其他原生文件
+├── Ref2VA/                                     # 目录结构与FL2VA一致...
+│   ├── transformer/
+│   │   └── ...
+│   ├── video_vae/
+│   │   └── ...
+│   ├── audio_vae/
+│   │   └── ...
+│   └── ...
+└── ...                                         # 其他原生文件
+```
+
+导出产物遵循AscendV1约定，目录与文件通用含义详见[AscendV1目录与文件说明](https://gitcode.com/Ascend/msmodelslim/blob/684323d3da7e3d498f5236e64fe81004c05425e9/docs/zh/knowledge_base/quantization_format/ascendv1/term_ascendv1.md#31-目录与文件说明)。
 
 部署前请确认推理框架能够加载对应的量化描述和权重格式。
 

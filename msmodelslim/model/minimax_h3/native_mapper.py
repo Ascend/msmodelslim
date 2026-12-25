@@ -398,9 +398,7 @@ def preserve_vae_remote_runtime(name: str, native_root: Path, out_dir: Path) -> 
             src = native_dir / filename
             if src.is_file():
                 shutil.copyfile(src, out_dir / filename)
-        target = out_dir / "model.safetensors"
-        target.unlink(missing_ok=True)
-        target.symlink_to(shards[0].name)
+        (out_dir / "model.safetensors").unlink(missing_ok=True)
     return shards[0].name
 
 
@@ -569,6 +567,7 @@ def build_native_replacement_tree(
             continue
         convert_component(name, quant_root, source_root / source_name, staging_root, dequant_mode)
 
+    log("  WARNING: saving the complete native model tree to disk may take a long time; please wait...")
     replacement_dirs = [
         "transformer",
         "transformer_ref",
