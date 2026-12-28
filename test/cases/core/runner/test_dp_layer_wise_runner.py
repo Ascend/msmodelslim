@@ -19,6 +19,7 @@ See the Mulan PSL v2 for more details.
 -------------------------------------------------------------------------
 """
 
+import logging
 import os
 import unittest
 from dataclasses import dataclass, replace
@@ -202,15 +203,17 @@ class TestRunFallbackToSingleDevice(unittest.TestCase):
 
     @patch('msmodelslim.core.runner.layer_wise_runner.LayerWiseRunner.run')
     @patch('msmodelslim.core.runner.generated_runner.get_input_datas')
-    def test_run_fallback_forwards_context_to_single_device(self, mock_get_input_datas, mock_parent_run):
-        """回退到单设备时，显式传入的 context 必须继续传下去，不能丢。"""
+    def test_run_fallback_delegates_without_context(self, mock_get_input_datas, mock_parent_run):
+        """回退到单设备时不再携带 context 参数，已注册的 hook 仍保留在 runner 上。"""
         adapter = MockPipelineInterface()
         runner = DPLayerWiseRunner(adapter)
-        ctx = ContextFactory().create(is_distributed=False)
+        runner.add_hook(MagicMock())
 
-        runner.run(model=nn.Linear(10, 5), device_indices=None, context=ctx)
+        runner.run(model=nn.Linear(10, 5), device_indices=None)
 
-        self.assertIs(mock_parent_run.call_args.kwargs["context"], ctx)
+        self.assertEqual(mock_parent_run.call_count, 1)
+        self.assertNotIn("context", mock_parent_run.call_args.kwargs)
+        self.assertEqual(len(runner._hooks), 1)
 
 
 @unittest.skipIf(not is_npu_available(), "NPU not available")
@@ -242,34 +245,10 @@ class TestRunDistributed(unittest.TestCase):
     @patch('torch.multiprocessing.set_start_method')
     @patch.object(AutoSessionProcessor, 'from_config')
     @patch('msmodelslim.core.runner.generated_runner.get_input_datas')
-    def test_run_distributed_forwards_context_to_workers(
-        self, mock_get_input_datas, mock_from_config, mock_set_start_method, mock_spawn
-    ):
-        """多卡路径必须把显式 context 作为 shared_ctx 传给各 rank。"""
-        adapter = MockPipelineInterface()
-        runner = DPLayerWiseRunner(adapter)
-        ctx = ContextFactory().create(is_distributed=True)
-
-        mock_get_input_datas.return_value = []
-        mock_processor = MagicMock()
-        mock_processor.support_distributed.return_value = True
-        mock_from_config.return_value = mock_processor
-        runner.add_processor(MockProcessorConfig(type="mock_processor"))
-
-        runner.run(model=nn.Linear(10, 5), device_indices=[0, 1], context=ctx)
-
-        spawn_args = mock_spawn.call_args.kwargs["args"]
-        self.assertIs(spawn_args[6], ctx)
-        self.assertIs(spawn_args[8], True)
-
-    @patch('torch.multiprocessing.spawn')
-    @patch('torch.multiprocessing.set_start_method')
-    @patch.object(AutoSessionProcessor, 'from_config')
-    @patch('msmodelslim.core.runner.generated_runner.get_input_datas')
     def test_run_forwards_ambient_context_to_workers(
         self, mock_get_input_datas, mock_from_config, mock_set_start_method, mock_spawn
     ):
-        """未传 context 时，环境上下文只透传给处理器，汇总保持关闭。"""
+        """环境上下文原样透传给各 rank；spawn 参数里不再有 summary 专用开关。"""
         adapter = MockPipelineInterface()
         runner = DPLayerWiseRunner(adapter)
         ctx = ContextFactory().create(is_distributed=True)
@@ -285,7 +264,34 @@ class TestRunDistributed(unittest.TestCase):
 
         spawn_args = mock_spawn.call_args.kwargs["args"]
         self.assertIs(spawn_args[6], ctx)
-        self.assertIs(spawn_args[8], False)
+        self.assertEqual(len(spawn_args), 9)
+
+    @patch('torch.multiprocessing.spawn')
+    @patch('torch.multiprocessing.set_start_method')
+    @patch.object(AutoSessionProcessor, 'from_config')
+    @patch('msmodelslim.core.runner.generated_runner.get_input_datas')
+    @patch('msmodelslim.core.runner.dp_layer_wise_runner.get_logger')
+    def test_run_passes_effective_log_level_to_workers(
+        self, mock_get_logger, mock_get_input_datas, mock_from_config, mock_set_start_method, mock_spawn
+    ):
+        """父进程把解析后的日志级别传给 worker，--log_level debug 才能在子进程生效。"""
+        _ = mock_set_start_method
+        mock_get_logger.return_value.getEffectiveLevel.return_value = logging.DEBUG
+        adapter = MockPipelineInterface()
+        runner = DPLayerWiseRunner(adapter)
+        ctx = ContextFactory().create(is_distributed=True)
+
+        mock_get_input_datas.return_value = []
+        mock_processor = MagicMock()
+        mock_processor.support_distributed.return_value = True
+        mock_from_config.return_value = mock_processor
+        runner.add_processor(MockProcessorConfig(type='mock_processor'))
+
+        with ContextManager(ctx):
+            runner.run(model=nn.Linear(10, 5), device_indices=[0, 1])
+
+        spawn_args = mock_spawn.call_args.kwargs["args"]
+        self.assertEqual(spawn_args[-1], "debug")
 
     @patch.object(AutoSessionProcessor, 'from_config')
     @patch('msmodelslim.core.runner.generated_runner.get_input_datas')

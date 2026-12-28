@@ -21,7 +21,7 @@ See the Mulan PSL v2 for more details.
 
 import gc
 import time
-from typing import Any, Generator, List, Optional
+from typing import Any, Generator, List, Optional, Tuple
 
 import torch
 from torch import distributed as dist
@@ -30,10 +30,8 @@ from torch.utils.data import DataLoader, DistributedSampler
 
 from msmodelslim.core.base.protocol import BatchProcessRequest, DataUnit, ProcessRequest
 from msmodelslim.core.const import DeviceType
-from msmodelslim.core.context import IContext
-from msmodelslim.core.context.summary import SummaryContext, quant_summary
-from msmodelslim.core.context.summary.utils import load_source_weight_bits
 from msmodelslim.core.runner.base import BaseRunner
+from msmodelslim.core.runner.hook_interface import HookInterface
 from msmodelslim.core.runner.pipeline_interface import PipelineInterface
 from msmodelslim.core.quantization_algorithm.base import AutoProcessorConfig
 from msmodelslim.core.quantization_algorithm.base import AutoSessionProcessor
@@ -87,7 +85,7 @@ def _advance_generators(
     generators: List[Generator[ProcessRequest, Any, None]],
     started: List[bool],
     feedback: Optional[List[Any]],
-) -> tuple[Optional[List[ProcessRequest]], bool]:
+) -> Tuple[Optional[List[ProcessRequest]], bool]:
     """Advance every generator by one step; return requests or completion."""
     requests: List[ProcessRequest] = []
     completed_indices: List[int] = []
@@ -186,6 +184,29 @@ class GeneratedRunner(BaseRunner):
         self.process_config_list: List[AutoProcessorConfig] = []
         self.adapter = adapter
         self.propagate = propagate
+        self._hooks: List[HookInterface] = []
+
+    def add_hook(self, hook: HookInterface) -> None:
+        self._hooks.append(hook)
+
+    def _notify_layer_start(self, name: str, module: nn.Module) -> None:
+        self._notify("on_layer_start", name, module)
+
+    def _notify_layer_end(self, name: str, module: nn.Module, elapsed: float) -> None:
+        self._notify("on_layer_end", name, module, elapsed)
+
+    def _notify(self, event: str, *args: Any) -> None:
+        """逐个触发埋点；单个埋点失败只告警，不影响调度。"""
+        for hook in self._hooks:
+            try:
+                getattr(hook, event)(*args)
+            except Exception as error:  # pylint: disable=broad-except
+                get_logger().warning(
+                    "Runner hook %s failed on %s: %s",
+                    type(hook).__name__,
+                    event,
+                    error,
+                )
 
     def preprocess_processor(
         self,
@@ -233,12 +254,8 @@ class GeneratedRunner(BaseRunner):
         calib_data: Optional[List[Any]] = None,
         device: DeviceType = DeviceType.NPU,
         device_indices: Optional[List[int]] = None,
-        context: Optional[IContext] = None,
     ):
         _ = device_indices
-        summary_context = SummaryContext.from_context(context)
-        if not summary_context.enabled:
-            get_logger().debug("No context passed to runner, quantization summary disabled")
         _ = get_input_datas(self.adapter, calib_data, device)
         if model is None:
             get_logger().info("Start to init model")
@@ -254,7 +271,7 @@ class GeneratedRunner(BaseRunner):
             calib_data=calib_data,
             data_recorder=data_recorder,
         )
-        self.generated_schedule(process_units, model, calib_data, summary_context=summary_context)
+        self.generated_schedule(process_units, model, calib_data)
 
     @torch.no_grad()
     def generated_schedule(
@@ -262,17 +279,8 @@ class GeneratedRunner(BaseRunner):
         process_units: List[GeneratedProcessUnit],
         model: nn.Module,
         calib_data: Optional[List[Any]] = None,
-        summary_context: Optional[SummaryContext] = None,
     ):
-        """Run processors over strict same-target sample barriers.
-
-        ``summary_context`` is the optional carrier; None disables all summary recording.
-        """
-        context = summary_context if summary_context is not None else SummaryContext(None)
-        # Count Linear compression from source weights: block-fp8 weights are dequantized to bf16 on load.
-        source_bits = (
-            load_source_weight_bits(str(getattr(self.adapter, "model_path", "") or "")) if context.enabled else {}
-        )
+        """Run processors over strict same-target sample barriers."""
         get_logger().info("Scheduler %d unit: %s", len(process_units), process_units)
         get_logger().info("Runner propagate=%s", self.propagate)
         use_forward_pipeline = any(not unit.processor.is_data_free() for unit in process_units)
@@ -307,15 +315,10 @@ class GeneratedRunner(BaseRunner):
                     outputs=None,
                 )
                 name, module = batch_request.name, batch_request.module
-                if context.enabled:
-                    quant_summary.linear.record(context, name, module, is_before_quant=True, source_bits=source_bits)
+                self._notify_layer_start(name, module)
                 for unit in process_units:
                     unit.run_step(batch_request)
-                if context.enabled:
-                    quant_summary.time.record(context, name, time.perf_counter() - layer_start)
-                    quant_summary.linear.record(context, name, module, is_before_quant=False)
-                    quant_summary.fa.record(context, name, module)
-                    quant_summary.kv.record(context, name, module)
+                self._notify_layer_end(name, module, time.perf_counter() - layer_start)
                 feedback = batch_request.outputs if self.propagate else None
                 if feedback is not None and len(feedback) != len(requests):
                     raise UnexpectedError(

@@ -25,8 +25,8 @@ from typing import Optional, List, Any
 from torch import nn
 
 from msmodelslim.core.const import DeviceType
-from msmodelslim.core.context import IContext
 from msmodelslim.core.quantization_algorithm.base import AutoProcessorConfig
+from msmodelslim.core.runner.hook_interface import HookInterface
 
 
 class BaseRunner:
@@ -50,7 +50,21 @@ class BaseRunner:
             input_datas: 与当前处理器关联的输入数据列表，将传递给create_forward_generator创建相应生成器
             append: 控制处理器添加位置，True表示添加到列表尾部，False表示添加到列表头部
         """
-        pass
+        ...
+
+    @abc.abstractmethod
+    def add_hook(self, hook: HookInterface) -> None:
+        """
+        添加层生命周期埋点。
+
+        该方法用于在推理调度过程中绑定埋点，埋点会在每层处理前后收到回调。
+        埋点只读观测，异常由 runner 兜底，不影响量化主流程。
+
+        参数:
+            hook: 埋点实例，用于接收层的开始/结束事件；
+                实现 ``on_layer_start`` / ``on_layer_end``，具体 runner 决定保存与触发方式
+        """
+        ...
 
     @abc.abstractmethod
     def run(
@@ -59,7 +73,6 @@ class BaseRunner:
         calib_data: Optional[List[Any]] = None,
         device: DeviceType = DeviceType.NPU,
         device_indices: Optional[List[int]] = None,
-        context: Optional[IContext] = None,
     ):
         """
         执行推理调度流程。
@@ -72,9 +85,7 @@ class BaseRunner:
             calib_data: 可选的校准数据，用于需要数据的处理器
             device: 目标设备类型，默认为NPU
             device_indices: 可选的设备索引列表，多卡时使用
-            context: 运行级上下文；仅从中解析 ``quant_summary`` 命名空间做统计，None 表示不汇总。
-                处理器所需上下文各自通过 ``get_current_context()`` 获取，runner 不代为创建。
 
         整个调度过程是确定性的，确保推理结果的可重复性。
         """
-        pass
+        ...

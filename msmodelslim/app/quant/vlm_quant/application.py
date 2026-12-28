@@ -20,7 +20,7 @@ See the Mulan PSL v2 for more details.
 """
 
 from pathlib import Path
-from typing import Any, List, Literal, Optional
+from typing import Any, List, Literal, Optional, Tuple
 
 import torch
 
@@ -41,7 +41,14 @@ from msmodelslim.app.quant.quant_config_export_infra import QuantConfigExportInf
 from msmodelslim.app.quant.quant_config_load_infra import QuantConfigLoadInfra
 from msmodelslim.core.const import DeviceType, RunnerType
 from msmodelslim.core.context import ContextManager, IContextFactory
-from msmodelslim.core.context.summary import quant_summary
+from msmodelslim.app.quant.common.quant_summary import (
+    FAQuantSummary,
+    KVQuantSummary,
+    LinearQuantSummary,
+    QuantSummaryHook,
+    summary_state,
+)
+from msmodelslim.core.devkit.summary import BaseSummary, TimeSummary, finish_summaries
 from msmodelslim.core.runner.dp_layer_wise_runner import DPLayerWiseRunner
 from msmodelslim.core.runner.layer_wise_runner import LayerWiseRunner
 from msmodelslim.core.runner.optional_interface import LayerWiseOffloadOptionalInterface
@@ -168,7 +175,7 @@ class VlmQuantApplication:
         ctx = self.context_factory.create(is_distributed=(runner_type == RunnerType.DP_LAYER_WISE))
         with ContextManager(ctx=ctx):
             get_logger().info("==========QUANTIZATION: Run Quantization==========")
-            self.run_main_stage(
+            summaries = self.run_main_stage(
                 model_adapter=model_adapter,
                 process_cfgs=process_cfgs,
                 dataset=dataset,
@@ -177,7 +184,7 @@ class VlmQuantApplication:
                 device_indices=device_indices,
                 context=ctx,
             )
-            quant_summary.finish(ctx)
+            finish_summaries(summaries, summary_state(ctx), title="QUANTIZATION SUMMARY")
         get_logger().info("==========QUANTIZATION: END==========")
         if self.debug_info_persistence is not None:
             get_logger().info("==========SAVE CONTEXT DEBUG INFO==========")
@@ -290,18 +297,27 @@ class VlmQuantApplication:
         device: DeviceType = DeviceType.NPU,
         device_indices: Optional[List[int]] = None,
         context=None,
-    ) -> None:
+    ) -> Tuple[BaseSummary, ...]:
         offload_device = self.resolve_offload_device(model_adapter)
         runner = self.create_runner(runner_type, model_adapter, offload_device)
         get_logger().info("Created runner %s successfully", type(runner).__name__)
         for process_cfg in process_cfgs:
             runner.add_processor(processor_cfg=adapt_processor_for_runner(process_cfg, runner_type))
+        hook = QuantSummaryHook(
+            context,
+            model_path=model_adapter.model_path,
+            linear=LinearQuantSummary(),
+            fa=FAQuantSummary(),
+            kv=KVQuantSummary(),
+            time=TimeSummary(unit="layer", label="quant", unit_plural="layers"),
+        )
+        runner.add_hook(hook)
         runner.run(
             calib_data=dataset,
             device=device,
             device_indices=device_indices,
-            context=context,
         )
+        return hook.summaries
 
     def save_debug_info(self, ctx) -> None:
         if self.debug_info_persistence is None:

@@ -20,19 +20,18 @@ See the Mulan PSL v2 for more details.
 """
 
 __all__ = [
-    'QuantStatisticsObserver',
-    'LinearQuantStatisticsObserver',
+    'SUMMARY_NAMESPACE',
+    'QuantSummaryHook',
+    'summary_state',
+    'LinearQuantSummary',
     'LinearStats',
-    'FAQuantStatisticsObserver',
+    'FAQuantSummary',
     'FAStats',
-    'KVQuantStatisticsObserver',
+    'KVQuantSummary',
     'KVStats',
-    'TimeQuantStatisticsObserver',
-    'TimeStats',
 ]
 
-from .base_observer import QuantStatisticsObserver
-from .fa_observer import FAQuantStatisticsObserver, FAStats
-from .kv_observer import KVQuantStatisticsObserver, KVStats
-from .linear_observer import LinearQuantStatisticsObserver, LinearStats
-from .time_observer import TimeQuantStatisticsObserver, TimeStats
+from .fa_quant_summary import FAQuantSummary, FAStats
+from .kv_quant_summary import KVQuantSummary, KVStats
+from .linear_quant_summary import LinearQuantSummary, LinearStats
+from .quant_summary_hook import SUMMARY_NAMESPACE, QuantSummaryHook, summary_state

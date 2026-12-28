@@ -34,9 +34,9 @@ from msmodelslim.core.quantization_schema import (
 from msmodelslim.utils.logging import get_logger
 from msmodelslim.utils.memory import format_memory_size
 
-from .base_observer import QuantStatisticsObserver
-from ..summary_context import SUMMARY_LOGGER_NAME, SummaryContext, iter_sections, ranked_key
-from ..utils import format_bit_set
+from msmodelslim.core.devkit.summary import BaseSummary
+from msmodelslim.core.devkit.summary.state import SUMMARY_LOGGER_NAME, SummaryStateProtocol, iter_sections, ranked_key
+from .utils import format_bit_set
 
 logger = get_logger(SUMMARY_LOGGER_NAME)
 
@@ -155,7 +155,7 @@ class LinearStats:
         return self.quantized_bytes / self.original_bytes
 
 
-class LinearQuantStatisticsObserver(QuantStatisticsObserver):
+class LinearQuantSummary(BaseSummary):
     """线性层权重压缩率统计：逐层对比量化前后的 IR，仅统计权重本身。
 
     ``record`` 在层处理前后各调用一次（``is_before_quant`` 区分），按模块路径
@@ -170,13 +170,12 @@ class LinearQuantStatisticsObserver(QuantStatisticsObserver):
 
     def record(
         self,
-        context: SummaryContext,
+        state: Optional[SummaryStateProtocol],
         layer_name: str,
         module: nn.Module,
         is_before_quant: bool,
         source_bits: Optional[Dict[str, int]] = None,
     ) -> None:
-        state = context.state
         if state is None:
             return
         if is_before_quant:
@@ -184,9 +183,9 @@ class LinearQuantStatisticsObserver(QuantStatisticsObserver):
         else:
             self._record_after(state, layer_name, module)
 
-    def aggregate(self, context: SummaryContext) -> Optional[LinearStats]:
+    def aggregate(self, state: Optional[SummaryStateProtocol]) -> Optional[LinearStats]:
         seen: Dict[Tuple[str, str], Dict[str, Any]] = {}
-        for section in iter_sections(context.state, self.key):
+        for section in iter_sections(state, self.key):
             for layer_name, entries in section.items():
                 if not isinstance(entries, dict):
                     continue
@@ -239,7 +238,7 @@ class LinearQuantStatisticsObserver(QuantStatisticsObserver):
         except Exception as error:
             logger.warning("Failed to record linear compression for %s: %s", layer_name, error)
 
-    def _write(self, state, layer_name: str, entries: Dict[str, Dict[str, int]]) -> None:
+    def _write(self, state: SummaryStateProtocol, layer_name: str, entries: Dict[str, Dict[str, int]]) -> None:
         if not entries:
             return
         container = state

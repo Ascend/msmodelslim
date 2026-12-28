@@ -26,7 +26,7 @@ from torch import nn
 
 @pytest.fixture
 def summary_state() -> dict:
-    """注入给 SummaryContext 的承载位置：普通 dict 即可，无需 context。"""
+    """统计状态映射：普通 dict 即可，无需 context。"""
     return {}
 
 

@@ -19,32 +19,21 @@ See the Mulan PSL v2 for more details.
 -------------------------------------------------------------------------
 """
 
-from types import SimpleNamespace
-
 import json
 import pytest
 import torch
 from torch import nn
 
 import msmodelslim.core.quantization_schema as qir
-from msmodelslim.core.context.summary import (
-    FAQuantStatisticsObserver,
-    KVQuantStatisticsObserver,
-    LinearQuantStatisticsObserver,
+from msmodelslim.app.quant.common.quant_summary import (
+    FAQuantSummary,
+    KVQuantSummary,
+    LinearQuantSummary,
     LinearStats,
-    QuantSummary,
-    SUMMARY_NAMESPACE,
-    SummaryContext,
-    TimeQuantStatisticsObserver,
-    quant_summary,
 )
-from msmodelslim.core.context.summary.utils import load_source_weight_bits
+from msmodelslim.app.quant.common.quant_summary.utils import load_source_weight_bits
+from msmodelslim.core.devkit.summary import TimeSummary, finish_summaries
 from msmodelslim.core.quantization_schema.qal import QDType, QParam, QScheme, QScope
-
-
-def _context(state):
-    """构造 finish/record 所需的框架 context 形态：命名空间带 ``state``。"""
-    return {SUMMARY_NAMESPACE: SimpleNamespace(state=state)}
 
 
 class _RecordingLogger:
@@ -66,6 +55,15 @@ def _make_layer():
     layer.add_module("self_attn", attention)
     layer.add_module("mlp", nn.Linear(16, 32, bias=False))
     return layer
+
+
+def _make_summaries():
+    return (
+        LinearQuantSummary(),
+        FAQuantSummary(),
+        KVQuantSummary(),
+        TimeSummary(unit="layer", label="quant", unit_plural="layers"),
+    )
 
 
 def _attach_fa(layer, fa_q=QDType.INT8, fa_k=QDType.INT8, fa_v=QDType.INT8):
@@ -97,31 +95,23 @@ def _attach_kv(layer, key=QDType.INT8, value=QDType.INT8, attention="self_attn")
 
 def _recorder_logger(monkeypatch):
     recorder = _RecordingLogger()
-    monkeypatch.setattr("msmodelslim.core.context.summary.summary.get_logger", lambda: recorder)
+    monkeypatch.setattr("msmodelslim.core.devkit.summary.report.logger", recorder)
     return recorder
 
 
-def test_quant_summary_singleton_exposes_builtin_observers_when_created():
-    assert isinstance(quant_summary, QuantSummary)
-    assert isinstance(quant_summary.linear, LinearQuantStatisticsObserver)
-    assert isinstance(quant_summary.fa, FAQuantStatisticsObserver)
-    assert isinstance(quant_summary.kv, KVQuantStatisticsObserver)
-    assert isinstance(quant_summary.time, TimeQuantStatisticsObserver)
-
-
 def test_quant_summary_writes_state_by_dimension_and_rank_when_layers_are_recorded(summary_state, fake_linear_factory):
-    summary = QuantSummary()
-    context = SummaryContext(summary_state)
+    linear, fa, kv, time = _make_summaries()
+    state = summary_state
     layer = _make_layer()
 
-    summary.linear.record(context, "model.layers.0", layer, is_before_quant=True)
+    linear.record(state, "model.layers.0", layer, is_before_quant=True)
     layer.self_attn.q_proj = fake_linear_factory("W8A8DynamicPerChannelFakeQuantLinear", 8, 16)
-    summary.linear.record(context, "model.layers.0", layer, is_before_quant=False)
+    linear.record(state, "model.layers.0", layer, is_before_quant=False)
     _attach_fa(layer)
-    summary.fa.record(context, "model.layers.0", layer)
+    fa.record(state, "model.layers.0", layer)
     _attach_kv(layer)
-    summary.kv.record(context, "model.layers.0", layer)
-    summary.time.record(context, "model.layers.0", 1.5)
+    kv.record(state, "model.layers.0", layer)
+    time.record(state, "model.layers.0", 1.5)
 
     assert set(summary_state) == {
         "time",
@@ -138,29 +128,29 @@ def test_quant_summary_writes_state_by_dimension_and_rank_when_layers_are_record
 def test_quant_summary_aggregate_collects_every_builtin_dimension_when_all_dimensions_record(
     summary_state, fake_linear_factory
 ):
-    summary = QuantSummary()
-    context = SummaryContext(summary_state)
+    linear, fa, kv, time = _make_summaries()
+    state = summary_state
     layer = _make_layer()
 
-    summary.linear.record(context, "layers_0", layer, is_before_quant=True)
+    linear.record(state, "layers_0", layer, is_before_quant=True)
     layer.self_attn.q_proj = fake_linear_factory("W8A8DynamicPerChannelFakeQuantLinear", 8, 16)
-    summary.linear.record(context, "layers_0", layer, is_before_quant=False)
+    linear.record(state, "layers_0", layer, is_before_quant=False)
     _attach_fa(layer, fa_v=QDType.MXFP4)
-    summary.fa.record(context, "layers_0", layer)
+    fa.record(state, "layers_0", layer)
 
-    summary.time.record(context, "layers_0", 1.0)
-    summary.time.record(context, "layers_1", 3.0)
+    time.record(state, "layers_0", 1.0)
+    time.record(state, "layers_1", 3.0)
     _attach_kv(layer)
-    summary.kv.record(context, "layers_0", layer)
+    kv.record(state, "layers_0", layer)
 
-    result = summary.finish(_context(summary_state))
+    result = finish_summaries((linear, fa, kv, time), state)
 
     # q_proj 512B -> 128B；k_proj 256B、mlp 2048B 中性。
     assert isinstance(result["linear"], LinearStats)
     assert result["linear"].original_bytes == pytest.approx(2816.0)
     assert result["linear"].quantized_bytes == pytest.approx(2432.0)
     assert result["linear"].widths == (8,)
-    assert result["time"].layer_count == 2
+    assert result["time"].count == 2
     assert result["time"].total_elapsed == pytest.approx(4.0)
     # FA 只统计有量化 IR 的层：(0.5 + 0.5 + 0.75) / 3 = 0.5833。
     assert result["fa"].saving == pytest.approx(0.5833333333333333)
@@ -171,8 +161,7 @@ def test_quant_summary_aggregate_collects_every_builtin_dimension_when_all_dimen
 def test_quant_summary_omits_missing_dimensions_when_outputting(summary_state, monkeypatch):
     recorder = _recorder_logger(monkeypatch)
 
-    summary = QuantSummary()
-    result = summary.finish(_context(summary_state))
+    result = finish_summaries(_make_summaries(), summary_state, title="QUANTIZATION SUMMARY")
 
     assert not result
     assert not recorder.messages
@@ -183,32 +172,32 @@ def test_quant_summary_output_skips_missing_dimensions_and_prints_widths_when_so
 ):
     recorder = _recorder_logger(monkeypatch)
 
-    summary = QuantSummary()
-    context = SummaryContext(summary_state)
+    linear, fa, kv, time = _make_summaries()
+    state = summary_state
     layer = nn.Module()
     layer.add_module("proj", nn.Linear(8, 8, bias=False))
     layer.add_module("self_attn", nn.Module())
-    summary.linear.record(context, "layers_0", layer, is_before_quant=True)
+    linear.record(state, "layers_0", layer, is_before_quant=True)
     layer.proj = fake_linear_factory("W8A8DynamicPerChannelFakeQuantLinear", 8, 8)
-    summary.linear.record(context, "layers_0", layer, is_before_quant=False)
+    linear.record(state, "layers_0", layer, is_before_quant=False)
     _attach_fa(layer)
-    summary.fa.record(context, "layers_0", layer)
-    summary.time.record(context, "layers_0", 1.0)
+    fa.record(state, "layers_0", layer)
+    time.record(state, "layers_0", 1.0)
 
-    summary.finish(_context(summary_state))
+    finish_summaries((linear, fa, kv, time), summary_state, title="QUANTIZATION SUMMARY")
 
     assert recorder.messages == [
         "==================== QUANTIZATION SUMMARY ====================",
         "[Linear] quantized to 8bit, compression ratio 25.00% (original 256B -> quantized 64B)",
         "[FA] quantized to 8bit, compression ratio 50.00% (original activations assumed BF16)",
         "[Time] 1 layers total 1.00s, avg 1.00s/layer",
-        "===========================================================",
+        "==============================================================",
     ]
 
 
 def test_quant_summary_merges_rank_sections_without_double_counting_when_ranks_share_layers(summary_state, monkeypatch):
-    summary = QuantSummary()
-    context = SummaryContext(summary_state)
+    linear = LinearQuantSummary()
+    state = summary_state
 
     rank_zero_layer = nn.Module()
     rank_zero_layer.add_module("shared", nn.Linear(4, 3, bias=False))
@@ -217,14 +206,14 @@ def test_quant_summary_merges_rank_sections_without_double_counting_when_ranks_s
     rank_one_layer.add_module("shared", nn.Linear(4, 3, bias=False))
     rank_one_layer.add_module("expert_1", nn.Linear(2, 2, bias=False))
 
-    monkeypatch.setattr("msmodelslim.core.context.summary.summary_context.current_rank_key", lambda: "rank_0")
-    summary.linear.record(context, "layers_0", rank_zero_layer, is_before_quant=True)
-    summary.linear.record(context, "layers_0", rank_zero_layer, is_before_quant=False)
-    monkeypatch.setattr("msmodelslim.core.context.summary.summary_context.current_rank_key", lambda: "rank_1")
-    summary.linear.record(context, "layers_0", rank_one_layer, is_before_quant=True)
-    summary.linear.record(context, "layers_0", rank_one_layer, is_before_quant=False)
+    monkeypatch.setattr("msmodelslim.core.devkit.summary.state.current_rank_key", lambda: "rank_0")
+    linear.record(state, "layers_0", rank_zero_layer, is_before_quant=True)
+    linear.record(state, "layers_0", rank_zero_layer, is_before_quant=False)
+    monkeypatch.setattr("msmodelslim.core.devkit.summary.state.current_rank_key", lambda: "rank_1")
+    linear.record(state, "layers_0", rank_one_layer, is_before_quant=True)
+    linear.record(state, "layers_0", rank_one_layer, is_before_quant=False)
 
-    result = summary.finish(_context(summary_state))
+    result = finish_summaries((linear,), summary_state)
 
     # shared (48B) 只计一次，expert_0 (16B) 与 expert_1 (16B) 分别计入。
     assert result["linear"].original_bytes == pytest.approx(80.0)
@@ -232,15 +221,15 @@ def test_quant_summary_merges_rank_sections_without_double_counting_when_ranks_s
 
 
 def test_quant_summary_fa_kv_saving_is_independent_of_time_when_time_is_missing(summary_state):
-    summary = QuantSummary()
-    context = SummaryContext(summary_state)
+    _, fa, kv, _ = _make_summaries()
+    state = summary_state
 
     layer = _attach_fa(_make_layer())
     _attach_kv(layer)
-    summary.fa.record(context, "layers_0", layer)
-    summary.kv.record(context, "layers_0", layer)
+    fa.record(state, "layers_0", layer)
+    kv.record(state, "layers_0", layer)
 
-    result = summary.finish(_context(summary_state))
+    result = finish_summaries((fa, kv), summary_state)
 
     assert "time" not in result
     assert result["fa"].saving == pytest.approx(0.5)
@@ -248,20 +237,21 @@ def test_quant_summary_fa_kv_saving_is_independent_of_time_when_time_is_missing(
 
 
 def test_quant_summary_fa_counts_only_layers_with_fa_ir_when_some_layers_are_unquantized(summary_state):
-    summary = QuantSummary()
-    context = SummaryContext(summary_state)
+    fa = FAQuantSummary()
+    state = summary_state
 
     layer = _attach_fa(_make_layer(), fa_q=QDType.MXFP4, fa_k=QDType.MXFP4, fa_v=QDType.MXFP4)
-    summary.fa.record(context, "layers_0", layer)
+    fa.record(state, "layers_0", layer)
 
-    result = summary.finish(_context(summary_state))
+    result = finish_summaries((fa,), summary_state)
 
     # 没有 FA IR 的层不进入分母，压缩率不被稀释。
     assert result["fa"].saving == pytest.approx(0.75)
 
 
-def test_quant_summary_finish_returns_empty_result_when_context_is_missing():
-    assert not QuantSummary().finish({})
+def test_quant_summary_finish_returns_empty_result_when_state_is_missing():
+    assert not finish_summaries(_make_summaries(), None)
+    assert not finish_summaries(_make_summaries(), {})
 
 
 def test_load_source_weight_bits_keeps_only_fp8_weights_when_index_has_scale_inv(tmp_path):
@@ -283,8 +273,8 @@ def test_load_source_weight_bits_keeps_only_fp8_weights_when_index_has_scale_inv
 def test_quant_summary_uses_source_bits_when_checkpoint_weight_is_fp8(summary_state, monkeypatch, fake_linear_factory):
     recorder = _recorder_logger(monkeypatch)
 
-    summary = QuantSummary()
-    context = SummaryContext(summary_state)
+    linear = LinearQuantSummary()
+    state = summary_state
     layer = nn.Module()
     layer.add_module("proj", nn.Linear(8, 8, bias=False))
     layer.add_module("head", nn.Linear(4, 4, bias=False))
@@ -292,11 +282,11 @@ def test_quant_summary_uses_source_bits_when_checkpoint_weight_is_fp8(summary_st
     # proj 的源权重是 fp8；head 不在映射里，保持内存位宽。
     source_bits = {"layers_0.proj": 8}
 
-    summary.linear.record(context, "layers_0", layer, is_before_quant=True, source_bits=source_bits)
+    linear.record(state, "layers_0", layer, is_before_quant=True, source_bits=source_bits)
     layer.proj = fake_linear_factory("W8A8DynamicPerChannelFakeQuantLinear", 8, 8)
-    summary.linear.record(context, "layers_0", layer, is_before_quant=False)
+    linear.record(state, "layers_0", layer, is_before_quant=False)
 
-    result = summary.finish(_context(summary_state))
+    result = finish_summaries((linear,), summary_state, title="QUANTIZATION SUMMARY")
 
     # proj 按源 fp8 计 64B；head 保持 bf16 中性计 32B。
     assert result["linear"].original_bytes == pytest.approx(96.0)

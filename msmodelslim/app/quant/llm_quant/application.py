@@ -20,7 +20,7 @@ See the Mulan PSL v2 for more details.
 """
 
 from pathlib import Path
-from typing import Any, Dict, List, Literal, Optional, Type
+from typing import Any, Dict, List, Literal, Optional, Tuple, Type
 
 import torch
 
@@ -38,8 +38,15 @@ from msmodelslim.app.quant.quant_config_export_infra import QuantConfigExportInf
 from msmodelslim.app.quant.quant_config_load_infra import QuantConfigLoadInfra
 from msmodelslim.core.const import DeviceType, RunnerType
 from msmodelslim.core.context import ContextManager, IContextFactory
-from msmodelslim.core.context.summary import quant_summary
+from msmodelslim.app.quant.common.quant_summary import (
+    FAQuantSummary,
+    KVQuantSummary,
+    LinearQuantSummary,
+    QuantSummaryHook,
+    summary_state,
+)
 from msmodelslim.core.devkit.save import QuantSaveProcessorConfig
+from msmodelslim.core.devkit.summary import BaseSummary, TimeSummary, finish_summaries
 from msmodelslim.core.quantization_algorithm.base import AutoProcessorConfig
 from msmodelslim.core.quantization_format.base import QuantFormatConfig
 from msmodelslim.core.runner.dp_layer_wise_runner import DPLayerWiseRunner
@@ -191,7 +198,7 @@ class LLMQuantApplication:
                     device_indices=device_indices,
                 )
             get_logger().info("==========QUANTIZATION: Run Quantization==========")
-            self.run_main_stage(
+            summaries = self.run_main_stage(
                 task=task,
                 model_adapter=model_adapter,
                 runner_type=runner_type,
@@ -200,7 +207,7 @@ class LLMQuantApplication:
                 device_indices=device_indices,
                 context=ctx,
             )
-            quant_summary.finish(ctx)
+            finish_summaries(summaries, summary_state(ctx), title="QUANTIZATION SUMMARY")
         get_logger().info("==========QUANTIZATION: END==========")
         if self.debug_info_persistence is not None:
             get_logger().info("==========SAVE DEBUG INFO==========")
@@ -342,8 +349,8 @@ class LLMQuantApplication:
         device: DeviceType = DeviceType.NPU,
         device_indices: Optional[List[int]] = None,
         context=None,
-    ) -> None:
-        """主阶段：process + save，使用 ``spec.dataset``。"""
+    ) -> Tuple[BaseSummary, ...]:
+        """主阶段：process + save，使用 ``spec.dataset``；返回本次组装的 summary 列表。"""
         quant_config = task.config
         dataset = self.load_dataset(quant_config.spec.dataset)
         get_logger().info("Create runner %s success", runner_type)
@@ -354,13 +361,21 @@ class LLMQuantApplication:
             for save_cfg in quant_config.spec.save:
                 save_proc = self.build_save_processor_config(save_cfg, save_path)
                 runner.add_processor(processor_cfg=adapt_processor_for_runner(save_proc, runner_type))
-        # prior 不传 context；主阶段传 context 计入 QUANTIZATION SUMMARY
+        hook = QuantSummaryHook(
+            context,
+            model_path=model_adapter.model_path,
+            linear=LinearQuantSummary(),
+            fa=FAQuantSummary(),
+            kv=KVQuantSummary(),
+            time=TimeSummary(unit="layer", label="quant", unit_plural="layers"),
+        )
+        runner.add_hook(hook)
         runner.run(
             calib_data=dataset,
             device=device,
             device_indices=device_indices,
-            context=context,
         )
+        return hook.summaries
 
     def save_debug_info(self, ctx) -> None:
         """可选：将 context 调试信息持久化。"""

@@ -225,7 +225,6 @@ class TestSdQuantApplication:  # pylint: disable=attribute-defined-outside-init
             "calib_data": "/tmp/test_dump/calib_data_mock_model2.pth",
             "device": self.device,
             "model": self.mock_model2,
-            "context": self.context_factory.create.return_value,
         }
 
     @patch("msmodelslim.app.quant.sd_quant.application.load_cached_data_for_models")
@@ -275,7 +274,6 @@ class TestSdQuantApplication:  # pylint: disable=attribute-defined-outside-init
             "calib_data": "/tmp/test_dump/calib_data__.pth",
             "device": self.device,
             "model": self.mock_model1,
-            "context": self.context_factory.create.return_value,
         }
 
     @patch("msmodelslim.app.quant.sd_quant.application.load_cached_data_for_models")

@@ -66,7 +66,9 @@ app/                          # 应用层，对外提供“一键量化、自动
 │   ├── application.py               # 伪量化评测的业务流程
 │   └── result_displayer_infra.py    # 伪量化评测提出“结果展示”基础设施需求
 ├── quant/                       # 量化应用
-│   ├── common.py                    # 量化入口共用校验与日志
+│   ├── common/                      # 量化入口共用校验、日志与 quant_summary
+│   │   ├── __init__.py
+│   │   └── quant_summary/           # 量化指标 summary 与 runner 埋点
 │   ├── dispatcher.py                # 按 apiversion 分发到对应量化应用
 │   ├── quant_config_export_infra.py # 量化提出“配置导出”基础设施需求
 │   ├── quant_config_load_infra.py   # 量化提出“配置加载”基础设施需求

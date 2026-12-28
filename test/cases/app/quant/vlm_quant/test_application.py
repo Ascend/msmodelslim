@@ -35,6 +35,7 @@ from msmodelslim.app.quant.vlm_quant.application import VlmQuantApplication  # n
 from msmodelslim.app.quant.vlm_quant.dataset_loader_infra import DatasetLoaderInfra  # noqa: E402
 from msmodelslim.core.const import DeviceType, RunnerType  # noqa: E402
 from msmodelslim.core.context import IContextFactory  # noqa: E402
+from msmodelslim.app.quant.common.quant_summary.quant_summary_hook import summary_state  # noqa: E402
 from msmodelslim.core.runner.optional_interface import LayerWiseOffloadOptionalInterface  # noqa: E402
 from msmodelslim.core.runner.pipeline_interface import PipelineInterface  # noqa: E402
 from msmodelslim.core.task.quant.vlm.task import VlmQuantTask  # noqa: E402
@@ -146,7 +147,7 @@ class TestVlmQuantApplication:  # pylint: disable=attribute-defined-outside-init
         mock_npu.set_device.assert_called_once_with("npu:6")
         mock_npu.set_compile_mode.assert_called_once_with(jit_compile=False)
 
-    @patch("msmodelslim.app.quant.vlm_quant.application.quant_summary.finish")
+    @patch("msmodelslim.app.quant.vlm_quant.application.finish_summaries")
     @patch("msmodelslim.app.quant.vlm_quant.application.get_logger")
     @patch("msmodelslim.app.quant.vlm_quant.application.LayerWiseRunner")
     @patch("msmodelslim.app.quant.vlm_quant.application.torch")
@@ -219,10 +220,14 @@ class TestVlmQuantApplication:  # pylint: disable=attribute-defined-outside-init
             calib_data=self.mock_dataset,
             device=self.device,
             device_indices=[0],
-            context=self.context_factory.create.return_value,
         )
         self.context_factory.create.assert_called_once_with(is_distributed=False)
-        mock_finish.assert_called_once_with(self.context_factory.create.return_value)
+        hook = runner.add_hook.call_args.args[0]
+        mock_finish.assert_called_once_with(
+            hook.summaries,
+            summary_state(self.context_factory.create.return_value),
+            title="QUANTIZATION SUMMARY",
+        )
         # 确保结束日志被打印
         assert mock_get_logger.return_value.info.called
 
@@ -267,7 +272,6 @@ class TestVlmQuantApplication:  # pylint: disable=attribute-defined-outside-init
             calib_data=self.mock_dataset,
             device=self.device,
             device_indices=[0, 1, 2, 3],
-            context=self.context_factory.create.return_value,
         )
         self.context_factory.create.assert_called_once_with(is_distributed=True)
 
@@ -312,7 +316,6 @@ class TestVlmQuantApplication:  # pylint: disable=attribute-defined-outside-init
             calib_data=self.mock_dataset,
             device=self.device,
             device_indices=[0, 1],
-            context=self.context_factory.create.return_value,
         )
         self.context_factory.create.assert_called_once_with(is_distributed=True)
 
@@ -374,7 +377,6 @@ class TestVlmQuantApplication:  # pylint: disable=attribute-defined-outside-init
             calib_data=self.mock_dataset,
             device=cpu_device,
             device_indices=None,
-            context=self.context_factory.create.return_value,
         )
 
     @staticmethod

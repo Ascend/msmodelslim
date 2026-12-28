@@ -38,7 +38,14 @@ from msmodelslim.app.quant.quant_config_export_infra import QuantConfigExportInf
 from msmodelslim.app.quant.quant_config_load_infra import QuantConfigLoadInfra
 from msmodelslim.core.const import DeviceType
 from msmodelslim.core.context import ContextManager, IContextFactory
-from msmodelslim.core.context.summary import quant_summary
+from msmodelslim.app.quant.common.quant_summary import (
+    FAQuantSummary,
+    KVQuantSummary,
+    LinearQuantSummary,
+    QuantSummaryHook,
+    summary_state,
+)
+from msmodelslim.core.devkit.summary import TimeSummary, finish_summaries
 from msmodelslim.core.runner.layer_wise_runner import LayerWiseRunner
 from msmodelslim.core.task.quant.interface import IQuantTaskFactory
 from msmodelslim.core.task.quant.sd.config import (
@@ -261,6 +268,15 @@ class SdQuantApplication:
             with ContextManager(ctx=ctx):
                 for process_cfg in final_process_cfg:
                     runner.add_processor(processor_cfg=process_cfg)
+                hook = QuantSummaryHook(
+                    ctx,
+                    model_path=model_adapter.model_path,
+                    linear=LinearQuantSummary(),
+                    fa=FAQuantSummary(),
+                    kv=KVQuantSummary(),
+                    time=TimeSummary(unit="layer", label="quant", unit_plural="layers"),
+                )
+                runner.add_hook(hook)
 
                 try:
                     model_adapter.apply_quantization(
@@ -269,10 +285,9 @@ class SdQuantApplication:
                             calib_data=calib_data[expert_name],
                             device=device,
                             model=expert_model,
-                            context=ctx,
                         )
                     )
-                    quant_summary.finish(ctx)
+                    finish_summaries(hook.summaries, summary_state(ctx), title="QUANTIZATION SUMMARY")
                     get_logger().info(f"========== {expert_name} quantized, save to {expert_save_path} ==========")
                 except Exception as e:
                     get_logger().error(f"========== {expert_name} quantization failed: {str(e)} ==========")
@@ -328,6 +343,15 @@ class SdQuantApplication:
             with ContextManager(ctx=ctx):
                 for process_cfg in final_process_cfg:
                     runner.add_processor(processor_cfg=process_cfg)
+                hook = QuantSummaryHook(
+                    ctx,
+                    model_path=expert_adapter.model_path,
+                    linear=LinearQuantSummary(),
+                    fa=FAQuantSummary(),
+                    kv=KVQuantSummary(),
+                    time=TimeSummary(unit="layer", label="quant", unit_plural="layers"),
+                )
+                runner.add_hook(hook)
 
                 try:
                     with expert_adapter.quantization_context():
@@ -335,9 +359,8 @@ class SdQuantApplication:
                             calib_data=calib_data[expert_name],
                             device=device,
                             model=expert_model,
-                            context=ctx,
                         )
-                    quant_summary.finish(ctx)
+                    finish_summaries(hook.summaries, summary_state(ctx), title="QUANTIZATION SUMMARY")
                     get_logger().info(f"========== {expert_name} quantized, save to {expert_save_path} ==========")
                 except Exception as e:
                     get_logger().error(f"========== {expert_name} quantization failed: {str(e)} ==========")

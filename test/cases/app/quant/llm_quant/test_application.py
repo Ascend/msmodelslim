@@ -35,6 +35,7 @@ from msmodelslim.core.context import IContextFactory  # noqa: E402
 from msmodelslim.core.task.quant.llm.task import LLMQuantTask  # noqa: E402
 from msmodelslim.core.quantization_format.base import QuantFormatConfig  # noqa: E402
 from msmodelslim.core.devkit.save import QuantSaveProcessorConfig  # noqa: E402
+from msmodelslim.app.quant.common.quant_summary.quant_summary_hook import QuantSummaryHook, summary_state  # noqa: E402
 from msmodelslim.utils.exception import ToDoError  # noqa: E402
 
 
@@ -173,20 +174,30 @@ class TestLLMQuantApplicationQuantProcess:
         cfg.spec = spec
         return cfg
 
-    @patch("msmodelslim.app.quant.llm_quant.application.quant_summary.finish")
+    @patch("msmodelslim.app.quant.llm_quant.application.finish_summaries")
     @patch("msmodelslim.app.quant.llm_quant.application.LayerWiseRunner")
     @patch("msmodelslim.app.quant.llm_quant.application.ContextManager")
     def test_quant_process_runs_layer_wise_runner_when_configured(
         self, mock_ctx_mgr, mock_runner_cls, mock_finish, service
     ):
-        """场景：LAYER_WISE runner。预期：runner.run 透传 context，并 finish summary。"""
+        """场景：LAYER_WISE runner。预期：主阶段挂 summary observer、run 不传 context，并 finish summary。"""
         mock_runner = MagicMock()
         mock_runner_cls.return_value = mock_runner
         adapter = MagicMock()
+        adapter.model_path = "/mock/model"
         service.execute_task(_as_task(self._quant_config()), adapter, None, device=MagicMock())
         mock_runner.run.assert_called_once()
-        assert mock_runner.run.call_args.kwargs.get("context") is service.context_factory.create.return_value
-        mock_finish.assert_called_once_with(service.context_factory.create.return_value)
+        assert "context" not in mock_runner.run.call_args.kwargs
+        mock_runner.add_hook.assert_called_once()
+        observer = mock_runner.add_hook.call_args.args[0]
+        assert isinstance(observer, QuantSummaryHook)
+        assert observer._model_path == "/mock/model"
+        assert len(observer.summaries) == 4
+        mock_finish.assert_called_once_with(
+            observer.summaries,
+            summary_state(service.context_factory.create.return_value),
+            title="QUANTIZATION SUMMARY",
+        )
         mock_ctx_mgr.assert_called_once()
 
     @patch("msmodelslim.app.quant.llm_quant.application.seed_all")

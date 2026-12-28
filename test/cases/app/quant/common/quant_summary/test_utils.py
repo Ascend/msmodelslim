@@ -21,7 +21,7 @@ See the Mulan PSL v2 for more details.
 
 import pytest
 
-from msmodelslim.core.context.summary.utils import BASELINE_BITS, format_bit_set, logical_bits
+from msmodelslim.app.quant.common.quant_summary.utils import BASELINE_BITS, format_bit_set, logical_bits
 from msmodelslim.core.quantization_schema.qal import QDType
 
 

@@ -20,14 +20,15 @@ See the Mulan PSL v2 for more details.
 """
 
 import os
-from typing import Any, Dict, Iterable, Optional
+from pathlib import Path
+from typing import Dict, Iterable, Optional, Union
 
 from msmodelslim.core.quantization_schema.kernels import WEIGHT_SCALE_INV_SUFFIX
 from msmodelslim.core.quantization_schema.qal import QDType
 from msmodelslim.utils.logging import get_logger
 from msmodelslim.utils.security import json_safe_load
 
-from .summary_context import SUMMARY_LOGGER_NAME
+from msmodelslim.core.devkit.summary.state import SUMMARY_LOGGER_NAME
 
 logger = get_logger(SUMMARY_LOGGER_NAME)
 
@@ -45,7 +46,7 @@ QD_TYPE_BITS = {
 }
 
 
-def logical_bits(dtype: Any) -> Optional[int]:
+def logical_bits(dtype: Optional[Union[QDType, str]]) -> Optional[int]:
     try:
         return QD_TYPE_BITS.get(QDType(dtype))
     except ValueError:
@@ -61,7 +62,7 @@ def format_bit_set(bits: Iterable[int]) -> str:
     return "{%s}bit" % ", ".join(str(value) for value in values)
 
 
-def load_source_weight_bits(model_path: Any) -> Dict[str, int]:
+def load_source_weight_bits(model_path: Union[str, Path]) -> Dict[str, int]:
     """返回源 checkpoint 中被反量化过的权重位宽 ``{模块路径: bits}``。
 
     适配器加载时会把带 block scale 的权重反量化成 bf16，这里只读 safetensors 索引拿回源位宽。

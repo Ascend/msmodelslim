@@ -27,9 +27,9 @@ from torch import nn
 from msmodelslim.core.quantization_schema import AutoFakeQuantDynamicCache
 from msmodelslim.utils.logging import get_logger
 
-from .base_observer import QuantStatisticsObserver
-from ..utils import BASELINE_BITS, format_bit_set, logical_bits
-from ..summary_context import SUMMARY_LOGGER_NAME, SummaryContext, iter_sections, ranked_key
+from msmodelslim.core.devkit.summary import BaseSummary
+from .utils import BASELINE_BITS, format_bit_set, logical_bits
+from msmodelslim.core.devkit.summary.state import SUMMARY_LOGGER_NAME, SummaryStateProtocol, iter_sections, ranked_key
 
 logger = get_logger(SUMMARY_LOGGER_NAME)
 
@@ -52,7 +52,7 @@ class KVStats:
         return 1.0 - self.saving
 
 
-class KVQuantStatisticsObserver(QuantStatisticsObserver):
+class KVQuantSummary(BaseSummary):
     """KV Cache 量化统计：层处理完成后扫描量化 IR，读取 K/V 分支位宽。
 
     独占布局 ``container["kv@rank_N"][layer][attention]``；仅统计实际部署
@@ -63,8 +63,7 @@ class KVQuantStatisticsObserver(QuantStatisticsObserver):
 
     key = "kv"
 
-    def record(self, context: SummaryContext, layer_name: str, module: nn.Module) -> None:
-        state = context.state
+    def record(self, state: Optional[SummaryStateProtocol], layer_name: str, module: nn.Module) -> None:
         if state is None or not layer_name:
             return
         try:
@@ -73,9 +72,9 @@ class KVQuantStatisticsObserver(QuantStatisticsObserver):
         except Exception as error:
             logger.warning("Failed to record KV cache compression for %s: %s", layer_name, error)
 
-    def aggregate(self, context: SummaryContext) -> Optional[KVStats]:
+    def aggregate(self, state: Optional[SummaryStateProtocol]) -> Optional[KVStats]:
         layer_states: Dict[str, Dict[str, Dict[str, int]]] = {}
-        for section in iter_sections(context.state, self.key):
+        for section in iter_sections(state, self.key):
             for layer_name, entries in section.items():
                 if not isinstance(entries, dict):
                     continue
@@ -123,7 +122,7 @@ class KVQuantStatisticsObserver(QuantStatisticsObserver):
             entries.setdefault(attention, {})[branch] = bits
         return entries
 
-    def _write(self, state, layer_name: str, entries: Dict[str, Dict[str, int]]) -> None:
+    def _write(self, state: SummaryStateProtocol, layer_name: str, entries: Dict[str, Dict[str, int]]) -> None:
         if not entries:
             return
         container = state

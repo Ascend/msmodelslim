@@ -30,7 +30,9 @@ from torch import nn
 
 import msmodelslim.core.quantization_schema as qir
 from msmodelslim.core.context.shared_dict_context.context import SharedDictContext
-from msmodelslim.core.context.summary import SUMMARY_NAMESPACE, SummaryContext, quant_summary
+from msmodelslim.app.quant.common.quant_summary import FAQuantSummary, KVQuantSummary, LinearQuantSummary
+from msmodelslim.app.quant.common.quant_summary.quant_summary_hook import SUMMARY_NAMESPACE, summary_state
+from msmodelslim.core.devkit.summary import TimeSummary, finish_summaries
 from msmodelslim.core.quantization_schema.qal import QDType, QParam, QScheme, QScope
 from test.cases.utils.distributed.dts_distributed_spawn import run_distributed_spawn, spawn_queue
 
@@ -43,7 +45,7 @@ _LAYER_NAME = "model.layers.0"
 
 
 class _FakeQuantLinear(nn.Module):
-    """类名即量化 IR 名，供 Linear 观察者从类名解析位宽；仅在子进程内构造。"""
+    """类名即量化 IR 名，供 Linear summary 从类名解析位宽；仅在子进程内构造。"""
 
     def __init__(self):
         super().__init__()
@@ -88,19 +90,23 @@ def _build_layer(rank):
 def _run_rank_summary_worker(rank, world_size, shared_ctx, results_queue):
     """spawn 子进程：各 rank 并发写入共享 context，rank 0 在 barrier 后聚合并回传。"""
     _ = world_size
-    context = SummaryContext.from_context(shared_ctx)
+    state = summary_state(shared_ctx)
     layer = _build_layer(rank)
+    linear = LinearQuantSummary()
+    fa = FAQuantSummary()
+    kv = KVQuantSummary()
+    time = TimeSummary(unit="layer", label="quant", unit_plural="layers")
 
-    quant_summary.linear.record(context, _LAYER_NAME, layer, is_before_quant=True)
+    linear.record(state, _LAYER_NAME, layer, is_before_quant=True)
     setattr(layer.mlp, "rank%d_proj" % rank, _FakeQuantLinear())
-    quant_summary.linear.record(context, _LAYER_NAME, layer, is_before_quant=False)
-    quant_summary.fa.record(context, _LAYER_NAME, layer)
-    quant_summary.kv.record(context, _LAYER_NAME, layer)
-    quant_summary.time.record(context, _LAYER_NAME, 1.0 + rank)
+    linear.record(state, _LAYER_NAME, layer, is_before_quant=False)
+    fa.record(state, _LAYER_NAME, layer)
+    kv.record(state, _LAYER_NAME, layer)
+    time.record(state, _LAYER_NAME, 1.0 + rank)
 
     dist.barrier()
-    values = quant_summary.finish(shared_ctx) if rank == 0 else None
-    results_queue.put((rank, sorted(context.state.keys()), values))
+    values = finish_summaries((linear, fa, kv, time), state) if rank == 0 else None
+    results_queue.put((rank, sorted(state.keys()), values))
 
 
 @pytest.fixture(scope="module")
@@ -108,7 +114,7 @@ def two_rank_summary():
     """真实 spawn 两个进程共享一个 ``SharedDictContext``，返回各 rank 的写入结果。"""
     ctx = SharedDictContext(enable_debug=True)
     try:
-        SummaryContext.from_context(ctx)
+        summary_state(ctx)
         results_queue = spawn_queue()
         run_distributed_spawn(2, _run_rank_summary_worker, fn_args=(ctx, results_queue))
         results = sorted((results_queue.get(timeout=10) for _ in range(2)), key=lambda item: item[0])
@@ -139,16 +145,16 @@ def test_summary_aggregates_all_rank_sections_when_rank_zero_finishes(two_rank_s
     assert values["fa"].saving == pytest.approx(0.5)
     assert values["kv"].saving == pytest.approx(0.5)
     # 耗时只由 rank 0 写入，不叠加其他 rank。
-    assert values["time"].layer_count == 1
+    assert values["time"].count == 1
     assert values["time"].total_elapsed == pytest.approx(1.0)
 
 
 def test_summary_merges_rank_sections_when_queried_outside_the_worker(two_rank_summary):
     ctx, _ = two_rank_summary
-    context = SummaryContext.from_context(ctx)
-    linear = quant_summary.linear.aggregate(context)
-    fa = quant_summary.fa.aggregate(context)
-    kv = quant_summary.kv.aggregate(context)
+    state = summary_state(ctx)
+    linear = LinearQuantSummary().aggregate(state)
+    fa = FAQuantSummary().aggregate(state)
+    kv = KVQuantSummary().aggregate(state)
     assert linear.original_bytes == pytest.approx(64.0)
     assert linear.quantized_bytes == pytest.approx(32.0)
     assert fa.saving == pytest.approx(0.5)

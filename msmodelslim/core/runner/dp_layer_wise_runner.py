@@ -19,6 +19,7 @@ See the Mulan PSL v2 for more details.
 -------------------------------------------------------------------------
 """
 
+import logging
 from typing import List, Optional, Any
 import os
 
@@ -41,8 +42,7 @@ from msmodelslim.utils.logging import logger_setter, get_logger, set_logger_leve
 from msmodelslim.utils.seed import seed_all
 from msmodelslim.core.runner.generated_runner import get_input_datas
 from msmodelslim.utils.exception import UnsupportedError
-from msmodelslim.core.context import ContextManager, IContext, get_current_context
-from msmodelslim.core.context.summary import SummaryContext
+from msmodelslim.core.context import ContextManager, get_current_context
 from msmodelslim.core.quantization_algorithm.analysis.distributed_utils import (
     try_read_layer_analysis_result,
 )
@@ -92,7 +92,7 @@ class DPLayerWiseRunner(LayerWiseRunner):
         master_port: int = 29500,
         shared_ctx=None,
         work_queue=None,
-        summary_enabled: bool = False,
+        log_level: Optional[str] = None,
     ):
         """
         Worker function for distributed execution.
@@ -107,11 +107,12 @@ class DPLayerWiseRunner(LayerWiseRunner):
             master_port: Master port for distributed communication
             shared_ctx: Shared context instance
             work_queue: ``multiprocessing.Queue`` created in parent before ``spawn``，用于任务并行调度器在各 rank 抢任务。
-            summary_enabled: Record summary only when the parent received an explicit context.
+            log_level: Log level resolved by the parent process; falls back to ``MSMODELSLIM_LOG_LEVEL`` when empty.
         """
         try:
             with ContextManager(ctx=shared_ctx):
-                set_logger_level(msmodelslim_config.env_vars.log_level)
+                # Prefer the parent's resolved level so CLI switches also apply to workers.
+                set_logger_level(log_level or msmodelslim_config.env_vars.log_level)
 
                 # Get the actual device index for this rank
                 actual_device_idx = device_indices[rank]
@@ -185,8 +186,7 @@ class DPLayerWiseRunner(LayerWiseRunner):
                     data_recorder=data_recorder,
                 )
 
-                summary_context = SummaryContext.from_context(shared_ctx if summary_enabled else None)
-                self.generated_schedule(process_units, model, calib_data, summary_context=summary_context)
+                self.generated_schedule(process_units, model, calib_data)
 
                 # adaptive 数据面为进程内，父进程无法经 ctx 回读本进程写入的结果；
                 # 已发布的分析结果经 context 原生结果区回传（#62，blake2b 完整性校验）。
@@ -219,7 +219,6 @@ class DPLayerWiseRunner(LayerWiseRunner):
         calib_data: Optional[List[Any]] = None,
         device: DeviceType = DeviceType.NPU,
         device_indices: Optional[List[int]] = None,
-        context: Optional[IContext] = None,
     ):
         """
         Run distributed quantization.
@@ -232,11 +231,10 @@ class DPLayerWiseRunner(LayerWiseRunner):
             calib_data: Calibration data (optional)
             device: Target device type
             device_indices: List of device indices to use (e.g., [0, 1, 2, 3])
-            context: Summary carrier; None disables summary, processors still get ``get_current_context()``.
         """
         if device_indices is None or len(device_indices) <= 1:
             get_logger().warning("Number of devices <= 1, falling back to single-device execution")
-            return super().run(model, calib_data, device, device_indices, context=context)
+            return super().run(model, calib_data, device, device_indices)
 
         world_size = len(device_indices)
 
@@ -265,9 +263,7 @@ class DPLayerWiseRunner(LayerWiseRunner):
                     "Main process: Using existing MASTER_PORT %s for distributed quantization", master_port
                 )
 
-            # Ambient context goes to processors only; summary needs an explicit context (namespace pre-created here).
-            shared_ctx = context if context is not None else get_current_context()
-            summary_enabled = SummaryContext.from_context(context).enabled
+            shared_ctx = get_current_context()
 
             # Cross-process shared task queue: created by parent process before spawn,
             # injected globally for access by all ranks.
@@ -275,6 +271,11 @@ class DPLayerWiseRunner(LayerWiseRunner):
             work_queue = ctx.Queue()
             get_logger().info("Distributed task shared queue enabled (spawn ctx.Queue()).")
             get_logger().debug("Parent created distributed task queue: type=%s", type(work_queue).__name__)
+
+            # Pass the parent's resolved level along so CLI switches also apply to workers.
+            log_level = logging.getLevelName(get_logger().getEffectiveLevel()).lower()
+            if log_level == "notset":
+                log_level = msmodelslim_config.env_vars.log_level
 
             try:
                 # Start distributed execution; analysis results are published
@@ -290,7 +291,7 @@ class DPLayerWiseRunner(LayerWiseRunner):
                         master_port,
                         shared_ctx,
                         work_queue,
-                        summary_enabled,
+                        log_level,
                     ),
                     nprocs=world_size,
                     join=True,
