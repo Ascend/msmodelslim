@@ -777,7 +777,7 @@ msmodelslim quant --model_path ${MODEL_PATH} --save_path ${SAVE_PATH} --device n
       <td>-</td>
     </tr>
     <tr>
-      <td rowspan="5"><strong><a href="../../../../example/GLM-5/README.md">GLM5-MoE系列</a></strong></td>
+      <td rowspan="6"><strong><a href="../../../../example/GLM-5/README.md">GLM5-MoE系列</a></strong></td>
       <td>GLM-5</td>
       <td>transformers==5.4.0</td>
       <td>-</td>
@@ -846,6 +846,20 @@ msmodelslim quant --model_path ${MODEL_PATH} --save_path ${SAVE_PATH} --device n
       <td>-</td>
       <td>√(一键量化，vLLM-Ascend + Ascend_950)</td>
       <td>√(一键量化，vLLM-Ascend + Ascend_950)</td>
+    </tr>
+    <tr>
+      <td>GLM-5.4</td>
+      <td>transformers==5.16.1</td>
+      <td>-</td>
+      <td>√(一键量化)</td>
+      <td>-</td>
+      <td>-</td>
+      <td>-</td>
+      <td>-</td>
+      <td>-</td>
+      <td>-</td>
+      <td>-</td>
+      <td>-</td>
     </tr>
     <tr>
       <td rowspan="1"><strong><a href="../../../../example/GLM/README.md">GLM系列</a></strong></td>

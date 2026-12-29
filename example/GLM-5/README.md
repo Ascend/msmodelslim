@@ -25,7 +25,7 @@
   pip install transformers==5.15.0
   ```
 
-- GLM-5.3-Flash（GLM-5-Next）需要配置安装 transformers 5.16.1 版本：
+- GLM-5.3-Flash（GLM-5-Next）和GLM-5.4均需安装`transformers==5.16.1`。
 
   ```bash
   pip install transformers==5.16.1
@@ -35,6 +35,7 @@
 
 | 模型系列 | 模型版本 | HuggingFace链接                                                 | W8A8 | W8A8C8 | W8A16 | W4A8 | W4A8C8 | W4A16 | W4A4C8  | 稀疏量化 | KV Cache | Attention | 量化命令                                          |
 |---------|---------|---------------------------------------------------------------|-----|-----|-----|-----|-----|--------|------|---------|----------|-----------|-----------------------------------------------|
+| **GLM5-MOE** | GLM-5.4 | <https://huggingface.co/zai-org/GLM-5.4> | ✅ |  |  |  |  |  |  |  |  |  | [W8A8](#glm-54-w8a8量化) |
 | **GLM5-MOE** | GLM-5 | <https://huggingface.co/zai-org/GLM-5> | ✅ |  |  | ✅ |  |        |   |  |   |   | [W8A8](#glm-5-w8a8量化) / [W4A8](#glm-5-w4a8量化) |
 | **GLM5-MOE** | GLM-5.1 | <https://huggingface.co/zai-org/GLM-5.1> | ✅ | ✅ |  | ✅ | ✅ |        | ✅ |  |   |   | [W8A8](#glm-51-w8a8量化) / [W4A8](#glm-51-w4a8量化) / [W8A8C8](#glm-51-w8a8c8量化) / [W4A8C8](#glm-51-w4a8c8量化) / [W4A4C8](#glm-51-w4a4c8-mxfp4量化) |
 | **GLM5-MOE** | GLM-5.2 | <https://huggingface.co/zai-org/GLM-5.2> | ✅ | ✅ |  |  |  |        | ✅ |  |   |   | [W8A8](#glm-52-w8a8量化) / [W8A8C8](#glm-52-w8a8c8量化) / [W8A8C8 MXFP8](#glm-52-w8a8c8-mxfp8量化) / [W4A4](#glm-52-w4a4-mxfp4量化) / [W4A4C8](#glm-52-w4a4c8-mxfp4量化) |
@@ -415,3 +416,24 @@ msmodelslim quant \
 - 该命令匹配使用的转换配置文件为[glm_5_next_convert_mxfp8.yaml](../../lab_practice/glm_5_next/glm_5_next_convert_mxfp8.yaml)，可以在其中查看具体的转换策略。
 
 **说明：** 转换得到的 MXFP8 权重同样支持 W8A8C8 部署。由于 C8（KV Cache）由框架侧在部署时使能，精度损失相对较小，权重侧无需做额外处理（如针对 KV Cache 的校准选层），因此 MXFP8 权重的 W8A8C8 与 W8A8 使用同一份转换命令与配置文件，可直接复用上述离线权重转换流程。
+
+### GLM-5.4一键量化命令示例
+
+#### GLM-5.4 W8A8量化
+
+将`MODEL_PATH`设为GLM-5.4的原始权重目录，`SAVE_PATH`设为量化权重输出目录。支持直接加载MXFP8或BF16权重。使用MXFP8权重时，工具按层读取`.weight_scale_inv`并将权重还原为BF16，无需提前转换并保存完整的BF16模型。
+
+以下示例使用8张NPU卡。多卡量化时，工具按专家编号将路由专家分配到各卡，路由专家总数须能被卡数整除。
+
+```bash
+msmodelslim quant \
+  --model_type GLM-5.4 \
+  --model_path "${MODEL_PATH}" \
+  --save_path "${SAVE_PATH}" \
+  --quant_type w8a8 \
+  --device npu \
+  --device_id 0 1 2 3 4 5 6 7 \
+  --trust_remote_code false
+```
+
+量化配置见[glm_5_4_w8a8.yaml](../../lab_practice/glm_5_4/glm_5_4_w8a8.yaml)。
