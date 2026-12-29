@@ -16,7 +16,7 @@
 
 </div>
 
-English | [简体中文](https://gitcode.com/Ascend/msmodelslim/blob/master/README.md)
+English | [简体中文](./README.md)
 
 ## ✨ Latest News
 

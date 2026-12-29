@@ -53,7 +53,7 @@ This abstraction is formalized, independent of the inference device, and describ
 
 ## Overall Architecture
 
-![Architecture diagram](../../../assets/architecture.png)
+![Architecture diagram](../../../assets/architecture_en.png)
 
 msModelSlim is divided into four layers: **interface layer**, **app layer**, **domain layer**, and **infrastructure layer**.
 
