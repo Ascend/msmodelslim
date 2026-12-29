@@ -81,6 +81,7 @@ from msmodelslim.model.interface_hub import (
     FlexSmoothQuantInterface,
     ModelInfoInterface,
     ModelSlimPipelineInterfaceV1,
+    OscarInterface,
 )
 from msmodelslim.utils.exception import InvalidModelError
 from msmodelslim.utils.logging import logger, logger_setter, get_logger
@@ -122,6 +123,123 @@ def _temporary_default_dtype(dtype: torch.dtype):
 def _text_config(config: Any) -> Any:
     """Return the text sub-config; text-only checkpoints use ``config`` itself."""
     return getattr(config, "text_config", config)
+
+
+def _is_qwen4_qsa_attention(module: nn.Module) -> bool:
+    """Whether ``module`` is a Qwen4 QSA full-attention module."""
+    return module.__class__.__name__ == "Qwen4ExpTextAttention"
+
+
+def _is_qwen4_qsa_indexer(module: nn.Module) -> bool:
+    """Whether ``module`` is the Qwen4 QSA token-selector indexer."""
+    return module.__class__.__name__ == "Qwen4ExpTextQSAIndexer"
+
+
+def _wrap_qwen4_qsa_attention_forward(attn_mod: nn.Module) -> None:
+    """Patch Qwen4 QSA attention forward with OSCAR / FA3 insertion points.
+
+    The same wrapper is shared by OSCAR and FA3:
+      - OSCAR rotations run after RoPE, before the KV-cache update, and the
+        inverse output rotation runs while the head dim is still last.
+      - FA3 placeholders run after RoPE/cache, before the attention kernel.
+    Both sets of modules are optional, so the wrapper is reusable when OSCAR
+    runs before FA3 or when only one of the two processors is configured.
+    """
+    if getattr(attn_mod, "_qwen4_forward_patched", False):
+        return
+
+    from importlib import import_module
+
+    attn_module = import_module(attn_mod.forward.__module__)
+    apply_rotary_pos_emb = attn_module.apply_rotary_pos_emb
+    eager_attention_forward = attn_module.eager_attention_forward
+    all_attention_functions = attn_module.ALL_ATTENTION_FUNCTIONS
+
+    def new_forward(
+        self,
+        hidden_states: torch.Tensor,
+        position_embeddings: tuple,
+        attention_mask: Optional[torch.Tensor] = None,
+        past_key_values: Optional[Any] = None,
+        **kwargs,
+    ):
+        # QSA indexer：基于完整位置的 cos/sin 选出参与注意力的 token
+        selected_token_mask = self.indexer(hidden_states, position_embeddings, attention_mask, past_key_values)
+        # The eager indexer represents selected positions as zero in its additive mask.
+        if selected_token_mask.is_floating_point():
+            selected_token_mask = selected_token_mask == 0
+        # bool 掩码（sdpa）按位与；float 掩码（eager）填 finfo.min，
+        # 不能加 finfo.min（溢出 -inf 导致全掩码 query 产生 NaN）
+        if attention_mask.dtype == torch.bool:
+            attention_mask = attention_mask & selected_token_mask
+        else:
+            attention_mask = attention_mask.masked_fill(
+                ~selected_token_mask, torch.finfo(attention_mask.dtype).min
+            )
+
+        # indexer 使用完整位置的 cos/sin，注意力部分切到最后 hidden_states 个位置
+        position_embeddings = (x[:, -hidden_states.shape[1] :, :] for x in position_embeddings)
+        input_shape = hidden_states.shape[:-1]
+        hidden_shape = (*input_shape, -1, self.head_dim)
+
+        query_states, gate = torch.chunk(
+            self.q_proj(hidden_states).view(*input_shape, -1, self.head_dim * 2), 2, dim=-1
+        )
+        gate = gate.reshape(*input_shape, -1)
+
+        query_states = self.q_norm(query_states.view(hidden_shape)).transpose(1, 2)
+        key_states = self.k_norm(self.k_proj(hidden_states).view(hidden_shape)).transpose(1, 2)
+        value_states = self.v_proj(hidden_states).view(hidden_shape).transpose(1, 2)
+
+        cos, sin = position_embeddings
+        query_states, key_states = apply_rotary_pos_emb(query_states, key_states, cos, sin)
+
+        # ===== OSCAR rotations (after RoPE, before KV cache / attention kernel) =====
+        if hasattr(self, "q_rot"):
+            query_states = self.q_rot(query_states)
+        if hasattr(self, "k_rot"):
+            key_states = self.k_rot(key_states)
+        if hasattr(self, "v_rot"):
+            value_states = self.v_rot(value_states)
+        # ============================================================================
+
+        if past_key_values is not None:
+            # transformers==5.19.0：Qwen4Exp cache update 无 cache_kwargs
+            key_states, value_states = past_key_values.update(key_states, value_states, self.layer_idx)
+
+        # ===== FA3 placeholders (after RoPE / cache, before attention kernel) =====
+        if hasattr(self, "fa_q"):
+            query_states = self.fa_q(query_states)
+        if hasattr(self, "fa_k"):
+            key_states = self.fa_k(key_states)
+        if hasattr(self, "fa_v"):
+            value_states = self.fa_v(value_states)
+        # ========================================================================
+
+        attention_interface: Callable = all_attention_functions.get_interface(
+            self.config._attn_implementation, eager_attention_forward
+        )
+        attn_output, attn_weights = attention_interface(
+            self,
+            query_states,
+            key_states,
+            value_states,
+            attention_mask,
+            dropout=0.0 if not self.training else self.attention_dropout,
+            scaling=self.scaling,
+            **kwargs,
+        )
+
+        # o_rot is a per-head rotation: apply it while the head dim is still last.
+        if hasattr(self, "o_rot"):
+            attn_output = self.o_rot(attn_output)
+        attn_output = attn_output.reshape(*input_shape, -1).contiguous()
+        attn_output = attn_output * torch.sigmoid(gate)
+        attn_output = self.o_proj(attn_output)
+        return attn_output, attn_weights
+
+    attn_mod.forward = types.MethodType(new_forward, attn_mod)
+    attn_mod._qwen4_forward_patched = True  # pylint: disable=protected-access
 
 
 def _is_vlm_model(model: nn.Module) -> bool:
@@ -405,6 +523,7 @@ class Qwen4ExpFlashNextModelAdapter(  # pylint: disable=too-many-ancestors
     AscendV1SaveInterface,
     FlexSmoothQuantInterface,
     FA3QuantAdapterInterface,
+    OscarInterface,
 ):
     """Basic msModelSlim adapter for the Qwen3.8-Flash-Next (qwen4_exp) text backbone."""
 
@@ -511,6 +630,88 @@ class Qwen4ExpFlashNextModelAdapter(  # pylint: disable=too-many-ancestors
         text_config = _text_config(self.config)
         return int(getattr(text_config, "num_key_value_heads", text_config.num_attention_heads))
 
+    # ==================== OscarInterface ====================
+    def get_oscar_info(self, model: nn.Module, prefix: str = "") -> dict[str, OscarInterface.OscarInfo]:
+        """Create OSCAR mount points and return one rotation plan per QSA attention layer."""
+        oscar_infos: dict[str, OscarInterface.OscarInfo] = {}
+        for name, module in model.named_modules():
+            if not _is_qwen4_qsa_attention(module):
+                continue
+            full_name = f"{prefix}.{name}" if prefix and name else prefix or name
+            for activation in ("q", "k", "v", "o"):
+                child_name = f"{activation}_rot"
+                if not hasattr(module, child_name):
+                    module.add_module(child_name, nn.Identity())
+            module._oscar_placeholders_ready = True
+            q_rot = module.q_rot
+            k_rot = module.k_rot
+            v_rot = module.v_rot
+            o_rot = module.o_rot
+            oscar_infos[full_name] = OscarInterface.OscarInfo(
+                rotations=(
+                    OscarInterface.OscarRotation(
+                        required_modules=(q_rot,),
+                        custom_compute=None,
+                        composition="r_h_pbr",
+                        applications=(
+                            OscarInterface.OscarApplication(
+                                activation_name="q",
+                                target_module=q_rot,
+                                module_path=f"{full_name}.q_rot",
+                                transpose=False,
+                                fold_target=None,
+                                fold_side="right",
+                            ),
+                            OscarInterface.OscarApplication(
+                                activation_name="k",
+                                target_module=k_rot,
+                                module_path=f"{full_name}.k_rot",
+                                transpose=False,
+                                fold_target=None,
+                                fold_side="right",
+                            ),
+                        ),
+                    ),
+                    OscarInterface.OscarRotation(
+                        required_modules=(q_rot, k_rot, v_rot),
+                        custom_compute=OscarInterface.compute_value_rotation,
+                        composition="r_h_pbr",
+                        applications=(
+                            OscarInterface.OscarApplication(
+                                activation_name="v",
+                                target_module=v_rot,
+                                module_path=f"{full_name}.v_rot",
+                                transpose=False,
+                                fold_target=None,
+                                fold_side="right",
+                            ),
+                            OscarInterface.OscarApplication(
+                                activation_name="o",
+                                target_module=o_rot,
+                                module_path=f"{full_name}.o_rot",
+                                transpose=True,
+                                fold_target=None,
+                                fold_side="right",
+                            ),
+                        ),
+                    ),
+                ),
+            )
+        return oscar_infos
+
+    def inject_oscar_placeholders(
+        self, root_name: str, root_module: nn.Module, should_inject: Callable[[str], bool]
+    ) -> None:
+        """Patch QSA forward so fitted OSCAR rotations run around attention."""
+        for name, module in root_module.named_modules():
+            if not getattr(module, "_oscar_placeholders_ready", False):
+                continue
+            full_name = f"{root_name}.{name}" if root_name else name
+            if not should_inject(full_name):
+                continue
+            _wrap_qwen4_qsa_attention_forward(module)
+            get_logger().info("Injected OSCAR rotations into %s", full_name)
+
     # ==================== FA3QuantAdapterInterface ====================
     def inject_fa3_placeholders(
         self, root_name: str, root_module: nn.Module, should_inject: Callable[[str], bool]
@@ -532,94 +733,9 @@ class Qwen4ExpFlashNextModelAdapter(  # pylint: disable=too-many-ancestors
         """
         from importlib import import_module
 
-        def _is_qsa_attention(module: nn.Module) -> bool:
-            # 仅 QSA 注意力；GatedDeltaNet / indexer 等其他模块不匹配
-            return module.__class__.__name__ == "Qwen4ExpTextAttention"
-
-        def _is_qsa_indexer(module: nn.Module) -> bool:
-            # QSA token selector，嵌在 Qwen4ExpTextAttention 内部
-            return module.__class__.__name__ == "Qwen4ExpTextQSAIndexer"
-
-        def _wrap_attention_forward(attn_mod: nn.Module):
-            attn_module = import_module(attn_mod.forward.__module__)
-            apply_rotary_pos_emb = attn_module.apply_rotary_pos_emb
-            eager_attention_forward = attn_module.eager_attention_forward
-            all_attention_functions = attn_module.ALL_ATTENTION_FUNCTIONS
-
-            def new_forward(
-                self,
-                hidden_states: torch.Tensor,
-                position_embeddings: tuple,
-                attention_mask: Optional[torch.Tensor] = None,
-                past_key_values: Optional[Any] = None,
-                **kwargs,
-            ):
-                # QSA indexer：基于完整位置的 cos/sin 选出参与注意力的 token
-                selected_token_mask = self.indexer(hidden_states, position_embeddings, attention_mask, past_key_values)
-                # The eager indexer represents selected positions as zero in its additive mask.
-                if selected_token_mask.is_floating_point():
-                    selected_token_mask = selected_token_mask == 0
-                # bool 掩码（sdpa）按位与；float 掩码（eager）填 finfo.min，
-                # 不能加 finfo.min（溢出 -inf 导致全掩码 query 产生 NaN）
-                if attention_mask.dtype == torch.bool:
-                    attention_mask = attention_mask & selected_token_mask
-                else:
-                    attention_mask = attention_mask.masked_fill(
-                        ~selected_token_mask, torch.finfo(attention_mask.dtype).min
-                    )
-
-                # indexer 使用完整位置的 cos/sin，注意力部分切到最后 hidden_states 个位置
-                position_embeddings = (x[:, -hidden_states.shape[1] :, :] for x in position_embeddings)
-                input_shape = hidden_states.shape[:-1]
-                hidden_shape = (*input_shape, -1, self.head_dim)
-
-                query_states, gate = torch.chunk(
-                    self.q_proj(hidden_states).view(*input_shape, -1, self.head_dim * 2), 2, dim=-1
-                )
-                gate = gate.reshape(*input_shape, -1)
-
-                query_states = self.q_norm(query_states.view(hidden_shape)).transpose(1, 2)
-                key_states = self.k_norm(self.k_proj(hidden_states).view(hidden_shape)).transpose(1, 2)
-                value_states = self.v_proj(hidden_states).view(hidden_shape).transpose(1, 2)
-
-                cos, sin = position_embeddings
-                query_states, key_states = apply_rotary_pos_emb(query_states, key_states, cos, sin)
-
-                if past_key_values is not None:
-                    # transformers==5.19.0：Qwen4Exp cache update 无 cache_kwargs
-                    key_states, value_states = past_key_values.update(key_states, value_states, self.layer_idx)
-
-                # ===== FA3 placeholders (after RoPE / cache, before attention kernel) =====
-                if hasattr(self, "fa_q"):
-                    query_states = self.fa_q(query_states)
-                if hasattr(self, "fa_k"):
-                    key_states = self.fa_k(key_states)
-                if hasattr(self, "fa_v"):
-                    value_states = self.fa_v(value_states)
-                # ========================================================================
-
-                attention_interface: Callable = all_attention_functions.get_interface(
-                    self.config._attn_implementation, eager_attention_forward
-                )
-                attn_output, attn_weights = attention_interface(
-                    self,
-                    query_states,
-                    key_states,
-                    value_states,
-                    attention_mask,
-                    dropout=0.0 if not self.training else self.attention_dropout,
-                    scaling=self.scaling,
-                    **kwargs,
-                )
-
-                attn_output = attn_output.reshape(*input_shape, -1).contiguous()
-                attn_output = attn_output * torch.sigmoid(gate)
-                attn_output = self.o_proj(attn_output)
-                return attn_output, attn_weights
-
-            attn_mod.forward = types.MethodType(new_forward, attn_mod)
-
         def _wrap_indexer_forward(indexer_mod: nn.Module):
+            if getattr(indexer_mod, "_qwen4_indexer_forward_patched", False):
+                return
             indexer_module = import_module(indexer_mod.forward.__module__)
             apply_rotary_pos_emb = indexer_module.apply_rotary_pos_emb
 
@@ -723,22 +839,23 @@ class Qwen4ExpFlashNextModelAdapter(  # pylint: disable=too-many-ancestors
                 return selected_token_mask
 
             indexer_mod.forward = types.MethodType(new_forward, indexer_mod)
+            indexer_mod._qwen4_indexer_forward_patched = True  # pylint: disable=protected-access
 
         for name, module in root_module.named_modules():
             full_name = f"{root_name}.{name}" if root_name else name
 
-            if _is_qsa_attention(module):
+            if _is_qwen4_qsa_attention(module):
                 if not should_inject(full_name):
                     continue
                 prefix = f"{name}." if name else ""
                 root_module.set_submodule(f"{prefix}fa_q", FA3QuantPlaceHolder(ratio=0.9999))
                 root_module.set_submodule(f"{prefix}fa_k", FA3QuantPlaceHolder(ratio=0.9999))
                 root_module.set_submodule(f"{prefix}fa_v", FA3QuantPlaceHolder(ratio=1.0))
-                _wrap_attention_forward(module)
+                _wrap_qwen4_qsa_attention_forward(module)
                 get_logger().info("Injected FA3 placeholders into %s", full_name)
                 continue
 
-            if _is_qsa_indexer(module):
+            if _is_qwen4_qsa_indexer(module):
                 if not should_inject(full_name):
                     continue
                 prefix = f"{name}." if name else ""

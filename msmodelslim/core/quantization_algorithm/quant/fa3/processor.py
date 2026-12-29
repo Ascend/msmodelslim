@@ -237,6 +237,19 @@ class FA3QuantProcessor(AutoSessionProcessor):
         }
         return scopes in (set(), {QScope.PER_TOKEN}, {QScope.PER_BLOCK})
 
+    def process(self, request: BatchProcessRequest) -> None:
+        has_fa3_node = any(
+            isinstance(
+                submodule,
+                (FA3QuantPlaceHolder, _FA3PerHeadObserver, _FA3PerChannelObserver, _FA3PerTensorObserver),
+            )
+            for _, submodule in request.module.named_modules(prefix=request.name)
+        )
+        if not has_fa3_node:
+            get_logger().debug("No FA3 modules under %s; skipping calibration forward", request.name)
+            return
+        super().process(request)
+
     def support_distributed(self) -> bool:
         return True
 
