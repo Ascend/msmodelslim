@@ -11,10 +11,10 @@ Mistral-Large-4-1T-A52B是面向多模态理解的大规模混合专家（MoE）
 ## 使用前准备
 
 - 安装msModelSlim，参见《[msModelSlim工具安装指南](../../../docs/zh/install_guide/install_guide.md)》。
-- 安装支持Mistral-Large-4的transformers：
+- 安装支持Mistral-Large-4的transformers。当前适配器要求并验证的版本为5.22.0：
 
   ```shell
-  pip install "transformers>=5.21.0.dev0"
+  pip install "transformers==5.22.0"
   ```
 
 - 准备完整的Hugging Face checkpoint，至少包含`config.json`、Tekken tokenizer相关文件以及全部`*.safetensors`权重分片。
@@ -28,8 +28,8 @@ Mistral-Large-4-1T-A52B是面向多模态理解的大规模混合专家（MoE）
 
 | 量化方案 | 量化策略 | 声明验证场景 | 实践配置 |
 |----------|----------|--------------|----------|
-| W8A8C8 | Attention、dense MLP、shared experts和routed experts使用MXFP8；DSA indexer Q/K与MLA KV latent使用FP8 per-token | vLLM-Ascend + Ascend_950；vLLM-Ascend + Atlas_350 | [mistral_large_4_w8a8c8.yaml](../../../lab_practice/mistral_large_4/mistral_large_4_w8a8c8.yaml) |
-| W4A4C8 | routed experts使用MXFP4；Attention、dense MLP和shared experts使用MXFP8；DSA indexer Q/K与MLA KV latent使用FP8 per-token | vLLM-Ascend + Ascend_950；vLLM-Ascend + Atlas_350 | [mistral_large_4_w4a4c8.yaml](../../../lab_practice/mistral_large_4/mistral_large_4_w4a4c8.yaml) |
+| W8A8C8 | Attention、dense MLP、shared experts和routed experts使用MXFP8；DSA indexer Q/K与MLA KV latent使用FP8 per-token | vLLM-Ascend + Ascend_950 | [mistral_large_4_w8a8c8_mxfp8.yaml](../../../lab_practice/mistral_large_4/mistral_large_4_w8a8c8_mxfp8.yaml) |
+| W4A4C8 | routed experts使用MXFP4；Attention、dense MLP和shared experts使用MXFP8；DSA indexer Q/K与MLA KV latent使用FP8 per-token | vLLM-Ascend + Ascend_950 | [mistral_large_4_w4a4c8_mxfp4.yaml](../../../lab_practice/mistral_large_4/mistral_large_4_w4a4c8_mxfp4.yaml) |
 
 两份配置均启用KV Cache量化，并通过`ascendv1_saver`导出AscendV1格式权重。
 
