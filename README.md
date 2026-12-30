@@ -18,6 +18,8 @@
 
 简体中文 | [English](./README_EN.md)
 
+> **兼容性说明：** 当前版本已完成主代码（v1）的 Python 3.13 / PyTorch 2.13 适配；`v0/` 目录下的旧版代码尚未适配，暂不支持在 Python 3.13 / PyTorch 2.13 环境中使用。
+
 ## ✨ 最新消息
 
 <span style="font-size:14px;">

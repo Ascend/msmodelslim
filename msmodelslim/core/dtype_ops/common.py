@@ -225,7 +225,7 @@ def _undo_reshape_to_blocks(a: torch.Tensor, padded_shape, orig_shape, axes) -> 
     a = a.view(padded_shape)
     if list(padded_shape) != list(orig_shape):
         slices = [slice(0, x) for x in orig_shape]
-        a = a[slices]
+        a = a[tuple(slices)]
     for axis in reversed(axes):
         a = torch.squeeze(a, dim=axis + 1)
     return a

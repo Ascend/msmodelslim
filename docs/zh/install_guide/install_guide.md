@@ -6,7 +6,7 @@
 
 1. 本工具支持[在线安装](#21-在线安装)、[离线安装](#22-离线安装)、[源码安装](#23-源码安装)三种安装方式，请根据您的实际环境选择最合适的方案。
 
-2. 本工具依赖的Python版本不低于3.8，且不高于3.12。
+2. 本工具依赖的Python版本不低于3.8，且不高于3.13。
 
 3. 若使用昇腾NPU设备，则需安装TorchNPU及其对应的依赖，TorchNPU包的安装请参考《[Ascend for PyTorch 安装](https://gitcode.com/Ascend/pytorch/blob/master/docs/zh/installation_guide/_menu_installation_guide.md)》。
 

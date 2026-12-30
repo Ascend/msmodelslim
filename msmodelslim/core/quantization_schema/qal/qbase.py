@@ -180,7 +180,7 @@ class QStorage:
 
     @property
     def T(self):
-        return self.same_like(self.value.T)
+        return self.same_like(self.value.permute(tuple(range(self.value.ndim - 1, -1, -1))))
 
     def same_like(self, new_val: torch.Tensor):
         return QStorage(dtype=self.dtype, value=new_val, ext=self.ext)
