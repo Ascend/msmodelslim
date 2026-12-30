@@ -11,7 +11,7 @@ pytest-mock
 
 # ---------- 核心 ML 框架 ----------
 datasets==2.19.2
-mindspore==2.7.0
+mindspore==2.7.2
 accelerate==1.8.1
 transformers==4.51.0
 tokenizers==0.21.2
