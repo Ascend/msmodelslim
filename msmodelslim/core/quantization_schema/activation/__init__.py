@@ -31,6 +31,7 @@ from .hif8_per_head import HIF8FakeQuantActivationPerHead
 from .hif8_per_tensor import HIF8FakeQuantActivationPerTensor
 from .int8_per_head import INT8FakeQuantActivationPerChannel, INT8FakeQuantActivationPerHead
 from .mxfp8_per_channel import MXFP8FakeQuantActivationPerChannel
+from .mxfp4_per_channel import MXFP4FakeQuantActivationPerChannel
 
 __all__ = [
     "FakeQuantActivationPerHead",
@@ -46,4 +47,5 @@ __all__ = [
     "INT8FakeQuantActivationPerHead",
     "INT8FakeQuantActivationPerChannel",
     "MXFP8FakeQuantActivationPerChannel",
+    "MXFP4FakeQuantActivationPerChannel",
 ]

@@ -105,6 +105,7 @@ def mxfp_per_block_quantize(tensor: QStorage, q_param: QParam) -> QStorage:
 @QFuncRegistry.register(dispatch_key=(QDType.MXFP8, QDType.MXFP8, QScope.PER_BLOCK, True), api_name="dequantize")
 @QFuncRegistry.register(dispatch_key=(QDType.MXFP4, QDType.MXFP4, QScope.PER_BLOCK, True), api_name="dequantize")
 @QFuncRegistry.register(dispatch_key=(QDType.MXFP8, QDType.MXFP8, QScope.PER_CHANNEL, True), api_name="dequantize")
+@QFuncRegistry.register(dispatch_key=(QDType.MXFP4, QDType.MXFP4, QScope.PER_CHANNEL, True), api_name="dequantize")
 def mxfp_per_block_dequantize(tensor: QStorage, q_param: QParam) -> QStorage:
     shared_exp = q_param.ext['scale']
     quant_inp = tensor.value
@@ -132,6 +133,7 @@ def _quant(a, bits, exp, exp_bits):
 
 
 @QFuncRegistry.register(dispatch_key=(QDType.MXFP4, QScope.PER_BLOCK, True), api_name="calculate_qparam")
+@QFuncRegistry.register(dispatch_key=(QDType.MXFP4, QScope.PER_CHANNEL, True), api_name="calculate_qparam")
 def calculate_mxfp4_qparam(
     min_val: torch.Tensor, max_val: torch.Tensor, q_dtype: QDType, q_scope: QScope, symmetric: bool, **kwargs
 ) -> QParam:
@@ -159,6 +161,7 @@ def calculate_mxfp4_qparam(
 
 
 @QFuncRegistry.register(dispatch_key=(QDType.FLOAT, QDType.MXFP4, QScope.PER_BLOCK, True), api_name="quantize")
+@QFuncRegistry.register(dispatch_key=(QDType.FLOAT, QDType.MXFP4, QScope.PER_CHANNEL, True), api_name="quantize")
 def mxfp4_quantize(tensor: QStorage, q_param: QParam) -> QStorage:
     mx_finfo = q_param.scheme.dtype.mx_finfo
     inp = tensor.value

@@ -33,6 +33,8 @@ int8_per_group_sym = QScheme(scope=QScope.PER_GROUP, dtype=QDType.INT8, symmetri
 int8_per_group_asym = QScheme(scope=QScope.PER_GROUP, dtype=QDType.INT8, symmetric=False)
 int8_pd_mix_asym = QScheme(scope=QScope.PD_MIX, dtype=QDType.INT8, symmetric=False)
 mxfp4_per_block_sym = QScheme(scope=QScope.PER_BLOCK, dtype=QDType.MXFP4, symmetric=True)
+# C4（4-bit KV cache）的 V 分支：静态 per-channel，每 (head, dim) 一个 E8M0 shared_exp。
+mxfp4_per_channel_sym = QScheme(scope=QScope.PER_CHANNEL, dtype=QDType.MXFP4, symmetric=True)
 mxfp4_dual_scale_sym = QScheme(scope=QScope.DUAL_SCALE, dtype=QDType.MXFP4, symmetric=True)
 mxfp8_per_block_sym = QScheme(scope=QScope.PER_BLOCK, dtype=QDType.MXFP8, symmetric=True)
 mxfp8_per_channel_sym = QScheme(scope=QScope.PER_CHANNEL, dtype=QDType.MXFP8, symmetric=True)

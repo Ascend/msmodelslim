@@ -1107,8 +1107,13 @@ class AscendV1Saver(AutoSaverProcessor):
         self.update_fa_quant_type(prefix, module)
         self.update_global_fa_quant_type('FAQuant')
 
-    def on_mxfp8_activation_per_channel(self, prefix: str, module: qir.MXFP8FakeQuantActivationPerChannel):
-        # FA MXFP8 per-channel 静态：scale 为 E8M0 shared_exp，导出为 uint8(exp + 127)
+    def _save_mxfp_activation_per_channel(self, prefix: str, module):
+        """FA MXFP 静态 per-channel：scale 为 E8M0 shared_exp，导出为 uint8(exp + 127)。
+
+        MXFP8（C8）与 MXFP4（C4）的 V 分支共用同一布局：每 (head, dim) 一个 shared_exp，
+        区别只在 ``quant_type`` 串里的 dtype 前缀（``V_MXFP8_PER_CHANNEL`` /
+        ``V_MXFP4_PER_CHANNEL``）。
+        """
         shared_exp = module.input_scale.to(torch.float32)
         scale = (shared_exp + 127).to(torch.uint8).unsqueeze(-1)
         if scale.dim() == 1:
@@ -1118,6 +1123,12 @@ class AscendV1Saver(AutoSaverProcessor):
         self.write_tensor(prefix + ".offset", "FAQuant", offset)
         self.update_fa_quant_type(prefix, module)
         self.update_global_fa_quant_type('FAKQuant')
+
+    def on_mxfp8_activation_per_channel(self, prefix: str, module: qir.MXFP8FakeQuantActivationPerChannel):
+        self._save_mxfp_activation_per_channel(prefix, module)
+
+    def on_mxfp4_activation_per_channel(self, prefix: str, module: qir.MXFP4FakeQuantActivationPerChannel):
+        self._save_mxfp_activation_per_channel(prefix, module)
 
     def update_fa_quant_type(self, prefix: str, module, scope_tag: str = ""):
         """

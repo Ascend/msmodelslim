@@ -723,6 +723,38 @@ class _MinimalIModel(IModel):
         return False
 
 
+def test_export_mxfp4_dynamic_qk_with_calibrated_per_channel_v(tmp_path):
+    model = nn.Module()
+    model.attn = nn.Module()
+    for branch in ("fa_q", "fa_k", "fa_v"):
+        model.attn.add_module(branch, FA3QuantPlaceHolder())
+    dynamic = QConfig(dtype="mxfp4", scope="per_block", method="minmax", symmetric=True)
+    static = QConfig(dtype="mxfp4", scope="per_channel", method="minmax", symmetric=True)
+    config = FA3QuantProcessorConfig(details={"fa_q": dynamic, "fa_k": dynamic, "fa_v": static})
+    processor = FA3QuantProcessor(model, config, MagicMock(spec=FA3QuantAdapterInterface))
+    request = BatchProcessRequest(name="attn", module=model.attn)
+    processor.preprocess(request)
+    model.attn.fa_v(torch.tensor([[[[-1.0, 0.5], [0.0, 0.25]], [[4.0, 0.0], [1.0, -2.0]]]]))
+    processor.postprocess(request)
+    assert isinstance(model.attn.fa_v, qir.MXFP4FakeQuantActivationPerChannel)
+
+    source, output = tmp_path / "source", tmp_path / "export"
+    source.mkdir()
+    output.mkdir()
+    saver = AscendV1Saver(model, AscendV1Config(save_directory=str(output), part_file_size=0), _MinimalIModel(source))
+    saver.postprocess(BatchProcessRequest(name="", module=model))
+    saver.post_run()
+    desc = json.loads((output / ASCENDV1_DESC_JSON_NAME).read_text(encoding="utf-8"))
+    tensors = load_file(str(output / ASCENDV1_SAFETENSORS_NAME))
+    assert desc["attn.quant_type"] == "QK_MXFP4_DYNAMIC_V_MXFP4_PER_CHANNEL"
+    assert desc["fa_quant_type"] == "FAKQuant"
+    assert desc["attn.fa_v.scale"] == desc["attn.fa_v.offset"] == "FAQuant"
+    # 按 (head, dim) 展平，E8M0 指数 [-2, -3, 0, -1] 加偏置 127。
+    expected = torch.tensor([[125], [124], [127], [126]], dtype=torch.uint8)
+    torch.testing.assert_close(tensors["attn.fa_v.scale"], expected)
+    torch.testing.assert_close(tensors["attn.fa_v.offset"], torch.zeros_like(expected))
+
+
 @pytest.mark.parametrize("run_forward", [False, True], ids=["direct-export", "after-forward"])
 @pytest.mark.parametrize(
     ("q_dtype", "expected_type"),
